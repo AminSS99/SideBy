@@ -96,12 +96,23 @@ const PromptsPage = () => {
       });
       setPrompts(initialPrompts);
     });
-  }, [activeWorkspace?.id]);
+  }, [activeWorkspace?.id, activeProject?.id]);
 
-  const filteredPrompts = prompts.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase()) || 
-    p.description.toLowerCase().includes(search.toLowerCase())
-  );
+  const searchStringCache = useMemo(() => new WeakMap<PromptTemplate, string>(), []);
+
+  const filteredPrompts = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return prompts;
+
+    return prompts.filter((p) => {
+      let searchString = searchStringCache.get(p);
+      if (searchString === undefined) {
+        searchString = `${p.name} ${p.description}`.toLowerCase();
+        searchStringCache.set(p, searchString);
+      }
+      return searchString.includes(term);
+    });
+  }, [prompts, search, searchStringCache]);
 
   const copyToClipboard = async (text: string) => {
     const ok = await copyText(text);
