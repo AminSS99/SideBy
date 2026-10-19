@@ -96,7 +96,7 @@ const PromptsPage = () => {
       });
       setPrompts(initialPrompts);
     });
-  }, [activeWorkspace?.id, activeProject?.id]);
+  }, [activeWorkspace?.id]);
 
   const searchStringCache = useMemo(() => new WeakMap<PromptTemplate, string>(), []);
 
