@@ -1,3 +1,4 @@
+import snapCredit from './snap-credit.module.css';
 import { useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import gsap from "gsap";
@@ -208,6 +209,10 @@ const Index = () => {
         </section>
       </main>
 
+      <a className={snapCredit.badge} href="https://www.snapsolve.ink/">
+        <span>Made by</span>
+        <span className={snapCredit.wordmark}>SnapSolve</span>
+      </a>
       <MarketingFooter />
     </div>
   );
