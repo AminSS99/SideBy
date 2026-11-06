@@ -33,3 +33,7 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 5px #171717;
 }
+
+@media (max-width: 767px) {
+  .badge { --badge-bottom: 5.25rem; }
+}
