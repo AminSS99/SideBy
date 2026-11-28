@@ -162,6 +162,14 @@ export const ComparisonHeader = ({
               {result.taxonomy.label}
             </span>
           )}
+          {(result.taxonomy?.comparisonMode === "scope" || result.taxonomy?.category === "website") && (
+            <span
+              title={t("res.scopeModeHint")}
+              className="ch-top-item inline-flex items-center gap-1.5 rounded-sm border border-cyan-400/20 bg-cyan-400/10 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-cyan-200"
+            >
+              {t("res.scopeMode")}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 print-hidden">
           <button

@@ -38,7 +38,7 @@ export const azBase: Partial<Record<MessageKey, string>> = {
   "footer.refunds": "Geri ödəniş",
   "footer.rights": "© {year} SideBy. Bütün hüquqlar qorunur.",
   "footer.nav": "Alt naviqasiya",
-  "brand.madeWithLove": "SnapSolve tərəfindən sevgi ilə hazırlanıb",
+  "brand.madeBySnapSolve": "SnapSolve tərəfindən hazırlanıb",
   "brand.madeBy": "Hazırlayan:",
 
   "home.pageTitle": "Süni intellektlə müqayisə aləti",
@@ -783,12 +783,17 @@ export const azBase: Partial<Record<MessageKey, string>> = {
   "pub.create": "Öz müqayisənizi yaradın",
 
   // ── Command menu and update prompt ──
-  "cmd.placeholder": "Əmr yazın və ya axtarın...",
+  "cmd.placeholder": "Müqayisələri axtarın və ya səhifəyə keçin…",
   "cmd.empty": "Heç nə tapılmadı.",
   "cmd.suggestions": "Təkliflər",
   "cmd.new": "Yeni müqayisə",
   "cmd.navigation": "Naviqasiya",
   "cmd.studio": "Prompt studiyası",
+  "cmd.results": "Kitabxananız",
+  "cmd.searching": "Axtarılır…",
+  "cmd.compareThis": "“{query}” müqayisə et",
+  "cmd.sources": "{count} mənbə",
+  "cmd.public": "İctimai",
   "upd.title": "Yeni versiya mövcuddur",
   "upd.refresh": "Yenilə",
   "upd.dismiss": "Yeniləmə bildirişini bağla",

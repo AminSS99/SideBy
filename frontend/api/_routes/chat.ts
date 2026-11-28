@@ -9,9 +9,11 @@ import {
   formatKnowledgeContext,
   searchKnowledgeChunks,
 } from "../_lib/knowledge.js";
+import { loadComparisonDigests, searchComparisonLibrary } from "../_lib/library-search.js";
 import { captureServerEvent } from "../_lib/analytics.js";
 import { sanitizeLlmText } from "../_lib/sanitize.js";
 import { withRateLimit } from "../_lib/route-guard.js";
+import { checkGlobalDailyBudget, getGlobalChatDailyCap } from "../_lib/rate-limit.js";
 import { z } from "zod";
 
 export const config = {
@@ -102,6 +104,13 @@ export default async function handler(
     try {
       const body = ChatBodySchema.parse(request.body || {});
 
+      // Every chat turn is a paid LLM call: cap total turns across all users.
+      const globalBudget = await checkGlobalDailyBudget("chat", getGlobalChatDailyCap());
+      if (!globalBudget.allowed) {
+        response.setHeader("Retry-After", String(Math.max(1, Math.ceil((globalBudget.resetAt - Date.now()) / 1000))));
+        return sendJson(response, { error: "Chat is at capacity for today. Please try again tomorrow." }, 429);
+      }
+
       const selectedDocumentIds = Array.isArray(body.documentIds)
         ? body.documentIds.filter((id): id is string => typeof id === "string" && id.length > 0)
         : [];
@@ -144,12 +153,27 @@ export default async function handler(
         });
       }
 
+      // Ground answers in the user's own SideBy research when it is relevant
+      // ("which phone did I conclude was better for photos?"). Best-effort:
+      // retrieval failures never block the chat turn.
+      let libraryContext = "";
+      if (auth?.userId && latestUserMessage) {
+        try {
+          const db = createDbClient();
+          const hits = await searchComparisonLibrary(db, auth, latestUserMessage.slice(0, 500), 3);
+          libraryContext = await loadComparisonDigests(db, hits.map((hit) => hit.id));
+        } catch {
+          libraryContext = "";
+        }
+      }
+
       const sysMsg: LLMMessage = {
         role: "system",
         content: buildSystemPrompt(
           retrievedContext,
           selectedKnowledgeButNoContext,
           wantsStream(request, body) ? "text" : "json",
+          libraryContext,
         ),
       };
 
@@ -225,12 +249,16 @@ function buildSystemPrompt(
   retrievedContext: string,
   selectedKnowledgeButNoContext: boolean,
   responseMode: "json" | "text",
+  libraryContext = "",
 ) {
   const outputInstruction = responseMode === "json"
     ? "Return a JSON object with an answer string."
     : "Stream plain text only. Do not wrap the answer in JSON.";
+  const library = libraryContext
+    ? `\n\nRelevant comparisons from the user's SideBy library (cite as [comparison: query] when you use them; they may be dated, so say so for fast-changing topics):\n${libraryContext}`
+    : "";
   const base =
-    `You are the SideBy Research Engine, an expert AI assistant that helps users analyze and compare technology products, tools, services, and their own uploaded workspace documents. ${outputInstruction}`;
+    `You are the SideBy Research Engine, an assistant that helps people compare everyday choices: products, software, services, places, food, sports, media, and their own uploaded documents. Do not rank people (other than athletes' public career records), and do not give medical, legal, or personalized financial advice. ${outputInstruction}${library}`;
 
   if (retrievedContext) {
     return `${base}
@@ -249,5 +277,5 @@ The user selected uploaded knowledge base documents, but no relevant chunks were
 
   return `${base}
 
-No uploaded documents are active for this turn. Provide clear, accurate, concise general guidance based on best engineering practices.`;
+No uploaded documents are active for this turn. Provide clear, accurate, concise guidance, and suggest running a SideBy comparison when a source-backed answer would help.`;
 }

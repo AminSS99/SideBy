@@ -42,6 +42,7 @@ import { comparisonCache, hashPrompt, userComparisonCacheKey } from "./cache-lay
 import {
   analyzeComparisonQuery,
   getComparisonCategoryDefinition,
+  getComparisonMode,
   summarizeComparisonTaxonomy,
   type ComparisonIntent,
 } from "../../src/lib/comparisonTaxonomy.js";
@@ -1134,6 +1135,7 @@ async function runParseStep(ctx: JobContext) {
             "You are a query parser for SideBy.",
             "Extract only the entities being compared, the context, and the comparison type from the user's query.",
             `The preflight taxonomy category is ${ctx.taxonomy.label}; do not override safety policy or invent extra entities.`,
+            "Keep website domains exactly as written (for example winoma.app), and keep trailing focus words such as 'match', 'career record', or 'price' out of entity names; put them in the context instead.",
             "Return valid JSON only.",
           ].join(" "),
       },
@@ -1927,7 +1929,15 @@ async function runScoreStep(
       {
         role: "system" as const,
         content:
-          "You are a scoring engine. Score each entity (0-100) for each dimension based on the provided facts. Weight facts by their source reliability (higher = more trustworthy). Include rationale for each score. Return valid JSON array only.",
+          [
+            "You are a scoring engine. Score each entity (0-100) for each dimension based on the provided facts.",
+            "Weight facts by their source reliability (higher = more trustworthy). Include rationale for each score.",
+            "A higher score must always mean better for the user on that dimension. For lower-is-better metrics (price, cost, latency, weight, fees, prep time, rankings where 1 is best) give the lower value the higher score.",
+            getComparisonMode(ctx.taxonomy.category) === "scope"
+              ? "This is a scope comparison: score how fully and clearly each option covers the dimension, not whether it is better than the other."
+              : "",
+            "Return valid JSON array only.",
+          ].filter(Boolean).join(" "),
       },
       {
         role: "user" as const,
@@ -2007,6 +2017,7 @@ async function runVerdictStep(
 
   try {
     const definition = getComparisonCategoryDefinition(ctx.taxonomy.category);
+    const scopeMode = getComparisonMode(ctx.taxonomy.category) === "scope";
     const scoreSummary = scores
       .map((s) => `- ${s.entity} | ${s.dimension}: ${s.score}/100`)
       .join("\n");
@@ -2019,7 +2030,9 @@ async function runVerdictStep(
             `You are a comparison verdict engine for SideBy's ${definition.label} category.`,
             `Tone: ${definition.resultTone}`,
             definition.disclaimer ? `Include this caveat in the caveats field: ${definition.disclaimer}` : "",
-            "Based on the scores and facts, produce a final verdict with overall winner, tradeoffs, confidence, and caveats.",
+            scopeMode
+              ? "This is a scope comparison. Do NOT pick a winner and leave the winner field empty. In the summary, explain what each option is, who it serves, and where their scopes overlap or differ. In tradeoffs, write 'Use A for … / Use B for …' guidance."
+              : "Based on the scores and facts, produce a final verdict with overall winner, tradeoffs, confidence, and caveats. In tradeoffs, write concise 'Choose A if … / Choose B if …' guidance so readers with different priorities can decide.",
             "Do not make personalized medical, legal, financial, identity, religion, or people-ranking claims.",
             "Return valid JSON only.",
           ].filter(Boolean).join(" "),
@@ -2043,6 +2056,9 @@ async function runVerdictStep(
       status: "completed",
     });
 
+    // Scope comparisons never crown a winner, even if the model returns one.
+    if (scopeMode) result.data.winner = undefined;
+
     await completeStep(ctx, stepId, result.data);
 
     const entityRows = await ctx.db
@@ -2057,7 +2073,7 @@ async function runVerdictStep(
       comparisonId: ctx.comparisonId,
       verdictType: "overall",
       winnerEntityId: winnerEntity?.id || null,
-      title: result.data.winner ? `${result.data.winner} leads overall` : "Comparison verdict",
+      title: result.data.winner ? `${result.data.winner} leads overall` : scopeMode ? "Scope overview" : "Comparison verdict",
       body: [
         verdictText,
         result.data.tradeoffs ? `Tradeoffs: ${result.data.tradeoffs}` : "",
@@ -2178,6 +2194,63 @@ function buildVerdictSlots(
     };
   }
 
+  const everydaySlots: Record<string, Partial<typeof slots>> = {
+    sports: {
+      bestOverall: lead === "Depends on priorities" ? "Depends on era and criteria" : lead,
+      bestValue: winner || "Depends on recent form",
+      developers: winner || "Depends on head-to-head record",
+      teams: winner || "Depends on squad depth",
+      students: winner || "Depends on trophies and records",
+      powerUsers: winner || "Depends on statistical profile",
+      ecosystem: winner || "Depends on playing style",
+    },
+    entertainment_media: {
+      bestOverall: lead === "Depends on priorities" ? "Depends on taste" : lead,
+      bestValue: winner || "Depends on time and price",
+      developers: winner || "Depends on genre preference",
+      teams: winner || "Depends on watching or playing together",
+      students: winner || "Depends on newcomer friendliness",
+      powerUsers: winner || "Depends on depth and complexity",
+      ecosystem: winner || "Depends on platform access",
+    },
+    food_drink: {
+      bestValue: winner || "Depends on cost per serving",
+      developers: winner || "Depends on nutrition goals",
+      teams: winner || "Depends on family or group meals",
+      students: winner || "Depends on budget and prep time",
+      powerUsers: winner || "Depends on cooking skill",
+      ecosystem: winner || "Depends on availability",
+    },
+    science_nature: {
+      bestValue: winner || "Depends on the property measured",
+      developers: winner || "Depends on practical application",
+      teams: winner || "Depends on scale",
+      students: winner || "Depends on learning focus",
+      powerUsers: winner || "Depends on performance metric",
+      ecosystem: winner || "Depends on environment",
+    },
+    home_lifestyle: {
+      bestValue: winner || "Depends on budget and lifespan",
+      developers: winner || "Depends on daily routine",
+      teams: winner || "Depends on household fit",
+      students: winner || "Depends on budget",
+      powerUsers: winner || "Depends on care effort",
+      ecosystem: winner || "Depends on space",
+    },
+    website: {
+      bestOverall: "Different scopes — see overview",
+      bestValue: "Depends on pricing and access",
+      developers: "Depends on use case",
+      teams: "Depends on team workflow",
+      students: "Depends on learning needs",
+      powerUsers: "Depends on feature depth",
+      ecosystem: "Depends on integrations",
+    },
+  };
+  if (everydaySlots[category]) {
+    return { ...slots, ...everydaySlots[category] };
+  }
+
   if (category === "politics_policy") {
     return {
       ...slots,
@@ -2209,7 +2282,8 @@ function buildResultJson(
   const nameA = entityA?.name || "A";
   const nameB = entityB?.name || "B";
   const taxonomySummary = summarizeComparisonTaxonomy(taxonomy);
-  const verdictSlots = buildVerdictSlots(taxonomySummary.category, verdict.winner);
+  const scopeMode = taxonomySummary.comparisonMode === "scope";
+  const verdictSlots = buildVerdictSlots(taxonomySummary.category, scopeMode ? undefined : verdict.winner);
   const sourceByUrl = new Map(sources.map((source) => [source.url, source]));
   const sourceCache = new Map<string, typeof sources[0] | undefined>();
 
@@ -2274,7 +2348,7 @@ function buildResultJson(
 
       return {
         name: dim.name,
-        winner: aScore > bScore ? "a" : bScore > aScore ? "b" : "tie",
+        winner: scopeMode ? "tie" : aScore > bScore ? "a" : bScore > aScore ? "b" : "tie",
         verdict: `${dim.name} comparison based on source-backed facts.`,
         facts: dimFacts.map((f) => {
             const matchedSource = findSource(f.citation);

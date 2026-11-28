@@ -130,7 +130,8 @@ export function inferComparisonArchetype(comparison: ComparisonData): {
       taxonomyCat === "developer_tool" ||
       taxonomyCat === "ai_tool" ||
       taxonomyCat === "company_service" ||
-      taxonomyCat === "technical_standard"
+      taxonomyCat === "technical_standard" ||
+      taxonomyCat === "website"
     ) {
       return { archetype: "software-services", confidence: 0.95 };
     }

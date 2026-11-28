@@ -93,6 +93,10 @@ async function startComparison(page: import("@playwright/test").Page, query: str
 }
 
 test.describe("SideBy Authenticated Comparison Flow", () => {
+  // Once the production service worker controls the page it performs /api
+  // fetches itself, and those bypass page.route mocks (racy on mobile).
+  test.use({ serviceWorkers: "block" });
+
   test("creates a comparison and renders the completed result workbench", async ({ page }) => {
     let createCalls = 0;
     await seedTestAuth(page);

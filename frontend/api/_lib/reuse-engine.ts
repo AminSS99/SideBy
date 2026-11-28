@@ -32,6 +32,12 @@ const freshnessMap: Record<string, FreshnessClass> = {
   health_fitness: "medium",
   method_framework: "stable",
   technical_standard: "medium",
+  sports: "volatile",
+  entertainment_media: "stable",
+  food_drink: "stable",
+  science_nature: "stable",
+  home_lifestyle: "medium",
+  website: "volatile",
   general_research: "medium",
   unsupported: "medium",
   sensitive: "medium",
@@ -233,6 +239,8 @@ export function buildDimensionPrompt(
   const sourceRequirements = definition.sourceRequirements
     .map((item) => `  - ${item}`)
     .join("\n");
+  const keyMetrics = (definition.keyMetrics ?? []).map((metric) => `  - ${metric}`).join("\n");
+  const scopeMode = definition.comparisonMode === "scope";
 
   return [
     `You are a comparison analyst specializing in the "${definition.label}" category.`,
@@ -245,6 +253,11 @@ export function buildDimensionPrompt(
     `Source expectations for this category:`,
     sourceRequirements || "  - primary and reputable secondary sources",
     ``,
+    keyMetrics ? `Measurable metrics that usually decide this category (with polarity):\n${keyMetrics}\n` : "",
+    `Name every dimension so that a higher score always means better for the user: use "Affordability" not "Price", "Responsiveness" not "Latency", "Portability" not "Weight".`,
+    scopeMode
+      ? `This is a scope comparison: dimensions must describe what each option covers (purpose, audience, offering), not which one wins.`
+      : "",
     `Tone: ${definition.resultTone}`,
     definition.disclaimer ? `Required caveat: ${definition.disclaimer}` : "",
     ``,

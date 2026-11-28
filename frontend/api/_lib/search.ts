@@ -5,6 +5,7 @@ import { redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
 import { transliterate } from "../../src/lib/text.js";
 import {
+  extractDomain,
   getComparisonCategoryDefinition,
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
@@ -260,12 +261,21 @@ export async function searchEntitySources(
   const scopedContext = context?.trim();
   const quotedEntity = `"${entityName}"`;
   const definition = getComparisonCategoryDefinition(category);
+  const domain = extractDomain(entityName);
   const queryAngles = definition.searchAngles.length > 0
     ? definition.searchAngles.slice(0, 4)
     : ["official information", "pricing details", "review comparison"];
-  const queries = queryAngles.map((angle) =>
-    `${quotedEntity} ${scopedContext || ""} ${angle}`.trim(),
-  );
+  // A domain is its own best source: read the site first, then what others
+  // say about it. The brand label ("winoma" from winoma.app) catches mentions
+  // that omit the TLD.
+  const queries = domain
+    ? [
+        `site:${domain}`,
+        `site:${domain} pricing features about`,
+        `"${domain}" ${scopedContext || ""} what is it`.trim(),
+        `"${domain.split(".")[0]}" ${domain} review OR launch`,
+      ]
+    : queryAngles.map((angle) => `${quotedEntity} ${scopedContext || ""} ${angle}`.trim());
 
   const allResults: SearchResult[] = [];
   const seenUrls = new Set<string>();
@@ -287,9 +297,23 @@ export async function searchEntitySources(
     }
   }));
 
+  // Brand-new sites are often not indexed yet: still read the homepage.
+  if (domain && !allResults.some((result) => hostMatches(result.url, domain))) {
+    allResults.push({ title: domain, url: `https://${domain}/`, content: `Homepage of ${domain}.`, score: 0.5 });
+  }
+
   return allResults
     .sort((a, b) => sourcePriority(entityName, b, category) - sourcePriority(entityName, a, category))
     .slice(0, 8);
+}
+
+function hostMatches(url: string, domain: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
 }
 
 function sourcePriority(
@@ -304,6 +328,8 @@ function sourcePriority(
   let priority = result.score;
 
   if (hints.some((domain) => url.includes(domain))) priority += 5;
+  const entityDomain = extractDomain(entityName);
+  if (entityDomain && hostMatches(result.url, entityDomain)) priority += 6;
   if (title.includes(entityName.toLowerCase())) priority += 1;
   if (/\/(docs?|documentation|pricing|features|security|trust|compliance|status)\b/.test(url)) priority += 1.5;
   if (/\.(gov|edu)\b/.test(url)) priority += category === "place" || category === "finance_info" || category === "health_fitness" || category === "politics_policy" ? 3 : 1;

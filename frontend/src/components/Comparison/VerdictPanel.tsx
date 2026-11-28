@@ -93,6 +93,48 @@ export const VerdictPanel = ({ result }: VerdictPanelProps) => {
       powerUsers: "Long-Term Path",
       ecosystem: "Market Demand",
     },
+    sports: {
+      developers: "Head-to-Head",
+      teams: "Squad Depth",
+      students: "Records",
+      powerUsers: "Stats",
+      ecosystem: "Style",
+    },
+    entertainment_media: {
+      developers: "Genre Fit",
+      teams: "Together",
+      students: "Newcomers",
+      powerUsers: "Depth",
+      ecosystem: "Platforms",
+    },
+    food_drink: {
+      developers: "Nutrition",
+      teams: "Family Meals",
+      students: "Budget & Time",
+      powerUsers: "Cooking Skill",
+      ecosystem: "Availability",
+    },
+    science_nature: {
+      developers: "Applications",
+      teams: "Scale",
+      students: "Learning",
+      powerUsers: "Performance",
+      ecosystem: "Environment",
+    },
+    home_lifestyle: {
+      developers: "Daily Routine",
+      teams: "Household",
+      students: "Budget",
+      powerUsers: "Care Effort",
+      ecosystem: "Space",
+    },
+    website: {
+      developers: "Use Case",
+      teams: "Team Workflow",
+      students: "Learning",
+      powerUsers: "Feature Depth",
+      ecosystem: "Integrations",
+    },
   };
   const categoryLabels = labelsByCategory[result.taxonomy?.category || ""] || {};
   const rows = [

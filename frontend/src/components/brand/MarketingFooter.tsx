@@ -84,9 +84,9 @@ export function MarketingFooter() {
 
         <div className="flex flex-col items-center justify-between gap-5 py-7 text-xs text-white/60 sm:flex-row">
           <p>{t("footer.rights", { year: new Date().getFullYear() })}</p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <LanguageSwitcher variant="list" className="min-w-[13.5rem]" />
-            <BrandFooter className="border-0 bg-transparent px-0 pr-0 shadow-none" />
+            <BrandFooter className="w-full sm:w-auto" />
           </div>
         </div>
 

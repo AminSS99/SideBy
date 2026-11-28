@@ -130,7 +130,7 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
       )}
 
       <div className="relative z-10 flex flex-wrap gap-2 pt-2">
-        {fact.sourceUrl ? (
+        {safeHref(fact.sourceUrl) ? (
           <a
             href={safeHref(fact.sourceUrl)}
             target="_blank"

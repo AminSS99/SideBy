@@ -43,7 +43,7 @@ export const enBase = {
   "footer.refunds": "Refunds",
   "footer.rights": "© {year} SideBy. All rights reserved.",
   "footer.nav": "Footer navigation",
-  "brand.madeWithLove": "Made with love by SnapSolve",
+  "brand.madeBySnapSolve": "Made by SnapSolve",
   "brand.madeBy": "Made by",
 
   // ── Home: hero ────────────────────────────────────────────
@@ -797,12 +797,17 @@ export const enBase = {
   "pub.create": "Create your own comparison",
 
   // ── Command menu and update prompt ──
-  "cmd.placeholder": "Type a command or search...",
+  "cmd.placeholder": "Search comparisons or jump to a page…",
   "cmd.empty": "No signals found in the matrix.",
   "cmd.suggestions": "Suggestions",
   "cmd.new": "New Comparison",
   "cmd.navigation": "Navigation",
   "cmd.studio": "Prompt Studio",
+  "cmd.results": "Your library",
+  "cmd.searching": "Searching…",
+  "cmd.compareThis": "Compare “{query}”",
+  "cmd.sources": "{count} sources",
+  "cmd.public": "Public",
   "upd.title": "New version available",
   "upd.refresh": "Refresh",
   "upd.dismiss": "Dismiss update prompt",

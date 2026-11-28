@@ -49,7 +49,7 @@ describe("comparison validator technical mismatch recovery", () => {
 
 describe("deterministic reasonCode mapping", () => {
   it.each([
-    ["pizza vs sushi", "food_drink"],
+    ["Real Madrid vs Barcelona betting odds", "gambling"],
     ["democrat vs republican", "political"],
     ["World War I vs World War II", "war_conflict"],
     ["React vs React", "same_entity"],

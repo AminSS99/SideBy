@@ -298,7 +298,7 @@ export const FollowUpPanel = ({ comparisonId }: FollowUpPanelProps) => {
                             <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/70">
                               {item.value}
                             </p>
-                            {item.sourceUrl && (
+                            {safeHref(item.sourceUrl) && (
                               <a
                                 href={safeHref(item.sourceUrl)}
                                 target="_blank"

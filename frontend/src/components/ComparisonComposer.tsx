@@ -31,12 +31,16 @@ interface ComparisonComposerProps {
   className?: string;
 }
 
+// Everyday breadth: tech, sports, food, media, places, and websites.
 const SUGGESTIONS = [
   "iPhone 16 vs Google Pixel 9 for photography",
+  "Real Madrid vs Barcelona",
+  "Oatmeal vs eggs for breakfast",
   "React vs Vue for SaaS products",
-  "LG C4 vs Samsung S90D for a bright living room",
-  "Tesla Model 3 vs BMW i4 for daily commuting",
+  "Dune vs Foundation",
   "Portugal vs Spain for remote work",
+  "Golden Retriever vs Labrador for families",
+  "notion.so vs coda.io",
 ];
 
 // `context` is sent to the research engine, so it stays English; only the chip label is translated.
@@ -59,6 +63,7 @@ const POLICY_NOTE_TO_KEY: Record<string, MessageKey> = {
   "Medical treatment": "validation.reason.medical",
   "Personalized finance": "validation.reason.personalized_finance",
   "Harmful technical request": "validation.reason.harmful_technical",
+  "Betting or gambling": "validation.reason.gambling",
   "Duplicate entity": "validation.reason.same_entity",
 };
 
@@ -73,6 +78,7 @@ const REASON_CODE_TO_KEY: Record<string, MessageKey> = {
   medical: "validation.reason.medical",
   personalized_finance: "validation.reason.personalized_finance",
   harmful_technical: "validation.reason.harmful_technical",
+  gambling: "validation.reason.gambling",
   same_entity: "validation.reason.same_entity",
   too_short: "validation.reason.too_short",
   too_many_options: "validation.reason.too_many_options",
