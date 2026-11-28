@@ -16,6 +16,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import { RouteMetaUpdater } from "@/components/RouteMetaUpdater";
 import CookieConsent from "@/components/privacy/CookieConsent";
 import { UpdatePrompt } from "@/components/pwa/UpdatePrompt";
+import { PushNotificationsPrompt } from "@/components/pwa/PushNotificationsPrompt";
 import { BottomNoticeStack } from "@/components/layout/BottomNoticeStack";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -125,6 +126,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                 <RouteMetaUpdater />
                 <BottomNoticeStack>
                   <UpdatePrompt />
+                  <PushNotificationsPrompt />
                   <CookieConsent />
                 </BottomNoticeStack>
                   <Suspense fallback={<LazyFallback />}>
@@ -156,7 +158,8 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                     <Route path="/legal/refund" element={<RefundPolicy />} />
                     <Route path="/legal/security" element={<SecurityOverview />} />
                     <Route path="/compare/:slug" element={<Compare />} />
-                    <Route path="/demo" element={<DemoOne />} />
+                    {/* Component showcase with placeholder buttons: development only. */}
+                    {import.meta.env.DEV && <Route path="/demo" element={<DemoOne />} />}
 
                     {/* Auth pages — reverse protected so signed-in users get redirected */}
                     <Route

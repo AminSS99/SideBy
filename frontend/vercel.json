@@ -14,6 +14,24 @@
   ],
   "headers": [
     {
+      "source": "/app/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/auth/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
       "source": "/",
       "headers": [
         {
@@ -33,15 +51,6 @@
     },
     {
       "source": "/index.html",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-store, no-cache, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/spa-shell.html",
       "headers": [
         {
           "key": "Cache-Control",
@@ -150,8 +159,73 @@
       "destination": "/api/[...path]"
     },
     {
+      "source": "/features",
+      "destination": "/features.html"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/pricing.html"
+    },
+    {
+      "source": "/docs",
+      "destination": "/docs.html"
+    },
+    {
+      "source": "/ios",
+      "destination": "/ios.html"
+    },
+    {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog.html"
+    },
+    {
+      "source": "/changelog",
+      "destination": "/changelog.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/legal/privacy",
+      "destination": "/legal/privacy.html"
+    },
+    {
+      "source": "/legal/terms",
+      "destination": "/legal/terms.html"
+    },
+    {
+      "source": "/legal/cookies",
+      "destination": "/legal/cookies.html"
+    },
+    {
+      "source": "/legal/refund",
+      "destination": "/legal/refund.html"
+    },
+    {
+      "source": "/legal/security",
+      "destination": "/legal/security.html"
+    },
+    {
       "source": "/((?!api(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@fs(?:/|$)|@react-refresh|assets(?:/|$)|favicon\\.ico$|favicon-48x48\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-192\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$|manifest\\.json$|manifest\\.webmanifest$|sideby\\.ico$|sw\\.js$|registerSW\\.js$|workbox-.*\\.js$|robots\\.txt$|sitemap\\.xml$).+)",
       "destination": "/spa-shell.html"
     }
-  ]
+  ],
+  "redirects": [
+    {
+      "source": "/mobile",
+      "destination": "/ios",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    }
+  ],
+  "trailingSlash": false
 }

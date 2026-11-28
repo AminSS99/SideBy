@@ -65,7 +65,7 @@ test("pricing uses the shared SnapSolve ecosystem plans", async ({ page }) => {
   }
 
   await expect(page.getByText("One SnapSolve subscription")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Start Pulse" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Start 3-day free trial" })).toHaveAttribute(
     "href",
     "https://snapsolve.ink/cockpit/#/subscription",
   );

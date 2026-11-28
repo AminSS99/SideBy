@@ -9,11 +9,11 @@
     "type": "git",
     "url": "https://github.com/AminSS99/SideBy.git"
   },
-  "homepage": "https://snapsolve.ink",
+  "homepage": "https://sideby.ink",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm run generate:sitemap && pnpm run lint:seo && vite build && node scripts/generate-homepage.mjs",
+    "build": "pnpm run generate:sitemap && pnpm run lint:seo && vite build && tsx scripts/generate-public-pages.ts && tsx scripts/validate-public-pages.ts",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "lint:seo": "tsx scripts/validate-seo.ts",

@@ -1,41 +1,18 @@
 import "dotenv/config";
+import { canonicalOrigin, publicPages } from "../src/config/seo.js";
 
 import { execFileSync } from "node:child_process";
 import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { createDbClient } from "../src/db/index.js";
 import { comparisons } from "../src/db/schema.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outputPath = path.join(projectRoot, "public", "sitemap.xml");
-const baseUrl = (
-  process.env.SITE_URL ||
-  process.env.VITE_APP_URL ||
-  "https://sideby.ink"
-).replace(/\/+$/, "");
-
-type StaticPage = {
-  path: string;
-  source: string;
-};
-
-const staticPages: StaticPage[] = [
-  { path: "/", source: "src/pages/Index.tsx" },
-  { path: "/features", source: "src/pages/Features.tsx" },
-  { path: "/pricing", source: "src/pages/Pricing.tsx" },
-  { path: "/docs", source: "src/pages/Docs.tsx" },
-  { path: "/ios", source: "src/pages/IosApp.tsx" },
-  { path: "/about", source: "src/pages/About.tsx" },
-  { path: "/blog", source: "src/pages/Blog.tsx" },
-  { path: "/contact", source: "src/pages/Contact.tsx" },
-  { path: "/legal/privacy", source: "src/pages/legal/PrivacyPolicy.tsx" },
-  { path: "/legal/terms", source: "src/pages/legal/TermsOfService.tsx" },
-  { path: "/legal/cookies", source: "src/pages/legal/CookiesPolicy.tsx" },
-  { path: "/legal/refund", source: "src/pages/legal/RefundPolicy.tsx" },
-  { path: "/legal/security", source: "src/pages/legal/SecurityOverview.tsx" },
-];
+const baseUrl = canonicalOrigin;
+const staticPages = Object.entries(publicPages).map(([route, page]) => ({ path: route, source: page.source }));
 
 const escapeXml = (value: string) =>
   value
@@ -96,6 +73,9 @@ const comparisonUrls = async () => {
         and(
           eq(comparisons.visibility, "public"),
           eq(comparisons.status, "completed"),
+          // Same publication gate as the public read path and /api/seo/sitemap:
+          // only server-published snapshots are servable at /compare/:slug.
+          sql`${comparisons.inputScope} = 'public'`,
         ),
       )
       .orderBy(desc(comparisons.updatedAt))
@@ -121,7 +101,10 @@ const comparisonUrls = async () => {
 const staticUrls = await Promise.all(
   staticPages.map(async (page) => ({
     loc: `${baseUrl}${page.path === "/" ? "/" : page.path}`,
-    lastmod: await lastModified(page.source),
+    lastmod: new Date(Math.max(...(await Promise.all([
+      page.source, "src/config/seo.ts", "src/i18n/locales/en.base.ts",
+      "src/i18n/locales/extra/marketing.ts",
+    ].map(lastModified))).map((value) => Date.parse(value)))).toISOString(),
   })),
 );
 

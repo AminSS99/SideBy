@@ -4,6 +4,10 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { GlowCard } from "@/components/GlowCard";
+import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
+import { getPushAvailability, isIosDevice } from "@/lib/pwa/push-sync";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Notification settings with explicit Enable/Disable controls. Permission is
@@ -11,11 +15,15 @@ import { GlowCard } from "@/components/GlowCard";
  */
 export function NotificationsSettings() {
   const { user } = useAuth();
+  const [showIosGuide, setShowIosGuide] = useState(false);
+  const availability = getPushAvailability();
+  const onIos = isIosDevice();
   const {
     permission,
     subscribed,
     registeredOnServer,
     deviceCount,
+    configured,
     isLoading,
     isWorking,
     error,
@@ -23,7 +31,7 @@ export function NotificationsSettings() {
     disableThisDevice,
     disableAllDevices,
     sendTestNotification,
-  } = usePushSubscription(!!user);
+  } = usePushSubscription(!!user, user?.id ?? null);
 
   if (!user || isLoading) {
     return (
@@ -58,13 +66,50 @@ export function NotificationsSettings() {
           </div>
         )}
 
-        {permission === "unsupported" && (
+        {availability === "ios-needs-install" && (
+          <div className="mt-5 flex items-start gap-3 rounded-sm border border-orange-500/25 bg-orange-500/[0.06] p-4 text-sm text-[#fdfbf7]/75">
+            <Smartphone className="h-4 w-4 shrink-0 mt-0.5 text-orange-300" />
+            <div>
+              <p className="font-bold text-[#fdfbf7]">Install SideBy to get notifications on iPhone</p>
+              <p className="mt-1 leading-relaxed">
+                Apple only delivers web notifications to apps on your Home Screen. Tap Share, then
+                &ldquo;Add to Home Screen&rdquo;, open SideBy from the new icon, and come back here.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowIosGuide(true)}
+                className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-orange-500/30 bg-orange-500/10 px-5 text-[10px] font-bold uppercase tracking-widest text-orange-200 transition-colors hover:bg-orange-500/20"
+              >
+                Show me how
+              </button>
+            </div>
+          </div>
+        )}
+
+        {availability === "ios-needs-update" && (
+          <div className="mt-5 flex items-start gap-3 rounded-sm border border-[#333] bg-[#0c0b0a] p-4 text-sm text-[#fdfbf7]/50">
+            <BellOff className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>
+              Notifications need iOS 16.4 or later. Update your iPhone or iPad in Settings → General →
+              Software Update, then open SideBy from your Home Screen again.
+            </span>
+          </div>
+        )}
+
+        {availability === "unsupported" && (
           <div className="mt-5 flex items-start gap-3 rounded-sm border border-[#333] bg-[#0c0b0a] p-4 text-sm text-[#fdfbf7]/50">
             <BellOff className="h-4 w-4 shrink-0 mt-0.5" />
             <span>
               Push notifications are not supported in this browser or context. Try a recent version of
-              Chrome, Edge, Firefox, or Samsung Internet on a secure connection.
+              Chrome, Edge, Firefox, Safari, or Samsung Internet on a secure connection.
             </span>
+          </div>
+        )}
+
+        {availability === "supported" && !configured && (
+          <div className="mt-5 flex items-start gap-3 rounded-sm border border-[#333] bg-[#0c0b0a] p-4 text-sm text-[#fdfbf7]/50">
+            <BellOff className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>Notifications aren&apos;t available on SideBy yet. Check back soon.</span>
           </div>
         )}
 
@@ -74,8 +119,9 @@ export function NotificationsSettings() {
             <div>
               <p className="font-bold">Notifications are blocked</p>
               <p className="mt-1 leading-relaxed text-amber-200/80">
-                Your browser is blocking notifications for this site. Open the padlock icon in your address
-                bar (or your browser&apos;s site settings), allow notifications, then reload this page.
+                {onIos
+                  ? "Open iOS Settings → Notifications → SideBy, turn on Allow Notifications, then reopen the app."
+                  : "Notifications are blocked for SideBy. In the installed app, open your phone's App info → Notifications; in a browser, use the site settings next to the address bar. Allow notifications, then reload."}
               </p>
             </div>
           </div>
@@ -92,7 +138,7 @@ export function NotificationsSettings() {
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          {(isEnabled || (permission !== "denied" && permission !== "unsupported")) && (
+          {(isEnabled || (configured && permission !== "denied" && permission !== "unsupported")) && (
             <BellToggle pressed={isEnabled} busy={isWorking}
               offLabel="Enable Notifications" onLabel="Notifications on · Disable"
               onChange={(enabled) => { void (enabled ? enableNotifications() : disableThisDevice()); }} />
@@ -161,6 +207,12 @@ export function NotificationsSettings() {
           notifications immediately.
         </p>
       </GlowCard>
+      {/* Portal: the settings panel creates a stacking context that would trap the fixed sheet. */}
+      {showIosGuide &&
+        createPortal(
+          <IosInstallGuideModal open={showIosGuide} onClose={() => setShowIosGuide(false)} />,
+          document.body,
+        )}
     </div>
   );
 }

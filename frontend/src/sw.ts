@@ -219,7 +219,9 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: "/icon-192.png",
-      badge: "/icon-maskable-192.png",
+      // Android draws the badge as an alpha mask in the status bar, so it
+      // must be a white silhouette on transparency.
+      badge: "/notification-badge.png",
       tag: payload.tag ?? `sideby:${payload.type}`,
       data: {
         url: targetUrl,

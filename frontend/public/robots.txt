@@ -21,3 +21,6 @@ User-agent: *
 Allow: /
 
 Sitemap: https://sideby.ink/sitemap.xml
+
+# Includes newly published public comparisons between deployments.
+Sitemap: https://sideby.ink/api/seo/sitemap
