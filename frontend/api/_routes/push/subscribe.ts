@@ -4,6 +4,7 @@
  */
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../../_lib/auth.js";
+import { ensureUserRow } from "../../_lib/db-auth.js";
 import { sendJson } from "../../_lib/sideby.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
 import { logger } from "../../_lib/log.js";
@@ -56,6 +57,8 @@ export default async function handler(
       ? request.headers["user-agent"][0]
       : request.headers["user-agent"];
 
+    // push_subscriptions references users(id); a fresh sign-up may beat the Clerk webhook.
+    await ensureUserRow(db, auth.userId);
     const stored = await upsertSubscription(db, auth.userId, subscription, userAgent);
 
     captureServerEvent(auth.userId, "push_subscription_created", {

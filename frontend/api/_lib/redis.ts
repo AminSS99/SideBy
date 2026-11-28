@@ -11,6 +11,10 @@ let pgSql: ReturnType<typeof neon> | null = null;
 let pgStoreReady: Promise<void> | null = null;
 let redisWarned = false;
 
+/** Upstash pay-as-you-go guards (see redisSet). */
+const MAX_CACHED_VALUE_BYTES = 256 * 1024;
+const MAX_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
 export type RedisLock = {
   key: string;
   token: string;
@@ -140,7 +144,12 @@ export async function redisSet<T>(
     `;
     return;
   }
-  await redis.set(key, value, { ex: ttlSeconds });
+  // Pay-as-you-go guard: Upstash bills storage and bandwidth, so never park
+  // large blobs or keep cache entries for weeks. Oversized values are simply
+  // not cached (callers already treat a cache miss as normal).
+  const serialized = JSON.stringify(value);
+  if (serialized.length > MAX_CACHED_VALUE_BYTES) return;
+  await redis.set(key, serialized, { ex: Math.min(Math.max(1, ttlSeconds), MAX_CACHE_TTL_SECONDS) });
 }
 
 export async function redisDel(key: string): Promise<void> {
@@ -345,7 +354,9 @@ export async function redisIncrement(
     return Number(typedRows[0]?.value ?? amount);
   }
   const value = await redis.incrby(key, amount);
-  if (ttlSeconds) {
+  // Set the window TTL only when the counter is created: one command per
+  // check instead of two, which halves rate-limiter cost on Upstash.
+  if (ttlSeconds && value === amount) {
     await redis.expire(key, ttlSeconds);
   }
   return value;

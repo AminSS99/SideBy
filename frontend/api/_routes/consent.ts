@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../_lib/auth.js";
+import { ensureUserRow } from "../_lib/db-auth.js";
 import { getClientIp } from "../_lib/route-guard.js";
 import { createDbClient } from "../../src/db/index.js";
 import { consentRecords } from "../../src/db/schema.js";
@@ -40,6 +41,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
     if (request.method === "POST") {
       const body = ConsentBodySchema.parse(request.body || {});
+      // New sign-ups can reach the cookie banner before the Clerk webhook
+      // creates their users row; the FK would otherwise fail with a 500.
+      await ensureUserRow(db, auth.userId);
       const [record] = await db
         .insert(consentRecords)
         .values({

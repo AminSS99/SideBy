@@ -2,6 +2,40 @@ import { eq } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import { users } from "../../src/db/schema.js";
 import { logger } from "./log.js";
+import { redisIncrement } from "./redis.js";
+
+/**
+ * Email spend guards. Every send counts against a global daily cap; product
+ * notifications also count against a per-user cap so one heavy user cannot
+ * burn the day's allowance. Billing alerts skip the per-user cap.
+ */
+const capFromEnv = (name: string, fallback: number) => {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+};
+
+function secondsUntilUtcMidnight() {
+  const next = new Date();
+  next.setUTCHours(24, 0, 0, 0);
+  return Math.max(1, Math.ceil((next.getTime() - Date.now()) / 1000));
+}
+
+async function reserveEmailBudget(scope: { userKey?: string }): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  const ttl = secondsUntilUtcMidnight();
+  try {
+    const globalCount = await redisIncrement(`email:global:${day}`, 1, ttl);
+    if (globalCount > capFromEnv("EMAIL_DAILY_CAP", 80)) return false;
+    if (scope.userKey) {
+      const userCount = await redisIncrement(`email:user:${scope.userKey}:${day}`, 1, ttl);
+      if (userCount > capFromEnv("EMAIL_PER_USER_DAILY_CAP", 5)) return false;
+    }
+    return true;
+  } catch {
+    // Fail closed: no counter store means no way to bound spend.
+    return false;
+  }
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -17,6 +51,8 @@ type EmailPayload = {
   subject: string;
   html: string;
   text?: string;
+  /** Per-user cap key; omit for transactional alerts (billing). */
+  budgetUserKey?: string;
 };
 
 export async function sendEmail(payload: EmailPayload) {
@@ -24,6 +60,10 @@ export async function sendEmail(payload: EmailPayload) {
   const from = process.env.RESEND_FROM_EMAIL || "SideBy <onboarding@resend.dev>";
   if (!apiKey) {
     logger.info("Resend not configured; email skipped", { subject: payload.subject });
+    return { skipped: true };
+  }
+  if (!(await reserveEmailBudget({ userKey: payload.budgetUserKey }))) {
+    logger.warn("Email daily budget reached; email skipped", { subject: payload.subject.slice(0, 80) });
     return { skipped: true };
   }
 
@@ -67,10 +107,11 @@ export async function sendComparisonCompleteEmail(params: {
 
   if (!user?.email) return { skipped: true };
 
-  const appUrl = (process.env.VITE_APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const appUrl = (process.env.VITE_APP_URL || "https://sideby.ink").replace(/\/+$/, "");
   const url = `${appUrl}/app/comparisons/${encodeURIComponent(params.comparisonId)}`;
   return sendEmail({
     to: user.email,
+    budgetUserKey: params.userId,
     subject: `SideBy comparison ready: ${params.query.slice(0, 120)}`,
     html: [
       `<p>Hi ${escapeHtml(user.name || "there")},</p>`,

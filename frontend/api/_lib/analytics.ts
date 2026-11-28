@@ -32,7 +32,9 @@ export function captureServerEvent(
   });
   try {
     // Keep the function alive just long enough to deliver the event.
-    waitUntil(client.flush());
+    // Analytics delivery is best-effort: a PostHog network abort must never
+    // surface as an unhandled rejection on the request that triggered it.
+    waitUntil(client.flush().catch(() => undefined));
   } catch {
     // Outside the Vercel runtime (tests, scripts): nothing to wait on.
   }

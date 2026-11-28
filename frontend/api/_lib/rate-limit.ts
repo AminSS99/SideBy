@@ -12,11 +12,17 @@ import { configuredQuota, dailyLimitFor, monthlyLimitFor } from "./plan-limits.j
 export { configuredQuota };
 
 export function getGlobalComparisonsDailyCap(): number {
-  return configuredQuota("GLOBAL_COMPARISONS_PER_DAY", 1500);
+  // Hard ceiling on research spend across all users (each job is capped at
+  // MAX_JOB_COST_USD). Raise via env when paid usage grows.
+  return configuredQuota("GLOBAL_COMPARISONS_PER_DAY", 200);
 }
 
 export function getGlobalWebSearchesDailyCap(): number {
-  return configuredQuota("GLOBAL_WEB_SEARCHES_PER_DAY", 1000);
+  return configuredQuota("GLOBAL_WEB_SEARCHES_PER_DAY", 200);
+}
+
+export function getGlobalChatDailyCap(): number {
+  return configuredQuota("GLOBAL_CHAT_PER_DAY", 1000);
 }
 
 const runtimeStore = getRuntimeStoreKind();
