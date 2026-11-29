@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import AITextLoading from "@/components/kokonutui/ai-text-loading";
-import { Send, Bot, User, LoaderCircle, Sparkles, Database, FolderKanban, Check, ToggleRight, ToggleLeft, X } from "@/components/icons";
+import { Send, User, LoaderCircle, Database, FolderKanban, Check, ToggleRight, ToggleLeft, X } from "@/components/icons";
+import { MeridianMark } from "@/components/brand/MeridianMark";
 import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -418,7 +419,7 @@ const ChatPage = () => {
         <div className="flex min-h-0 flex-1 flex-col rounded-sm border border-[#2a2a2a] bg-[#111] overflow-hidden shadow-2xl h-full">
           {/* Messages Area */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 scroll-smooth">
-            {messages.map((msg) => (
+            {messages.map((msg, index) => (
               <div
                 key={msg.id}
                 className={`animate-in fade-in slide-in-from-bottom-3 duration-500 flex gap-3 sm:gap-4 ${
@@ -433,7 +434,8 @@ const ChatPage = () => {
                   }`}
                 >
                   {msg.role === "assistant" ? (
-                    <Bot className="h-4 w-4 sm:h-5 sm:w-5" />
+                    // Only the newest reply moves; older ones keep a still mark.
+                    <MeridianMark className="h-6 w-7 sm:h-7 sm:w-9" glow={false} animated={index === messages.length - 1 && !isLoading} />
                   ) : (
                     <User className="h-4 w-4 sm:h-5 sm:w-5" />
                   )}
@@ -461,7 +463,7 @@ const ChatPage = () => {
             {isLoading && (
               <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 flex gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-orange-500/10 text-orange-400 border border-orange-500/20">
-                  <Sparkles className="h-4 w-4 animate-pulse" />
+                  <MeridianMark className="h-7 w-9" />
                 </div>
                 <div className="dark flex items-center rounded-sm bg-[#0c0b0a] border border-[#333] px-5 py-3 text-sm text-[#fdfbf7]/70">
                   <AITextLoading
