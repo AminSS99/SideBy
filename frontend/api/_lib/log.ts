@@ -4,6 +4,7 @@
  */
 
 import { Logtail } from "@logtail/node";
+import { stripQueryParams } from "./sentry-scrub.js";
 
 type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -32,8 +33,9 @@ const pendingBetterStackLogs = new Set<Promise<unknown>>();
 
 function sanitize(value: unknown): unknown {
   if (typeof value === "string") {
-    // Redact common secret patterns
-    return value
+    // Drop Drizzle "params:" tails and Postgres key values (L-4), then redact
+    // common secret patterns.
+    return stripQueryParams(value)
       .replace(/sk-[a-zA-Z0-9]{20,}/g, "[REDACTED_KEY]")
       .replace(/Bearer\s+[a-zA-Z0-9._-]+/g, "Bearer [REDACTED]")
       .replace(/api[_-]?key[=:]\s*[a-zA-Z0-9._-]+/gi, "api_key=[REDACTED]");
@@ -52,7 +54,8 @@ function sanitize(value: unknown): unknown {
         lower.includes("key") ||
         lower.includes("authorization") ||
         lower.includes("cookie") ||
-        lower.includes("prompt")
+        lower.includes("prompt") ||
+        ["ip", "ipaddress", "ip_address", "useragent", "user_agent"].includes(lower)
       ) {
         out[k] = "[REDACTED]";
       } else {
@@ -78,10 +81,15 @@ function log(level: LogLevel, message: string, context?: LogContext, error?: Err
   }
 
   if (error) {
+    // Raw driver messages embed bound query values (user ids, IPs, user
+    // agents); never ship them to Better Stack or the function log (L-4).
+    const safeMessage = sanitize(String(error.message ?? "")) as string;
     payload.error = {
       name: error.name,
-      message: error.message,
-      stack: isDev ? error.stack : undefined,
+      message: safeMessage,
+      stack: isDev && typeof error.stack === "string"
+        ? sanitize(error.message ? error.stack.split(error.message).join(safeMessage) : error.stack)
+        : undefined,
     };
   }
 
@@ -102,7 +110,7 @@ function log(level: LogLevel, message: string, context?: LogContext, error?: Err
   // In development, pretty print
   const ctx = context ? ` | ${JSON.stringify(sanitize(context))}` : "";
   if (level === "error") {
-    console.error(`[${level.toUpperCase()}] ${message}${ctx}`, error ?? "");
+    console.error(`[${level.toUpperCase()}] ${message}${ctx}`, payload.error ?? "");
   } else if (level === "warn") {
     console.warn(`[${level.toUpperCase()}] ${message}${ctx}`);
   } else {

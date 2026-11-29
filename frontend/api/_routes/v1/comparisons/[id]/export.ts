@@ -28,7 +28,9 @@ export default async function handler(
     const format = formatValue === "json" ? "json" : "markdown";
     if (!id) return sendJson(response, { error: "Comparison id is required." }, 400);
 
-    return withApiKeyRateLimit(request, response, "export", apiKey, async () => {
+    // Awaited so wrapper and handler rejections reach the catch below instead
+    // of escaping to the catch-all as a 500 + Sentry event.
+    return await withApiKeyRateLimit(request, response, "export", apiKey, async () => {
       const result = await exportComparison(id, userId, format, apiKey.workspaceId || null);
       return sendJson(response, result);
     });

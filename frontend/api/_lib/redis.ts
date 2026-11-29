@@ -338,6 +338,7 @@ export async function redisIncrement(
           on conflict (key)
           do update set
             value = to_jsonb(coalesce((sideby_runtime_kv.value #>> '{}')::integer, 0) + ${amount}),
+            expires_at = coalesce(sideby_runtime_kv.expires_at, excluded.expires_at),
             updated_at = now()
           returning (value #>> '{}')::integer as value
         `
@@ -353,11 +354,22 @@ export async function redisIncrement(
     const typedRows = rows as Array<{ value: number | string }>;
     return Number(typedRows[0]?.value ?? amount);
   }
-  const value = await redis.incrby(key, amount);
-  // Set the window TTL only when the counter is created: one command per
-  // check instead of two, which halves rate-limiter cost on Upstash.
-  if (ttlSeconds && value === amount) {
-    await redis.expire(key, ttlSeconds);
+  if (!ttlSeconds || ttlSeconds <= 0) {
+    return redis.incrby(key, amount);
   }
-  return value;
+  // One atomic round trip: increment, then (re)apply the window TTL whenever
+  // the key has none. A separate INCRBY + EXPIRE could leave a counter with no
+  // TTL if the EXPIRE failed, which turned a daily/minute window into a
+  // permanent block; this also repairs counters already stuck that way.
+  const value = await redis.eval(INCREMENT_WITH_TTL_SCRIPT, [key], [amount, Math.ceil(ttlSeconds)]);
+  return Number(value);
 }
+
+/** KEYS[1]=counter, ARGV[1]=amount, ARGV[2]=ttl seconds. TTL is -1 when unset. */
+export const INCREMENT_WITH_TTL_SCRIPT = `
+local value = redis.call("INCRBY", KEYS[1], ARGV[1])
+if redis.call("TTL", KEYS[1]) < 0 then
+  redis.call("EXPIRE", KEYS[1], ARGV[2])
+end
+return value
+`;

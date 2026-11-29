@@ -4,7 +4,7 @@
  */
 import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } from "../../_lib/sideby.js";
 import { requireAuth } from "../../_lib/auth.js";
-import { sendAtCapacityResponse, withRateLimit } from "../../_lib/route-guard.js";
+import { sendGlobalBudgetResponse, withRateLimit } from "../../_lib/route-guard.js";
 import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundUsage } from "../../_lib/rate-limit.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
 import {
@@ -143,7 +143,7 @@ export default async function handler(
         const globalBudget = await checkGlobalDailyBudget("comparisons", globalCap);
         if (!globalBudget.allowed) {
           await refundUsage("user", auth.userId, "comparison");
-          return sendAtCapacityResponse(response, globalBudget.resetAt);
+          return sendGlobalBudgetResponse(response, globalBudget);
         }
 
         const result = await createComparisonJob({

@@ -8,7 +8,7 @@ vi.mock("../embeddings.js", () => ({
   toVectorLiteral: () => "[0.1,0.2]",
 }));
 
-import { MIN_SEMANTIC_SIMILARITY, searchComparisonLibrary } from "../library-search.js";
+import { loadComparisonDigests, MIN_SEMANTIC_SIMILARITY, searchComparisonLibrary } from "../library-search.js";
 import type { DbClient } from "../../../src/db/index.js";
 
 const dialect = new PgDialect();
@@ -62,5 +62,61 @@ describe("searchComparisonLibrary", () => {
     const { db } = fakeDb([[]]);
     await searchComparisonLibrary(db, { userId: "user_me" }, "go", 5);
     expect(embedTextMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadComparisonDigests (L-3)", () => {
+  type Stored = { id: string; query: string; result: unknown; clerk_user_id: string; clerk_org_id: string | null; visibility: string; input_scope: string };
+  const table: Stored[] = [
+    { id: "own", query: "Own", result: {}, clerk_user_id: "user_me", clerk_org_id: null, visibility: "private", input_scope: "private" },
+    { id: "foreign", query: "Foreign private", result: { verdict: { summary: "secret" } }, clerk_user_id: "user_other", clerk_org_id: null, visibility: "private", input_scope: "private" },
+    { id: "foreign-public-derivative", query: "Derivative", result: {}, clerk_user_id: "user_other", clerk_org_id: null, visibility: "public", input_scope: "private" },
+    { id: "public", query: "Public", result: {}, clerk_user_id: "user_other", clerk_org_id: null, visibility: "public", input_scope: "public" },
+    { id: "team", query: "Team", result: {}, clerk_user_id: "user_other", clerk_org_id: "org_1", visibility: "team", input_scope: "private" },
+  ];
+
+  /** Evaluates the statement like Postgres would for this table: id list plus the access predicate when present. */
+  function evaluatingDb() {
+    const statements: { sql: string; params: unknown[] }[] = [];
+    const db = {
+      execute: vi.fn(async (statement: SQL) => {
+        const query = dialect.sqlToQuery(statement);
+        statements.push({ sql: query.sql, params: query.params });
+        const idList = /id in \(([^)]*)\)/.exec(query.sql)?.[1].split(",").length ?? 0;
+        const ids = query.params.slice(0, idList) as string[];
+        const [userId, orgId] = query.params.slice(idList) as string[];
+        const hasFilter = query.sql.includes("visibility = 'public' and input_scope = 'public'");
+        const orgClause = query.sql.includes("clerk_org_id =");
+        const rows = table.filter((row) => ids.includes(row.id)).filter((row) => !hasFilter
+          || row.clerk_user_id === userId
+          || (orgClause && row.clerk_org_id === orgId && row.visibility === "team")
+          || (row.visibility === "public" && row.input_scope === "public"));
+        return { rows };
+      }),
+    };
+    return { db: db as unknown as DbClient, statements };
+  }
+
+  it("returns nothing for a foreign private id or a public derivative of private research", async () => {
+    const { db, statements } = evaluatingDb();
+    expect(await loadComparisonDigests(db, { userId: "user_me", orgId: null }, ["foreign", "foreign-public-derivative"])).toBe("");
+    expect(statements[0].sql).toContain("clerk_user_id = $3");
+    expect(statements[0].params).toEqual(["foreign", "foreign-public-derivative", "user_me"]);
+  });
+
+  it("still returns own, team and properly public rows", async () => {
+    const { db } = evaluatingDb();
+    const digest = await loadComparisonDigests(db, { userId: "user_me", orgId: "org_1" }, ["own", "team", "public", "foreign"]);
+    expect(digest).toContain("[comparison: Own]");
+    expect(digest).toContain("[comparison: Team]");
+    expect(digest).toContain("[comparison: Public]");
+    expect(digest).not.toContain("Foreign private");
+    expect(digest).not.toContain("secret");
+  });
+
+  it("skips the database for an empty id list", async () => {
+    const { db, statements } = evaluatingDb();
+    expect(await loadComparisonDigests(db, { userId: "user_me" }, [])).toBe("");
+    expect(statements).toHaveLength(0);
   });
 });

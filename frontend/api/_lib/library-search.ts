@@ -6,10 +6,9 @@
  * public rows. A public row without input_scope='public' can be a reuse
  * derivative of private research and must never surface.
  */
-import { inArray, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { embedText, toVectorLiteral } from "./embeddings.js";
 import type { DbClient } from "../../src/db/index.js";
-import { comparisons } from "../../src/db/schema.js";
 
 /** Below this cosine similarity, semantic hits are noise rather than matches. */
 export const MIN_SEMANTIC_SIMILARITY = 0.35;
@@ -50,17 +49,24 @@ export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-export async function searchComparisonLibrary(
-  db: DbClient,
-  auth: { userId: string; orgId?: string | null },
-  query: string,
-  limit: number,
-): Promise<LibraryHit[]> {
-  const accessFilter = sql`(
+type LibraryAuth = { userId: string; orgId?: string | null };
+
+/** Own rows, the caller's team rows, and properly published public rows only. */
+function libraryAccessFilter(auth: LibraryAuth) {
+  return sql`(
     clerk_user_id = ${auth.userId}
     ${auth.orgId ? sql`or (clerk_org_id = ${auth.orgId} and visibility = 'team')` : sql``}
     or (visibility = 'public' and input_scope = 'public')
   )`;
+}
+
+export async function searchComparisonLibrary(
+  db: DbClient,
+  auth: LibraryAuth,
+  query: string,
+  limit: number,
+): Promise<LibraryHit[]> {
+  const accessFilter = libraryAccessFilter(auth);
 
   // 1. Keyword matches: what people expect when they type an entity name.
   const keywordRows = getRows<Row>(await db.execute(sql`
@@ -125,12 +131,16 @@ type StoredResult = {
  * Compact, citation-ready summaries of library hits for chat grounding.
  * Kept short so a few comparisons fit comfortably in the prompt.
  */
-export async function loadComparisonDigests(db: DbClient, ids: string[]): Promise<string> {
+export async function loadComparisonDigests(db: DbClient, auth: LibraryAuth, ids: string[]): Promise<string> {
   if (ids.length === 0) return "";
-  const rows = await db
-    .select({ id: comparisons.id, query: comparisons.query, result: comparisons.result })
-    .from(comparisons)
-    .where(inArray(comparisons.id, ids));
+  // Re-applies the library access filter: callers must not be trusted to pass
+  // only ids that searchComparisonLibrary returned (L-3).
+  const rows = getRows<{ id: string; query: string; result: unknown }>(await db.execute(sql`
+    select id, query, result
+    from comparisons
+    where id in ${ids.slice(0, 20)}
+      and ${libraryAccessFilter(auth)}
+  `));
 
   return rows
     .map((row) => {

@@ -7,12 +7,13 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createDbClient } from "../../src/db/index.js";
 import {
   formatKnowledgeContext,
+  KnowledgeApiError,
   searchKnowledgeChunks,
 } from "../_lib/knowledge.js";
 import { loadComparisonDigests, searchComparisonLibrary } from "../_lib/library-search.js";
 import { captureServerEvent } from "../_lib/analytics.js";
 import { sanitizeLlmText } from "../_lib/sanitize.js";
-import { withRateLimit } from "../_lib/route-guard.js";
+import { sendAtCapacityResponse, sendGlobalBudgetResponse, withRateLimit } from "../_lib/route-guard.js";
 import { checkGlobalDailyBudget, getGlobalChatDailyCap } from "../_lib/rate-limit.js";
 import { z } from "zod";
 
@@ -61,6 +62,42 @@ function writeSse(response: VercelResponse, event: string, data: unknown) {
   response.write(`data: ${JSON.stringify(data)}\n\n`);
 }
 
+/** App-owned client-facing texts (auth, CSRF, burst limit) that may be echoed. */
+const CLIENT_SAFE_CHAT_MESSAGES = new Set([
+  "Authentication required.",
+  "Too many requests. Please slow down.",
+  "Invalid request origin.",
+  "Cross-site request blocked.",
+  "CSRF token missing or invalid.",
+]);
+
+/** Generic, translated texts per status for every other error. */
+const GENERIC_CHAT_MESSAGES: Record<number, string> = {
+  400: "Invalid request.",
+  401: "Authentication required.",
+  403: "You don't have access to this in the current workspace.",
+  404: "That record no longer exists or isn't shared with you.",
+  408: "The request timed out. Check your connection and try again.",
+  429: "Too many requests. Please slow down.",
+};
+
+/**
+ * The message a chat client may see for an error that carries a status. Only
+ * app-owned texts are echoed; provider, driver or other internal text never
+ * reaches the client (it is logged server-side instead).
+ */
+export function clientSafeChatError(status: number, error: unknown): string {
+  if (status >= 500) return "Chat request failed.";
+  if (error instanceof KnowledgeApiError) return error.message;
+  if (error instanceof Error && CLIENT_SAFE_CHAT_MESSAGES.has(error.message)) return error.message;
+  return GENERIC_CHAT_MESSAGES[status] ?? "Invalid request.";
+}
+
+/** Only real HTTP error codes are sent; anything else is a server failure. */
+function toErrorStatus(status: unknown): number {
+  return typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
+}
+
 export default async function handler(
   request: VercelRequest,
   response: VercelResponse,
@@ -74,13 +111,14 @@ export default async function handler(
     try {
       auth = await requireAuth(request);
     } catch (error) {
-      const status =
+      const status = toErrorStatus(
         error instanceof Error && "statusCode" in error
-          ? (error as Error & { statusCode: number }).statusCode
-          : 401;
+          ? (error as Error & { statusCode: unknown }).statusCode
+          : 401,
+      );
       return sendJson(
         response,
-        { error: status < 500 && error instanceof Error ? error.message : "Authentication required." },
+        { error: status < 500 ? clientSafeChatError(status, error) : "Authentication required." },
         status,
       );
     }
@@ -100,6 +138,28 @@ export default async function handler(
     );
   }
 
+  try {
+    return await runRateLimitedChat(request, response, auth);
+  } catch (error) {
+    // Admission errors thrown by withRateLimit (outside the turn's own try).
+    // A counter-store outage is answered as 503 AT_CAPACITY inside the
+    // wrapper; other expected statuses are answered here; only genuine bugs
+    // without a status reach the catch-all and Sentry.
+    const status = error instanceof Error && "statusCode" in error
+      ? (error as Error & { statusCode: unknown }).statusCode
+      : undefined;
+    if (typeof status !== "number") throw error;
+    if (status === 503) return sendAtCapacityResponse(response, Date.now() + 30_000);
+    const errorStatus = toErrorStatus(status);
+    return sendJson(response, { error: clientSafeChatError(errorStatus, error) }, errorStatus);
+  }
+}
+
+function runRateLimitedChat(
+  request: VercelRequest,
+  response: VercelResponse,
+  auth: Awaited<ReturnType<typeof requireAuth>> | null,
+) {
   return withRateLimit(request, response, "chat", async () => {
     try {
       const body = ChatBodySchema.parse(request.body || {});
@@ -107,8 +167,7 @@ export default async function handler(
       // Every chat turn is a paid LLM call: cap total turns across all users.
       const globalBudget = await checkGlobalDailyBudget("chat", getGlobalChatDailyCap());
       if (!globalBudget.allowed) {
-        response.setHeader("Retry-After", String(Math.max(1, Math.ceil((globalBudget.resetAt - Date.now()) / 1000))));
-        return sendJson(response, { error: "Chat is at capacity for today. Please try again tomorrow." }, 429);
+        return sendGlobalBudgetResponse(response, globalBudget);
       }
 
       const selectedDocumentIds = Array.isArray(body.documentIds)
@@ -161,7 +220,7 @@ export default async function handler(
         try {
           const db = createDbClient();
           const hits = await searchComparisonLibrary(db, auth, latestUserMessage.slice(0, 500), 3);
-          libraryContext = await loadComparisonDigests(db, hits.map((hit) => hit.id));
+          libraryContext = await loadComparisonDigests(db, auth, hits.map((hit) => hit.id));
         } catch {
           libraryContext = "";
         }
@@ -227,17 +286,19 @@ export default async function handler(
       const status =
         error instanceof z.ZodError
           ? 400
-          : error instanceof Error && "statusCode" in error
-            ? (error as Error & { statusCode: number }).statusCode
-            : 500;
+          : toErrorStatus(
+              error instanceof Error && "statusCode" in error
+                ? (error as Error & { statusCode: unknown }).statusCode
+                : 500,
+            );
       return sendJson(
         response,
         {
+          // Zod texts come from our own schema; everything else goes through
+          // the client-safe mapping so provider/internal text never leaks.
           error: error instanceof z.ZodError
             ? error.errors[0]?.message || "Invalid request body."
-            : status >= 500
-              ? "Chat request failed."
-              : error instanceof Error ? error.message : "Chat request failed.",
+            : clientSafeChatError(status, error),
         },
         status,
       );

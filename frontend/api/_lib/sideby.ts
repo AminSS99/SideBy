@@ -1,4 +1,5 @@
 import type { VercelResponse } from "@vercel/node";
+import { stripQueryParams } from "./sentry-scrub.js";
 import { z } from "zod";
 import { eq, desc, and, asc, or, sql, gt, isNull, inArray } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
@@ -247,7 +248,12 @@ export const sanitizeErrorPayload = (payload: unknown, status: number): unknown 
   const message = record.error;
   if (typeof message !== "string") return payload;
   if (message.length <= 300 && !INTERNAL_ERROR_PATTERN.test(message)) return payload;
-  console.error("Suppressed internal error detail from API response", message.slice(0, 2000));
+  // Bound query params (user ids, IPs, user agents) must not reach Vercel logs
+  // either: keep the SQL text, SQLSTATE/constraint names and code only.
+  console.error(
+    "Suppressed internal error detail from API response",
+    JSON.stringify({ status, ...(typeof record.code === "string" ? { code: record.code } : {}), detail: stripQueryParams(message).slice(0, 2000) }),
+  );
   return { ...record, error: "Something went wrong on our side. Please try again in a moment." };
 };
 
@@ -278,12 +284,22 @@ export const buildComparisonIntentKey = (
 ): string =>
   [userId, workspaceId || "-", projectId || "-", canonicalSlug].join("\n");
 
-/** Postgres unique violation, whether raised directly or wrapped by a driver. */
+/**
+ * Postgres unique violation, whether raised directly or wrapped by a driver.
+ * drizzle-orm >= 0.44 wraps every driver error in DrizzleQueryError
+ * ("Failed query: …") with the Postgres error on `.cause`, so the cause chain
+ * must be walked; checking only the outer error let the in-flight duplicate
+ * fallback miss real 23505s and surface them as 500s (SIDEBY-7).
+ */
 export const isUniqueViolationError = (error: unknown): boolean => {
-  if (!error || typeof error !== "object") return false;
-  if ((error as { code?: unknown }).code === "23505") return true;
-  const message = error instanceof Error ? error.message : String(error);
-  return /duplicate key value violates unique constraint/i.test(message);
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
+    if ((current as { code?: unknown }).code === "23505") return true;
+    const message = current instanceof Error ? current.message : String((current as { message?: unknown }).message ?? "");
+    if (/duplicate key value violates unique constraint/i.test(message)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 };
 
 export const sendJobError = (response: VercelResponse, error: unknown, fallbackMessage: string) => {

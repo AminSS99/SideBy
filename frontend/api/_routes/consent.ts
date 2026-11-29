@@ -7,6 +7,8 @@ import { getClientIp } from "../_lib/route-guard.js";
 import { createDbClient } from "../../src/db/index.js";
 import { consentRecords } from "../../src/db/schema.js";
 import { sendJson } from "../_lib/sideby.js";
+import { Sentry } from "../_lib/sentry.js";
+import { toSanitizedDbError } from "../_lib/sentry-scrub.js";
 
 const ConsentBodySchema = z.object({
   analytics: z.boolean(),
@@ -66,6 +68,19 @@ export default async function handler(request: VercelRequest, response: VercelRe
       : error instanceof Error && "statusCode" in error
         ? (error as Error & { statusCode: number }).statusCode
         : 500;
+    if (status >= 500) {
+      // The client only ever sees the sanitized generic message, so the real
+      // cause (e.g. a database error) must reach server-side Sentry; without
+      // this, 167 consent 500s (SIDEBY-6) left no server trace at all.
+      // Never capture the raw error: a DrizzleQueryError message embeds the
+      // bound params (Clerk user id, client IP, user agent). Only a fixed
+      // label, the SQLSTATE and the constraint name are sent (M-1).
+      const sanitized = toSanitizedDbError("consent_db_error", error);
+      Sentry.captureException(sanitized.error, {
+        tags: { route: "consent", method: request.method || "unknown", ...sanitized.tags },
+      });
+      await Sentry.flush(2000).catch(() => false);
+    }
     return sendJson(response, {
       error: error instanceof z.ZodError
         ? error.errors[0]?.message || "Invalid consent record."

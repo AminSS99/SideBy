@@ -148,6 +148,7 @@ describe("Route-level security hardening", () => {
     const checkGlobalDailyBudget = vi.fn().mockResolvedValue({
       allowed: false,
       resetAt: Date.now() + 3600_000,
+      reason: "daily_cap",
     });
     const redisIncrement = vi.fn().mockResolvedValue(1);
     const translateStrings = vi.fn();
@@ -193,7 +194,7 @@ describe("Route-level security hardening", () => {
     expect(rBurst.headers["Retry-After"]).toBeDefined();
     expect(translateStrings).not.toHaveBeenCalled();
 
-    // 2. Burst allowed, global cap exhausted -> 503 AT_CAPACITY and refunds daily slot
+    // 2. Burst allowed, global cap exhausted -> 429 DAILY_LIMIT_REACHED and refunds daily slot
     checkRateLimit.mockResolvedValueOnce({
       allowed: true,
       limit: 5,
@@ -206,7 +207,7 @@ describe("Route-level security hardening", () => {
       { method: "POST", query: { id: "cmp_1" }, body: { language: "ru" }, headers: {} } as unknown as VercelRequest,
       rCap.res,
     );
-    expect(rCap.status).toBe(503);
+    expect(rCap.status).toBe(429);
     expect(redisIncrement).toHaveBeenCalledWith(expect.stringContaining("translate:user_1:"), -1, expect.any(Number));
     expect(translateStrings).not.toHaveBeenCalled();
   });

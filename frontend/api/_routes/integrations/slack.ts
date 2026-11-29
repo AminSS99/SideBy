@@ -137,7 +137,9 @@ export default async function handler(
   if (!globalBudget.allowed) {
     return sendJson(response, {
       response_type: "ephemeral",
-      text: "⚠️ SideBy is at capacity right now. Please try again later."
+      text: globalBudget.reason === "daily_cap"
+        ? "⚠️ SideBy has reached today's usage limit. Please try again tomorrow."
+        : "⚠️ SideBy is at capacity right now. Please try again later."
     });
   }
 

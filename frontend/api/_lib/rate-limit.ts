@@ -396,6 +396,8 @@ export function formatLimitError(result: RateLimitResult): string {
 export interface GlobalDailyBudgetResult {
   allowed: boolean;
   resetAt: number;
+  /** Why work was blocked: a spent cap (expected, 429) or no counter store (outage, 503). */
+  reason?: "daily_cap" | "store_unavailable";
 }
 
 export async function checkGlobalDailyBudget(
@@ -408,7 +410,7 @@ export async function checkGlobalDailyBudget(
 
   if (cap <= 0) {
     logger.warn("Global daily budget exhausted (cap <= 0)", { name, cap });
-    return { allowed: false, resetAt };
+    return { allowed: false, resetAt, reason: "daily_cap" };
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -419,7 +421,7 @@ export async function checkGlobalDailyBudget(
     const current = await redisIncrement(key, 1, ttl);
     if (current > cap) {
       logger.warn("Global daily budget exceeded", { name, current, cap });
-      return { allowed: false, resetAt };
+      return { allowed: false, resetAt, reason: "daily_cap" };
     }
     return { allowed: true, resetAt };
   } catch (error) {
@@ -428,6 +430,6 @@ export async function checkGlobalDailyBudget(
       cap,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { allowed: false, resetAt: Date.now() + 60000 };
+    return { allowed: false, resetAt: Date.now() + 60000, reason: "store_unavailable" };
   }
 }

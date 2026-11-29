@@ -26,6 +26,7 @@ const EXACT_SERVER_MESSAGES: Record<string, MessageKey> = {
   "Knowledge search rate limit reached. Please wait a moment and try again.": "server.rateLimit.knowledge",
   "Daily limit reached.": "server.rateLimit.dailyReachedShort",
   "SideBy is at capacity right now. Please try again later.": "server.capacity.atCapacity",
+  "SideBy has reached today's usage limit. Please try again tomorrow.": "server.capacity.dailyLimitReached",
   "Clerk secret key is required.": "server.team.clerkUnavailable",
   "Clerk secret key is required to send invitations.": "server.team.clerkUnavailable",
   "Unable to create billing portal session.": "server.billing.portalFailed",

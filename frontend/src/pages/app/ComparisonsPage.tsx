@@ -33,6 +33,7 @@ import { ComparisonComposer } from "@/components/ComparisonComposer";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
 import { formatDateTime, statusLabel, useI18n, type Lang, type MessageKey } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 
 type ComparisonStatus = "running" | "completed" | "failed";
 type ComparisonVisibility = "private" | "team" | "public";
@@ -444,7 +445,7 @@ const ComparisonsPage = () => {
       });
       if (creationError instanceof ApiError && creationError.status === 429) {
         toast.error(t("cmp.toast.limit"), {
-          description: creationError.message || t("cmp.toast.limitTry"),
+          description: localizeServerMessage(t, creationError.message) || t("cmp.toast.limitTry"),
         });
       } else if (creationError instanceof ApiError && creationError.status === 422) {
         toast.error(t("cmp.toast.shape"), {

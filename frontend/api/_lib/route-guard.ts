@@ -34,18 +34,42 @@ export function getClientIp(request: VercelRequest): string | null {
   );
 }
 
+const STORE_RETRY_MS = 30_000;
+
+const isStoreUnavailable = (error: unknown): boolean =>
+  error instanceof Error && (error as Error & { statusCode?: unknown }).statusCode === 503;
+
+/**
+ * Counter-store health check plus limit reservation. A store outage is an
+ * expected degraded state: it answers 503 AT_CAPACITY here instead of throwing
+ * past routes that do not await or catch the wrapper (which surfaced as a 500
+ * plus a Sentry event). Any other failure still propagates.
+ */
+async function admitOrCapacity<T>(
+  response: VercelResponse,
+  reserve: () => Promise<T>,
+): Promise<{ ok: true; result: T } | { ok: false; sent: unknown }> {
+  try {
+    await assertRedisAvailable();
+    return { ok: true, result: await reserve() };
+  } catch (error) {
+    if (!isStoreUnavailable(error)) throw error;
+    return { ok: false, sent: sendAtCapacityResponse(response, Date.now() + STORE_RETRY_MS) };
+  }
+}
+
 export async function withRateLimit(
   request: VercelRequest,
   response: VercelResponse,
   action: RateLimitAction,
   handler: () => Promise<unknown>,
 ): Promise<unknown> {
-  await assertRedisAvailable();
-
   const auth = await authenticateRequest(request);
   const ip = getClientIp(request);
 
-  const limitResult = await checkRouteLimit(auth.userId, ip, action, auth.orgId);
+  const admission = await admitOrCapacity(response, () => checkRouteLimit(auth.userId, ip, action, auth.orgId));
+  if ("sent" in admission) return admission.sent;
+  const limitResult = admission.result;
 
   if (!limitResult.allowed) {
     // Safety signal: who hits which limit, and how often (abuse and pricing insight).
@@ -83,10 +107,10 @@ export async function withApiKeyRateLimit(
   apiKey: { userId: string | null; orgId?: string | null },
   handler: () => Promise<unknown>,
 ): Promise<unknown> {
-  await assertRedisAvailable();
-
   const ip = getClientIp(request);
-  const limitResult = await checkRouteLimit(apiKey.userId, ip, action, apiKey.orgId);
+  const admission = await admitOrCapacity(response, () => checkRouteLimit(apiKey.userId, ip, action, apiKey.orgId));
+  if ("sent" in admission) return admission.sent;
+  const limitResult = admission.result;
 
   if (!limitResult.allowed) {
     response.setHeader("Retry-After", String(Math.max(1, Math.ceil((limitResult.resetAt - Date.now()) / 1000))));
@@ -110,6 +134,33 @@ export async function withApiKeyRateLimit(
 
 export const AT_CAPACITY_MESSAGE = "SideBy is at capacity right now. Please try again later.";
 export const AT_CAPACITY_CODE = "AT_CAPACITY";
+export const DAILY_LIMIT_REACHED_MESSAGE = "SideBy has reached today's usage limit. Please try again tomorrow.";
+export const DAILY_LIMIT_REACHED_CODE = "DAILY_LIMIT_REACHED";
+
+/**
+ * Responds to a blocked global daily budget. A spent daily cap is an expected
+ * product state (429, retry after the UTC day resets) that clients show as
+ * "try again tomorrow" and never report as an error; an unavailable counter
+ * store is a real outage and stays a 503.
+ */
+export function sendGlobalBudgetResponse(
+  response: VercelResponse,
+  budget: { resetAt: number; reason?: "daily_cap" | "store_unavailable" },
+): unknown {
+  if (budget.reason !== "daily_cap") {
+    return sendAtCapacityResponse(response, budget.resetAt);
+  }
+  const retryAfter = Math.max(1, Math.ceil((budget.resetAt - Date.now()) / 1000));
+  response.setHeader("Retry-After", String(retryAfter));
+  return sendJson(
+    response,
+    {
+      error: DAILY_LIMIT_REACHED_MESSAGE,
+      code: DAILY_LIMIT_REACHED_CODE,
+    },
+    429,
+  );
+}
 
 export function sendAtCapacityResponse(
   response: VercelResponse,
