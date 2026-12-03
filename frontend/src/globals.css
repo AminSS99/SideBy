@@ -584,3 +584,119 @@ select {
   bottom: auto !important;
   transform: translateY(-50%) !important;
 }
+
+/* ------------------------------------------------------------------
+   Wave 4: Hardened LiquidMetalButton (SideBy amber tint, @layer components)
+   ------------------------------------------------------------------ */
+@layer components {
+  .lm-btn {
+    box-shadow:
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 6px 18px rgba(0, 0, 0, 0.45),
+      0 1px 0 rgba(255, 255, 255, 0.08);
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .lm-btn[data-pressed="true"],
+  .lm-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+    box-shadow:
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+
+  .lm-btn:focus-visible {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px var(--lm-focus-offset, #070605),
+      0 0 0 4px var(--lm-focus-ring, #fb923c),
+      0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.lm-btn__rim--css {
+  background: conic-gradient(
+    from 135deg,
+    #2b2d34 0deg,
+    #9ca3af 55deg,
+    #f3f4f6 95deg,
+    var(--lm-rim-tint, rgba(251, 146, 60, 0.55)) 130deg,
+    #4b5563 175deg,
+    #1f2229 225deg,
+    #d1d5db 295deg,
+    #2b2d34 360deg
+  );
+}
+
+.lm-btn__rim--css::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.48) 48%,
+    var(--lm-rim-tint, rgba(251, 146, 60, 0.55)) 56%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  opacity: 0;
+  transition:
+    transform 0ms,
+    opacity 0ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lm-btn:hover:not(:disabled):not(:focus-visible) {
+    box-shadow:
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 10px 24px rgba(0, 0, 0, 0.52),
+      0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  .lm-btn:hover:not(:disabled) .lm-btn__rim--css::before {
+    transform: translateX(110%);
+    opacity: 1;
+    transition:
+      transform 550ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms ease-out;
+  }
+}
+
+.lm-btn__ripple {
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.36) 0%, transparent 72%);
+  animation: lm-ripple 500ms ease-out forwards;
+}
+
+@keyframes lm-ripple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-btn {
+    transition: none !important;
+  }
+  .lm-btn__rim--css::before,
+  .lm-btn__ripple {
+    display: none !important;
+    animation: none !important;
+  }
+}

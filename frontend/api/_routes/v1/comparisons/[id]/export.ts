@@ -25,7 +25,12 @@ export default async function handler(
     const userId = apiKey.userId;
     const id = Array.isArray(request.query.id) ? request.query.id[0] : request.query.id;
     const formatValue = Array.isArray(request.query.format) ? request.query.format[0] : request.query.format;
-    const format = formatValue === "json" ? "json" : "markdown";
+    const format =
+      formatValue === "json"
+        ? "json"
+        : formatValue === "markdown-table"
+          ? "markdown-table"
+          : "markdown";
     if (!id) return sendJson(response, { error: "Comparison id is required." }, 400);
 
     return withApiKeyRateLimit(request, response, "export", apiKey, async () => {

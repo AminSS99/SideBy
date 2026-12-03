@@ -41,6 +41,7 @@
     "@hookform/resolvers": "^3.9.0",
     "@logtail/node": "^0.5.8",
     "@neondatabase/serverless": "^1.1.0",
+    "@paper-design/shaders": "0.0.82",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-accordion": "^1.2.0",
     "@radix-ui/react-alert-dialog": "^1.1.1",

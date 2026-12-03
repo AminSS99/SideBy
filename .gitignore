@@ -71,6 +71,9 @@ frontend/src/components/ui/*
 !frontend/src/components/ui/animated-list.tsx
 !frontend/src/components/ui/bell-toggle.tsx
 !frontend/src/components/ui/border-beam.tsx
+!frontend/src/components/ui/corbel-motion.tsx
+!frontend/src/components/ui/liquid-metal-button.tsx
+!frontend/src/components/ui/liquid-metal-registry.ts
 
 # Local, unused hook experiments. Application hooks must be committed.
 frontend/src/hooks/useComparisonEngine.ts
