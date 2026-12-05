@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { createDbClient } from "../src/db/index.js";
 import { comparisons } from "../src/db/schema.js";
 
@@ -95,6 +95,7 @@ const comparisonUrls = async () => {
       .where(
         and(
           eq(comparisons.visibility, "public"),
+          sql`${comparisons.inputScope} = 'public'`,
           eq(comparisons.status, "completed"),
         ),
       )
