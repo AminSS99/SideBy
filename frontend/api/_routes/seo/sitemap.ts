@@ -46,6 +46,7 @@ export default async function handler(
       .where(
         and(
           eq(comparisons.visibility, "public"),
+          eq(comparisons.status, "completed"),
           sql`${comparisons.inputScope} = 'public'`,
         ),
       )
@@ -62,12 +63,13 @@ export default async function handler(
 
     // 1. Static Pages
     const staticPages = [
-      { path: "", priority: "1.0", changefreq: "daily" },
+      { path: "/", priority: "1.0", changefreq: "daily" },
       { path: "/pricing", priority: "0.8", changefreq: "weekly" },
       { path: "/features", priority: "0.8", changefreq: "weekly" },
       { path: "/about", priority: "0.7", changefreq: "monthly" },
       { path: "/contact", priority: "0.7", changefreq: "monthly" },
       { path: "/blog", priority: "0.6", changefreq: "weekly" },
+      { path: "/ios", priority: "0.6", changefreq: "weekly" },
       { path: "/docs", priority: "0.6", changefreq: "weekly" },
       { path: "/legal/privacy", priority: "0.4", changefreq: "yearly" },
       { path: "/legal/terms", priority: "0.4", changefreq: "yearly" },

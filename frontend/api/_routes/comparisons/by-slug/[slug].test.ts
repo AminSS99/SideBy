@@ -4,6 +4,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 const deps = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   createDbClient: vi.fn(),
+  authenticateRequest: vi.fn(),
 }));
 
 vi.mock("../../../_lib/rate-limit.js", () => ({
@@ -19,7 +20,7 @@ vi.mock("../../../../src/db/index.js", () => ({
 }));
 
 vi.mock("../../../_lib/auth.js", () => ({
-  authenticateRequest: vi.fn(async () => ({ userId: null })),
+  authenticateRequest: deps.authenticateRequest,
 }));
 
 vi.mock("../../../_lib/sideby.js", () => ({
@@ -58,6 +59,7 @@ function makeRes() {
 describe("GET /api/comparisons/by-slug/:slug burst protection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    deps.authenticateRequest.mockResolvedValue({ userId: null });
     deps.createDbClient.mockReturnValue({
       select: () => ({
         from: () => ({
@@ -105,4 +107,25 @@ describe("GET /api/comparisons/by-slug/:slug burst protection", () => {
     expect(result().status).toBe(404);
     expect(deps.createDbClient).toHaveBeenCalled();
   });
+
+  it("marks signed-in owner-only comparisons as not public for page metadata", async () => {
+    deps.checkRateLimit.mockResolvedValueOnce({ allowed: true });
+    deps.authenticateRequest.mockResolvedValueOnce({ userId: "test-owner" });
+    const limit = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: "private-id",
+      slug: "react-vs-vue",
+      status: "completed",
+      query: "React vs Vue",
+      result: {},
+    }]);
+    deps.createDbClient.mockReturnValueOnce({
+      select: () => ({ from: () => ({ where: () => ({ orderBy: () => ({ limit }) }) }) }),
+    });
+
+    const { res, result } = makeRes();
+    await handler({ method: "GET", query: { slug: "react-vs-vue" } } as unknown as VercelRequest, res);
+    expect(result().status).toBe(200);
+    expect(result().body).toMatchObject({ isPublic: false });
+  });
+
 });

@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { canonicalOrigin, publicPageIntros, publicPages } from "../src/lib/public-page-seo.js";
+
+const read = (name: string) => readFile(name, "utf8");
+const { headers, rewrites } = JSON.parse(await read("vercel.json")) as {
+  rewrites: { source: string; destination: string }[];
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+};
+const shellIndex = rewrites.findIndex((rule) => rule.destination === "/spa-shell.html");
+assert.notEqual(shellIndex, -1);
+assert.deepEqual(Object.keys(publicPageIntros).sort(), Object.keys(publicPages).filter((path) => path !== "/").sort());
+
+const noIndexRule = headers.find(({ headers: fields }) => fields.some(
+  ({ key, value }) => key.toLowerCase() === "x-robots-tag" && /\bnoindex\b/.test(value),
+));
+assert.ok(noIndexRule);
+assert.equal(noIndexRule.source, "/:section(app|auth|onboarding)/:path*");
+const serverNoIndex = /^\/(app|auth|onboarding)(\/|$)/;
+for (const route of [...Object.keys(publicPages), "/compare/example"]) {
+  assert.doesNotMatch(route, serverNoIndex, `${route} must not receive the private noindex header`);
+}
+
+const sitemap = await read("dist/sitemap.xml");
+for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
+  const { pathname } = new URL(loc);
+  if (!pathname.startsWith("/compare/")) assert.ok(Object.hasOwn(publicPages, pathname), `${pathname} should stay indexable after React starts`);
+}
+
+for (const [path, { heading, answer }] of Object.entries(publicPageIntros)) {
+  const routed = rewrites.slice(0, shellIndex).some(({ source, destination }) => {
+    if (!destination.startsWith("/public-pages/")) return false;
+    const match = new RegExp(`^${source.replace(":page", "")}$`).exec(path);
+    return match && destination.replace(":page", match[1]) === `/public-pages${path}/index.html`;
+  });
+  assert.ok(routed, `${path} must resolve to its generated HTML before the SPA fallback`);
+  const html = await read(`dist/public-pages${path}/index.html`);
+  const { title } = publicPages[path];
+  assert.ok(html.includes(`<title>${title}</title>`), `${path}: missing title`);
+  assert.equal(html.match(/rel="canonical"/g)?.length, 1, `${path}: check canonical count`);
+  assert.ok(html.includes(`href="${canonicalOrigin}${path}"`), `${path}: wrong canonical`);
+  assert.ok(html.includes(`property="og:url" content="${canonicalOrigin}${path}"`), `${path}: wrong OG URL`);
+  assert.ok(html.includes(`<h1>${heading}</h1>`), `${path}: missing heading`);
+  assert.ok(html.includes(`<p>${answer.replaceAll("'", "&#39;")}</p>`), `${path}: missing answer`);
+  assert.doesNotMatch(html, /name="robots"[^>]*noindex/);
+}
+
+const shell = await read("dist/spa-shell.html");
+assert.doesNotMatch(shell, /rel="canonical"/);
+assert.ok(shell.includes('<div id="root"></div>'));
+console.log(`Verified initial HTML and Vercel routing for ${Object.keys(publicPageIntros).length} public pages.`);

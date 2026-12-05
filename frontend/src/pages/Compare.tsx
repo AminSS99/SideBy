@@ -4,7 +4,7 @@ import { Sparkles, Loader2, ArrowRight } from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { brand } from "@/config/brand";
+import { brand, buildShareUrl } from "@/config/brand";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { buildApiUrl } from "@/config/env";
 import { apiFetch } from "@/lib/api";
@@ -29,6 +29,8 @@ import {
 } from "@/components/Comparison/ComparisonEngine";
 import { useT } from "@/i18n";
 
+class ComparisonNotFoundError extends Error {}
+
 const Compare = () => {
   const t = useT();
   const { slug } = useParams<{ slug: string }>();
@@ -41,9 +43,10 @@ const Compare = () => {
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl(`/api/comparisons/by-slug/${slug}`));
       const contentType = res.headers.get("content-type");
-      if (!res.ok || !contentType?.includes("application/json")) throw new Error("Comparison not found.");
+      if (res.status === 404) throw new ComparisonNotFoundError("Comparison not found.");
+      if (!res.ok || !contentType?.includes("application/json")) throw new Error("Unable to load comparison.");
       const data = await res.json();
-      return data as { result: ComparisonData; query: string; id: string };
+      return data as { result: ComparisonData; query: string; id: string; isPublic: boolean };
     },
     staleTime: 5 * 60 * 1000,
     retry: 1,
@@ -75,7 +78,18 @@ const Compare = () => {
   };
 
   useEffect(() => {
-    if (isLoading || !result) return;
+    // The endpoint also serves owned private comparisons. Do not expose their
+    // titles, descriptions, or structured data to crawlers or link previews.
+    if (!(error instanceof ComparisonNotFoundError) && jobData?.isPublic !== false) return;
+    const robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robots) return;
+    const previous = robots.content;
+    robots.content = "noindex,nofollow,noarchive";
+    return () => { robots.content = previous; };
+  }, [error, jobData?.isPublic, slug]);
+
+  useEffect(() => {
+    if (isLoading || !result || jobData?.isPublic !== true) return;
 
     // 1. Update document title
     const prevTitle = document.title;
@@ -119,18 +133,11 @@ const Compare = () => {
     
     const schemaData = {
       "@context": "https://schema.org",
-      "@type": "Product",
+      "@type": "WebPage",
+      "url": buildShareUrl(result.slug || slug || ""),
       "name": `${result.entities.a.name} vs ${result.entities.b.name} Comparison`,
       "description": desc,
-      "brand": {
-        "@type": "Brand",
-        "name": "SideBy"
-      },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
+      "isPartOf": { "@id": `${brand.url}/#website` },
     };
     jsonLdScript.textContent = JSON.stringify(schemaData);
 
@@ -149,7 +156,7 @@ const Compare = () => {
       }
       jsonLdScript.remove();
     };
-  }, [isLoading, result]);
+  }, [isLoading, result, jobData?.isPublic, slug]);
 
   useGSAP(() => {
     if (isLoading || !result) return;

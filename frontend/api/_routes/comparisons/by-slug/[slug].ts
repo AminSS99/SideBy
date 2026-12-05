@@ -181,6 +181,7 @@ export default async function handler(
       );
       return sendJson(response, {
         id: d.id,
+        isPublic: true,
         status: "completed",
         progress: 100,
         activeStep: null,
@@ -221,6 +222,7 @@ export default async function handler(
     };
     return sendJson(response, {
       id: d.id,
+      isPublic: false,
       status: d.status === "running" || d.status === "queued" ? "running" : d.status,
       progress: d.progress,
       activeStep: d.activeStep,
