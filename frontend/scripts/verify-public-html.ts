@@ -3,12 +3,23 @@ import { readFile } from "node:fs/promises";
 import { canonicalOrigin, publicPageIntros, publicPages } from "../src/lib/public-page-seo.js";
 
 const read = (name: string) => readFile(name, "utf8");
-const { rewrites } = JSON.parse(await read("vercel.json")) as {
+const { headers, rewrites } = JSON.parse(await read("vercel.json")) as {
   rewrites: { source: string; destination: string }[];
+  headers: { source: string; headers: { key: string; value: string }[] }[];
 };
 const shellIndex = rewrites.findIndex((rule) => rule.destination === "/spa-shell.html");
 assert.notEqual(shellIndex, -1);
 assert.deepEqual(Object.keys(publicPageIntros).sort(), Object.keys(publicPages).filter((path) => path !== "/").sort());
+
+const noIndexRule = headers.find(({ headers: fields }) => fields.some(
+  ({ key, value }) => key.toLowerCase() === "x-robots-tag" && /\bnoindex\b/.test(value),
+));
+assert.ok(noIndexRule);
+assert.equal(noIndexRule.source, "/:section(app|auth|onboarding)/:path*");
+const serverNoIndex = /^\/(app|auth|onboarding)(\/|$)/;
+for (const route of [...Object.keys(publicPages), "/compare/example"]) {
+  assert.doesNotMatch(route, serverNoIndex, `${route} must not receive the private noindex header`);
+}
 
 const sitemap = await read("dist/sitemap.xml");
 for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
