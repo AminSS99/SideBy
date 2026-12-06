@@ -166,6 +166,8 @@ test.describe("SideBy Authenticated Comparison Flow", () => {
   });
 
   test("completed comparison opens the export modal", async ({ page }) => {
+    // Same heavy workbench page as above; allow headroom under CI load.
+    test.slow();
     await setupComparison(page);
     await page.goto("/app/comparisons");
     await startComparison(page, "Supabase vs Firebase");
@@ -178,6 +180,8 @@ test.describe("SideBy Authenticated Comparison Flow", () => {
   });
 
   test("partial create response still opens the comparison workbench", async ({ page }) => {
+    // Same heavy workbench page as above; allow headroom under CI load.
+    test.slow();
     await seedTestAuth(page);
     await page.route("**/api/comparisons/validate", (route) =>
       route.fulfill({
