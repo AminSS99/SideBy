@@ -64,7 +64,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         : 500;
     return sendJson(response, {
       error: error instanceof z.ZodError
-        ? error.errors[0]?.message || "Invalid consent record."
+        ? error.issues[0]?.message || "Invalid consent record."
         : error instanceof Error ? error.message : "Unable to save consent.",
     }, status);
   }

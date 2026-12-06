@@ -18,7 +18,8 @@ import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { BorderBeam } from "@/components/ui/border-beam";
+import { SvgBorderBeam } from "@/components/ui/svg-border-beam";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 import { pwaUpdates } from "@/lib/pwa/register";
 import { useDraftScope } from "@/hooks/useDraftScope";
 import { KeyboardSpacer } from "@/components/KeyboardSpacer";
@@ -363,8 +364,8 @@ export function ComparisonComposer({
     !localSubmitting;
 
   return (
-    <div className={cn("relative w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-white/[0.12] bg-[#0d0b0a]/92 p-4 shadow-[0_30px_100px_rgba(0,0,0,.55),0_0_80px_rgba(249,115,22,.08)] backdrop-blur-2xl sm:p-6", className)}>
-      <BorderBeam size={150} duration={12} colorFrom="#f97316" colorTo="#f43f5e" />
+    <div className={cn("relative w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-white/[0.12] bg-[#0d0b0a]/92 p-4 shadow-[0_30px_100px_rgba(0,0,0,.55),0_0_80px_rgba(250,204,21,.08)] backdrop-blur-2xl sm:p-6", className)}>
+      <SvgBorderBeam size={150} duration={12} colorFrom="#facc15" colorTo="#f59e0b" />
       <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-orange-500/[0.12] blur-[90px]" />
       <div className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-fuchsia-500/[0.07] blur-[100px]" />
       <div className="relative mb-5 flex items-center justify-between gap-4 px-1">
@@ -512,7 +513,7 @@ export function ComparisonComposer({
                 {COMPARISON_TEMPLATES.map((template) => {
                   const isSelected = context.trim().toLowerCase() === template.context.toLowerCase();
                   return (
-                    <button key={template.label} type="button" onClick={() => setContext(template.context)} className={cn("min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95", isSelected ? "border-orange-500/50 bg-orange-500/10 text-orange-300 shadow-[0_0_12px_rgba(249,115,22,.15)]" : "border-white/[0.08] bg-black/30 text-white/70 hover:border-orange-500/30 hover:text-orange-300")}>{t(template.label)}</button>
+                    <button key={template.label} type="button" onClick={() => setContext(template.context)} className={cn("min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all active:scale-95", isSelected ? "border-orange-500/50 bg-orange-500/10 text-orange-300 shadow-[0_0_12px_rgba(250,204,21,.15)]" : "border-white/[0.08] bg-black/30 text-white/70 hover:border-orange-500/30 hover:text-orange-300")}>{t(template.label)}</button>
                   );
                 })}
               </div>
@@ -610,13 +611,13 @@ export function ComparisonComposer({
 
         {/* Submit Action Button */}
         <div className="pt-1">
-          <motion.button
+          <LiquidMetalButton
             type="submit"
+            size="lg"
+            tone="gold"
+            fullWidth
             disabled={!canSubmit || isCreating || localSubmitting}
-            whileHover={!canSubmit || isCreating || localSubmitting ? undefined : { scale: 1.012, y: -1 }}
-            whileTap={!canSubmit || isCreating || localSubmitting ? undefined : { scale: 0.985, y: 1 }}
-            transition={{ type: "spring", stiffness: 400, damping: 25 }}
-            className="group inline-flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 bg-[length:200%_100%] text-xs font-bold uppercase tracking-widest text-white shadow-[0_16px_42px_rgba(244,63,94,.2)] transition-all duration-500 hover:bg-[position:100%_0] hover:shadow-[0_18px_50px_rgba(249,115,22,.3)] disabled:cursor-not-allowed disabled:grayscale disabled:opacity-30"
+            contentClassName="text-xs font-bold uppercase tracking-widest"
           >
             {isCreating || localSubmitting ? (
               <>
@@ -629,7 +630,7 @@ export function ComparisonComposer({
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </>
             )}
-          </motion.button>
+          </LiquidMetalButton>
         </div>
       </form>
 

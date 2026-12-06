@@ -48,7 +48,15 @@
             "name": "SideBy",
             "alternateName": "SideBy AI",
             "url": "https://sideby.ink/",
-            "publisher": { "@id": "https://sideby.ink/#organization" }
+            "publisher": { "@id": "https://sideby.ink/#organization" },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://sideby.ink/app/comparisons?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
           },
           {
             "@type": "WebApplication",
@@ -56,8 +64,16 @@
             "alternateName": "SideBy AI",
             "url": "https://sideby.ink/",
             "applicationCategory": "BusinessApplication",
-            "operatingSystem": "Web",
-            "description": "An AI comparison tool for source-backed research, evidence maps, and auditable decisions.",
+            "operatingSystem": "Web, iOS",
+            "isAccessibleForFree": true,
+            "description": "An AI comparison tool for source-backed research, evidence maps, weighted scoring matrices, AI benchmark comparisons, and auditable decisions.",
+            "featureList": [
+              "Source-backed side-by-side AI comparisons with citations",
+              "Weighted evaluation criteria and decision matrices",
+              "AI model benchmarks from Artificial Analysis, Design Arena, and Vals AI",
+              "Multi-option bracket comparisons and curated public collections",
+              "Follow-up semantic Q&A, CSV/Markdown/JSON export, and price alerts"
+            ],
             "publisher": { "@id": "https://sideby.ink/#organization" }
           }
         ]

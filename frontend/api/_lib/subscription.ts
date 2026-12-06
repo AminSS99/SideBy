@@ -1,6 +1,6 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
-import { organizations, subscriptions, users } from "../../src/db/schema.js";
+import { users } from "../../src/db/schema.js";
 import { checkSnapSolveEntitlement, resolveSnapSolveWorkspaceSession } from "./snapsolve-core.js";
 import { logger } from "./log.js";
 import { dailyLimitsFor } from "./plan-limits.js";
@@ -89,7 +89,7 @@ export function isBillingConfigured() {
 }
 
 export function mapSnapSolvePlan(plan: string | null | undefined): BillingPlan {
-  switch ((plan || "").toLowerCase()) {
+  switch ((typeof plan === "string" ? plan : "").toLowerCase()) {
     case "pulse":
     case "pro":
       return "pro";
@@ -103,11 +103,6 @@ export function mapSnapSolvePlan(plan: string | null | undefined): BillingPlan {
     default:
       return "free";
   }
-}
-
-function normalizeLocalPlan(plan: string | null | undefined): BillingPlan {
-  if (plan === "pro" || plan === "team" || plan === "business") return plan;
-  return "free";
 }
 
 function buildState(args: {
@@ -166,13 +161,16 @@ async function resolveSnapSolveState(args: {
   });
 
   if (entitlement) {
-    const plan = mapSnapSolvePlan(entitlement.plan);
+    const authorized = entitlement.allowed === true
+      && entitlement.product === "sideby"
+      && (entitlement.feature === args.feature || entitlement.feature === "*");
+    const plan = authorized ? mapSnapSolvePlan(entitlement.plan) : "free";
     return buildState({
       plan,
       source: "snapsolve_entitlement",
-      status: entitlement.allowed ? "active" : "inactive",
+      status: authorized ? "active" : "inactive",
       entitlement: {
-        allowed: entitlement.allowed,
+        allowed: authorized,
         feature: entitlement.feature,
         plan: entitlement.plan,
         reason: entitlement.reason ?? null,
@@ -188,14 +186,16 @@ async function resolveSnapSolveState(args: {
   });
 
   const workspace = session?.workspace ?? null;
-  const sidebyProduct = session?.products.find((product) => product.slug === "sideby");
-  if (!workspace && !sidebyProduct?.entitlement) return null;
+  const sidebyProduct = Array.isArray(session?.products) ? session.products.find((product) => product.slug === "sideby") : undefined;
+  // Workspace billing alone never grants access to an individual product.
+  // SideBy must be explicitly enabled and its entitlement must allow access.
+  if (session?.product !== "sideby" || sidebyProduct?.enabled !== true || sidebyProduct.entitlement?.allowed !== true) return null;
 
-  const rawPlan = sidebyProduct?.entitlement?.plan ?? workspace?.plan ?? null;
+  const rawPlan = sidebyProduct.entitlement.plan;
   return buildState({
     plan: mapSnapSolvePlan(rawPlan),
     source: "snapsolve_workspace",
-    status: sidebyProduct?.entitlement?.allowed === false ? "inactive" : "active",
+    status: "active",
     entitlement: sidebyProduct?.entitlement
       ? {
           allowed: sidebyProduct.entitlement.allowed,
@@ -208,47 +208,6 @@ async function resolveSnapSolveState(args: {
       : null,
     snapsolveWorkspace: workspace,
   });
-}
-
-async function resolveLocalState(userId: string, orgId: string | null): Promise<SubscriptionState> {
-  const db = createDbClient();
-
-  if (orgId) {
-    const [org] = await db
-      .select({ plan: organizations.plan })
-      .from(organizations)
-      .where(eq(organizations.id, orgId))
-      .limit(1);
-
-    const orgPlan = normalizeLocalPlan(org?.plan);
-    if (orgPlan !== "free") {
-      return buildState({ plan: orgPlan, source: "local_org", status: "active" });
-    }
-  }
-
-  const rows = await db
-    .select({ status: subscriptions.status, planId: subscriptions.providerPlanId })
-    .from(subscriptions)
-    .where(
-      and(
-        inArray(subscriptions.status, ["active", "trialing"]),
-        orgId
-          ? or(eq(subscriptions.organizationId, orgId), eq(subscriptions.userId, userId))
-          : eq(subscriptions.userId, userId),
-      ),
-    )
-    .limit(1);
-
-  if (rows.length > 0) {
-    const plan = normalizePlan(rows[0].planId);
-    return buildState({
-      plan,
-      source: "local_subscription",
-      status: rows[0].status === "trialing" ? "trialing" : "active",
-    });
-  }
-
-  return buildState({ plan: "free", source: "free_fallback", status: "unknown" });
 }
 
 /**
@@ -286,6 +245,12 @@ export async function resolveSubscriptionState(args: {
     return buildState({ plan: "business", source: "comped_override", status: "active" });
   }
 
+  // Central entitlements are the sole billing authority. A missing bridge is
+  // a configuration failure, never permission to resurrect legacy payments.
+  if (!isBillingConfigured().billingConfigured) {
+    return buildState({ plan: "free", source: "free_fallback", status: "unknown" });
+  }
+
   const email = await getUserEmail(args.userId);
   const snapsolveState = await resolveSnapSolveState({
     userId: args.userId,
@@ -294,12 +259,5 @@ export async function resolveSubscriptionState(args: {
   });
   if (snapsolveState) return snapsolveState;
 
-  // Fail closed when SnapSolve Core billing is configured: never grant paid
-  // access from legacy local subscription rows if central entitlements did not
-  // authorize the account.
-  if (isBillingConfigured().billingConfigured) {
-    return buildState({ plan: "free", source: "free_fallback", status: "unknown" });
-  }
-
-  return resolveLocalState(args.userId, args.orgId ?? null);
+  return buildState({ plan: "free", source: "free_fallback", status: "unknown" });
 }

@@ -112,10 +112,17 @@ describe('api-key-auth', () => {
       const mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
       const mockUpdate = vi.fn().mockReturnValue({ set: mockUpdateSet });
 
-      const mockSelectLimit = vi.fn().mockResolvedValue([mockRow]);
+      const rows = [
+        [mockRow],
+        [{ id: 'mem_1', userId: 'user_abc', organizationId: 'org_xyz', role: 'member' }],
+      ];
+      const mockSelectLimit = vi.fn(async () => rows.shift() ?? []);
       const mockSelectWhere = vi.fn().mockReturnValue({ limit: mockSelectLimit });
       const mockSelectFrom = vi.fn().mockReturnValue({ where: mockSelectWhere });
       const mockSelect = vi.fn().mockReturnValue({ from: mockSelectFrom });
+
+      const canAccessWorkspace = vi.fn().mockResolvedValue(true);
+      vi.doMock('../db-auth.js', () => ({ canAccessWorkspace }));
 
       vi.doMock('../../../src/db/index.js', () => ({
         createDbClient: () => ({
@@ -140,7 +147,117 @@ describe('api-key-auth', () => {
       });
 
       expect(checkRateLimit).not.toHaveBeenCalled();
+      expect(canAccessWorkspace).toHaveBeenCalledWith(expect.anything(), 'user_abc', 'ws_789');
       expect(mockUpdate).toHaveBeenCalled();
+    });
+
+    it('rejects org-scoped API key with 403 when creator left the organization', async () => {
+      vi.stubEnv('API_KEY_PEPPER', 'test-pepper');
+      const checkRateLimit = vi.fn();
+      vi.doMock('../rate-limit.js', () => ({ checkRateLimit }));
+
+      const mockRow = {
+        id: 'key_departed',
+        userId: 'user_departed',
+        organizationId: 'org_xyz',
+        workspaceId: 'ws_789',
+        scopes: ['comparisons:read'],
+      };
+      const mockUpdate = vi.fn();
+      const rows = [[mockRow], []];
+      const mockSelectLimit = vi.fn(async () => rows.shift() ?? []);
+      const mockSelectWhere = vi.fn().mockReturnValue({ limit: mockSelectLimit });
+      const mockSelectFrom = vi.fn().mockReturnValue({ where: mockSelectWhere });
+      const mockSelect = vi.fn().mockReturnValue({ from: mockSelectFrom });
+      const canAccessWorkspace = vi.fn().mockResolvedValue(false);
+      vi.doMock('../db-auth.js', () => ({ canAccessWorkspace }));
+      vi.doMock('../../../src/db/index.js', () => ({
+        createDbClient: () => ({ select: mockSelect, update: mockUpdate }),
+      }));
+
+      const { requireApiKey } = await import('../api-key-auth.js');
+      await expect(
+        requireApiKey({ headers: { authorization: 'Bearer sb_live_departed' } } as never),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        message: 'API key creator no longer belongs to this organization.',
+      });
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(canAccessWorkspace).not.toHaveBeenCalled();
+    });
+
+    it('rejects API key with 403 when creator lost access to its workspace', async () => {
+      vi.stubEnv('API_KEY_PEPPER', 'test-pepper');
+      const checkRateLimit = vi.fn();
+      vi.doMock('../rate-limit.js', () => ({ checkRateLimit }));
+
+      const mockRow = {
+        id: 'key_ws_lost',
+        userId: 'user_abc',
+        organizationId: null,
+        workspaceId: 'ws_other',
+        scopes: ['comparisons:read'],
+      };
+      const mockUpdate = vi.fn();
+      const mockSelectLimit = vi.fn().mockResolvedValue([mockRow]);
+      const mockSelectWhere = vi.fn().mockReturnValue({ limit: mockSelectLimit });
+      const mockSelectFrom = vi.fn().mockReturnValue({ where: mockSelectWhere });
+      const mockSelect = vi.fn().mockReturnValue({ from: mockSelectFrom });
+      const canAccessWorkspace = vi.fn().mockResolvedValue(false);
+      vi.doMock('../db-auth.js', () => ({ canAccessWorkspace }));
+      vi.doMock('../../../src/db/index.js', () => ({
+        createDbClient: () => ({ select: mockSelect, update: mockUpdate }),
+      }));
+
+      const { requireApiKey } = await import('../api-key-auth.js');
+      await expect(
+        requireApiKey({ headers: { authorization: 'Bearer sb_live_ws_lost' } } as never),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        message: 'API key no longer has access to its workspace.',
+      });
+      expect(canAccessWorkspace).toHaveBeenCalledWith(expect.anything(), 'user_abc', 'ws_other');
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('allows personal API key when creator still owns its personal workspace', async () => {
+      vi.stubEnv('API_KEY_PEPPER', 'test-pepper');
+      const checkRateLimit = vi.fn();
+      vi.doMock('../rate-limit.js', () => ({ checkRateLimit }));
+
+      const mockRow = {
+        id: 'key_personal',
+        userId: 'user_personal',
+        organizationId: null,
+        workspaceId: 'ws_personal',
+        scopes: ['comparisons:read', 'comparisons:write'],
+      };
+      const mockUpdateWhere = vi.fn().mockResolvedValue([]);
+      const mockUpdateSet = vi.fn().mockReturnValue({ where: mockUpdateWhere });
+      const mockUpdate = vi.fn().mockReturnValue({ set: mockUpdateSet });
+      const mockSelectLimit = vi.fn().mockResolvedValue([mockRow]);
+      const mockSelectWhere = vi.fn().mockReturnValue({ limit: mockSelectLimit });
+      const mockSelectFrom = vi.fn().mockReturnValue({ where: mockSelectWhere });
+      const mockSelect = vi.fn().mockReturnValue({ from: mockSelectFrom });
+      const canAccessWorkspace = vi.fn().mockResolvedValue(true);
+      vi.doMock('../db-auth.js', () => ({ canAccessWorkspace }));
+      vi.doMock('../../../src/db/index.js', () => ({
+        createDbClient: () => ({ select: mockSelect, update: mockUpdate }),
+      }));
+
+      const { requireApiKey } = await import('../api-key-auth.js');
+      const result = await requireApiKey({
+        headers: { authorization: 'Bearer sb_live_personal' },
+      } as never);
+      expect(result).toEqual({
+        apiKeyId: 'key_personal',
+        userId: 'user_personal',
+        orgId: null,
+        workspaceId: 'ws_personal',
+        scopes: ['comparisons:read', 'comparisons:write'],
+      });
+      expect(canAccessWorkspace).toHaveBeenCalledWith(expect.anything(), 'user_personal', 'ws_personal');
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
     });
 
     it('calls checkRateLimit on failed lookup and throws 401 when under limit', async () => {

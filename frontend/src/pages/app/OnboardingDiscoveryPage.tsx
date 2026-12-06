@@ -119,7 +119,7 @@ const OnboardingDiscoveryPage = () => {
 
   return (
     <div ref={pageRef} className="relative min-h-screen overflow-hidden bg-[#050505] px-4 py-5 text-white sm:px-6 sm:py-8">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_8%_8%,rgba(249,115,22,.13),transparent_28%),radial-gradient(circle_at_92%_82%,rgba(217,70,239,.09),transparent_34%),linear-gradient(rgba(255,255,255,.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.025)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_8%_8%,rgba(250,204,21,.13),transparent_28%),radial-gradient(circle_at_92%_82%,rgba(168,162,158,.09),transparent_34%),linear-gradient(rgba(255,255,255,.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.025)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
 
       <div className="relative z-10 mx-auto w-full max-w-5xl">
         <header className="mb-8 flex items-center justify-between">
@@ -152,13 +152,13 @@ const OnboardingDiscoveryPage = () => {
             </div>
           </section>
 
-          <section className="rounded-[28px] border border-white/10 bg-[#0b0a0a]/90 p-5 shadow-[0_30px_100px_-40px_rgba(249,115,22,.45)] sm:p-8 lg:p-10">
+          <section className="rounded-[28px] border border-white/10 bg-[#0b0a0a]/90 p-5 shadow-[0_30px_100px_-40px_rgba(250,204,21,.45)] sm:p-8 lg:p-10">
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-orange-300">{t("ob.disc.chooseOne")}</p>
                 <h2 className="mt-3 font-serif text-3xl text-[#fdfbf7]">{t("ob.disc.closest")}</h2>
               </div>
-              <span className="hidden text-xs text-white/30 sm:block">{t("ob.disc.seconds")}</span>
+              <span className="hidden text-xs text-white/70 sm:block">{t("ob.disc.seconds")}</span>
             </div>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label={t("ob.disc.radioAria")}>
@@ -172,12 +172,12 @@ const OnboardingDiscoveryPage = () => {
                     role="radio"
                     aria-checked={active}
                     onClick={() => chooseSource(source.id)}
-                    className={`discovery-option group flex min-h-[88px] items-start gap-3 rounded-2xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-orange-300 ${active ? "border-orange-300/45 bg-gradient-to-br from-orange-400/15 to-rose-400/[0.08]" : "border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]"}`}
+                    className={`discovery-option group flex min-h-[88px] items-start gap-3 rounded-2xl border p-4 text-left transition focus:outline-none focus:ring-2 focus:ring-orange-300 ${active ? "border-orange-300/45 bg-gradient-to-br from-orange-400/15 to-amber-400/[0.08]" : "border-white/[0.08] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.045]"}`}
                   >
                     <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${active ? "border-orange-300/30 bg-orange-400/15 text-orange-200" : "border-white/10 bg-black/20 text-white/45 group-hover:text-white"}`}><Icon className="h-4.5 w-4.5" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-white">{t(source.title)}</span>
-                      <span className="mt-1 block text-xs leading-5 text-white/38">{t(source.description)}</span>
+                      <span className="mt-1 block text-xs leading-5 text-white/70">{t(source.description)}</span>
                     </span>
                     <span className={`mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${active ? "border-orange-300 bg-orange-300 text-black" : "border-white/15 text-transparent"}`}><Check className="h-3 w-3" /></span>
                   </button>
@@ -194,7 +194,7 @@ const OnboardingDiscoveryPage = () => {
 
             {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/25 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">{error}</p>}
 
-            <button type="button" onClick={continueSetup} className="group mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 px-6 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-white shadow-[0_16px_35px_-18px_rgba(244,63,94,.9)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-orange-300">
+            <button type="button" onClick={continueSetup} className="group mt-6 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 px-6 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-black shadow-[0_16px_35px_-18px_rgba(245,158,11,.9)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-orange-300">
               {t("ob.disc.continue")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
           </section>

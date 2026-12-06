@@ -137,7 +137,7 @@ const Blog = () => {
 
   return (
     <div ref={pageRef} className="min-h-screen overflow-hidden bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(249,115,22,0.14),transparent_34%),radial-gradient(circle_at_8%_65%,rgba(139,92,246,0.08),transparent_28%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(250,204,21,0.14),transparent_34%),radial-gradient(circle_at_8%_65%,rgba(139,92,246,0.08),transparent_28%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
       <MarketingNav />
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16 lg:px-8">
@@ -147,7 +147,7 @@ const Blog = () => {
               <BookOpen className="h-3.5 w-3.5" /> SideBy field notes
             </div>
             <h1 className="max-w-4xl font-serif text-[2.75rem] leading-[0.96] tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">
-              Better research habits for <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-rose-200 bg-clip-text text-transparent">hard choices.</span>
+              Better research habits for <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-amber-200 bg-clip-text text-transparent">hard choices.</span>
             </h1>
           </div>
           <div>

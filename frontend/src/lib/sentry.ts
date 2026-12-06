@@ -39,6 +39,73 @@ const isLocalEvent = (event: Sentry.Event) => {
   });
 };
 
+const SENSITIVE_QUERY_PARAM_RE =
+  /token|key|secret|password|auth|code|session|email|ticket/i;
+const SENSITIVE_EXTRA_KEY_RE =
+  /^(?:token|secret|password|authorization|cookie|x[-_]sideby[-_]api[-_]key|x[-_]csrf[-_]token|email|ip[-_]?address)$/i;
+
+function scrubClientUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl, "https://sideby.invalid");
+    url.searchParams.forEach((_, key) => {
+      if (SENSITIVE_QUERY_PARAM_RE.test(key)) {
+        url.searchParams.set(key, "[REDACTED]");
+      }
+    });
+    return rawUrl.startsWith("/") ? `${url.pathname}${url.search}${url.hash}` : url.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function scrubClientSentryEvent<T extends Sentry.Event>(event: T): T | null {
+  // Never mix localhost/dev activity into production issue feeds, even if
+  // someone accidentally builds locally with production-mode variables.
+  if (isLocalEvent(event)) return null;
+
+  if (event.request?.url) {
+    event.request.url = scrubClientUrl(event.request.url);
+  }
+  if (event.request?.headers) {
+    for (const key of Object.keys(event.request.headers)) {
+      if (SENSITIVE_EXTRA_KEY_RE.test(key)) {
+        event.request.headers[key] = "[REDACTED]";
+      }
+    }
+  }
+
+  if (event.user) {
+    delete event.user.email;
+    delete event.user.ip_address;
+    delete event.user.username;
+  }
+
+  if (Array.isArray(event.breadcrumbs)) {
+    event.breadcrumbs = event.breadcrumbs.map((crumb) => {
+      if (!crumb?.data) return crumb;
+      const data = { ...crumb.data };
+      for (const urlKey of ["url", "from", "to"] as const) {
+        if (typeof data[urlKey] === "string") {
+          data[urlKey] = scrubClientUrl(data[urlKey]);
+        }
+      }
+      return { ...crumb, data };
+    });
+  }
+
+  if (event.extra) {
+    const nextExtra: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(event.extra)) {
+      if (!SENSITIVE_EXTRA_KEY_RE.test(key)) {
+        nextExtra[key] = value;
+      }
+    }
+    event.extra = nextExtra;
+  }
+
+  return event;
+}
+
 export function initSentry() {
   if (
     !shouldInitializeSentry({
@@ -69,25 +136,10 @@ export function initSentry() {
     ],
     denyUrls: [/^chrome-extension:/i, /^moz-extension:/i, /^safari-extension:/i],
     beforeSend(event) {
-      // Never mix localhost/dev activity into production issue feeds, even if
-      // someone accidentally builds locally with production-mode variables.
-      if (isLocalEvent(event)) return null;
-
-      // Scrub potentially sensitive query params from URLs
-      if (event.request?.url) {
-        try {
-          const url = new URL(event.request.url);
-          url.searchParams.forEach((_, key) => {
-            if (/token|key|secret|password|auth/i.test(key)) {
-              url.searchParams.set(key, "[REDACTED]");
-            }
-          });
-          event.request.url = url.toString();
-        } catch {
-          // ignore URL parse failures
-        }
-      }
-      return event;
+      return scrubClientSentryEvent(event);
+    },
+    beforeSendTransaction(event) {
+      return scrubClientSentryEvent(event);
     },
   });
 }

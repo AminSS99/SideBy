@@ -1,21 +1,23 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { brand } from "@/config/brand";
+import Loader from "@/components/kokonutui/loader";
+import { useT } from "@/i18n";
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isLoading, session } = useAuth();
   const location = useLocation();
+  const t = useT();
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#050505] text-white">
-        <div className="text-center">
-          <p className="text-sm uppercase tracking-[0.3em] text-white/40">
-            {brand.productName}
-          </p>
-          <p className="mt-3 text-lg text-white/70">Restoring your workspace session...</p>
-        </div>
+      <div className="dark flex min-h-screen items-center justify-center bg-[#050505] text-white">
+        <Loader
+          size="md"
+          ringClassName="text-orange-400"
+          title={t("auth.restoring.title")}
+          subtitle={t("auth.restoring.subtitle")}
+        />
       </div>
     );
   }

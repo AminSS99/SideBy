@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from "react";
+import React, { useRef, useCallback, useEffect } from "react";
 import { cn } from "@/lib/utils";
 
 interface GlowCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -11,7 +11,7 @@ export const GlowCard = ({
   children,
   className,
   containerClassName,
-  glowColor = "rgba(234, 88, 12, 0.15)",
+  glowColor = "rgba(202,138,4, 0.15)",
   ...props
 }: GlowCardProps) => {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -20,17 +20,15 @@ export const GlowCard = ({
 
   const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    pendingRef.current = { x, y };
+    pendingRef.current = { x: e.clientX, y: e.clientY };
 
     if (rafRef.current === null) {
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;
         if (cardRef.current && pendingRef.current) {
-          cardRef.current.style.setProperty("--mouse-x", `${pendingRef.current.x}px`);
-          cardRef.current.style.setProperty("--mouse-y", `${pendingRef.current.y}px`);
+          const rect = cardRef.current.getBoundingClientRect();
+          cardRef.current.style.setProperty("--mouse-x", `${pendingRef.current.x - rect.left}px`);
+          cardRef.current.style.setProperty("--mouse-y", `${pendingRef.current.y - rect.top}px`);
         }
       });
     }
@@ -43,6 +41,8 @@ export const GlowCard = ({
     }
     pendingRef.current = null;
   }, []);
+
+  useEffect(() => handleMouseLeave, [handleMouseLeave]);
 
   return (
     <div

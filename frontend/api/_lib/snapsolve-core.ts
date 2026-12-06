@@ -153,12 +153,14 @@ async function postSignedJson<T>(endpoint: string, payload: Record<string, unkno
 export async function resolveSnapSolveWorkspaceSession(args: {
   clerkUserId: string;
   email?: string | null;
+  emailVerified?: boolean;
 }): Promise<SnapSolveWorkspaceSession | null> {
   try {
     return await postSignedJson<SnapSolveWorkspaceSession>("/api/core/v1/workspaces/resolve", {
       clerk_user_id: args.clerkUserId,
       email: args.email ?? null,
-      email_verified: Boolean(args.email),
+      // A synchronized database email is not evidence of verification.
+      email_verified: Boolean(args.email) && args.emailVerified === true,
       product_user_id: args.clerkUserId,
     });
   } catch (error) {
@@ -173,6 +175,7 @@ export async function resolveSnapSolveWorkspaceSession(args: {
 export async function checkSnapSolveEntitlement(args: {
   clerkUserId: string;
   email?: string | null;
+  emailVerified?: boolean;
   feature?: string | null;
   workspaceId?: string | null;
 }): Promise<SnapSolveEntitlement | null> {
@@ -180,7 +183,8 @@ export async function checkSnapSolveEntitlement(args: {
     return await postSignedJson<SnapSolveEntitlement>("/api/core/v1/entitlements/check", {
       clerk_user_id: args.clerkUserId,
       email: args.email ?? null,
-      email_verified: Boolean(args.email),
+      // A synchronized database email is not evidence of verification.
+      email_verified: Boolean(args.email) && args.emailVerified === true,
       feature: args.feature ?? "*",
       product_user_id: args.clerkUserId,
       workspace_id: args.workspaceId ?? null,
@@ -197,6 +201,7 @@ export async function checkSnapSolveEntitlement(args: {
 export async function createOrLinkSnapSolveWorkspace(args: {
   clerkUserId: string;
   email?: string | null;
+  emailVerified?: boolean;
   externalWorkspaceId: string;
   workspaceName: string;
   externalOwnerId?: string | null;
@@ -206,7 +211,8 @@ export async function createOrLinkSnapSolveWorkspace(args: {
     return await postSignedJson<SnapSolveProductWorkspace>("/api/core/v1/workspaces", {
       clerk_user_id: args.clerkUserId,
       email: args.email ?? null,
-      email_verified: Boolean(args.email),
+      // A synchronized database email is not evidence of verification.
+      email_verified: Boolean(args.email) && args.emailVerified === true,
       external_owner_id: args.externalOwnerId ?? args.clerkUserId,
       external_workspace_id: args.externalWorkspaceId,
       metadata: {

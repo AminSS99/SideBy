@@ -76,9 +76,9 @@ const OnboardingPage = () => {
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      gsap.timeline()
-        .from(".ob-hero", { y: 24, opacity: 0, duration: 0.7, ease: "power3.out" })
-        .from([".ob-card", ".ob-stage"], { y: 18, opacity: 0, duration: 0.55, stagger: 0.08, ease: "power2.out" }, "-=0.4");
+      gsap.timeline({ defaults: { clearProps: "transform" } })
+        .from(".ob-hero", { y: 14, duration: 0.5, ease: "power3.out" })
+        .from([".ob-card", ".ob-stage"], { y: 12, duration: 0.45, stagger: 0.06, ease: "power2.out" }, "-=0.35");
     },
     { scope: containerRef, dependencies: [step] },
   );
@@ -174,8 +174,8 @@ const OnboardingPage = () => {
             <span className="hidden text-[9px] font-bold uppercase tracking-[0.2em] text-white/35 sm:block">{t("ob.step", { n: stepNumber })}</span>
             <div className="flex gap-1.5" aria-label={t("ob.step", { n: stepNumber })}>
               <span className="h-1.5 w-7 rounded-full bg-gradient-to-r from-orange-500 to-amber-300" />
-              <span className="h-1.5 w-7 rounded-full bg-gradient-to-r from-orange-500 to-rose-400" />
-              <span className={`h-1.5 w-7 rounded-full transition-colors ${stepNumber === 2 ? "bg-white/10" : "bg-gradient-to-r from-rose-500 to-fuchsia-500"}`} />
+              <span className="h-1.5 w-7 rounded-full bg-gradient-to-r from-orange-500 to-amber-400" />
+              <span className={`h-1.5 w-7 rounded-full transition-colors ${stepNumber === 2 ? "bg-white/10" : "bg-gradient-to-r from-amber-500 to-fuchsia-500"}`} />
             </div>
           </div>
         </header>
@@ -188,7 +188,7 @@ const OnboardingPage = () => {
               <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-orange-200">{t("ob.page.beta")}</span>
             </div>
             <h1 className="mt-6 font-serif text-4xl leading-[0.98] tracking-tight text-[#fdfbf7] sm:text-5xl">
-              {t("ob.page.h1a")} <span className="bg-gradient-to-r from-orange-300 via-rose-300 to-fuchsia-300 bg-clip-text text-transparent">{t("ob.page.h1b")}</span>
+              {t("ob.page.h1a")} <span className="bg-gradient-to-r from-orange-300 via-amber-300 to-fuchsia-300 bg-clip-text text-transparent">{t("ob.page.h1b")}</span>
             </h1>
             <p className="mt-5 max-w-md text-sm leading-6 text-white/50">
               {t("ob.page.welcome", { name: user?.fullName?.split(" ")[0] || user?.email?.split("@")[0] || t("ob.page.fallbackName") })}
@@ -201,14 +201,14 @@ const OnboardingPage = () => {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white/90">{t(benefit.title)}</p>
-                    <p className="mt-0.5 text-xs leading-5 text-white/40">{t(benefit.description)}</p>
+                    <p className="mt-0.5 text-xs leading-5 text-white/70">{t(benefit.description)}</p>
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="ob-card order-1 flex flex-col rounded-[28px] border border-white/10 bg-[#0b0a0a]/90 p-5 shadow-[0_30px_100px_-40px_rgba(249,115,22,0.45)] backdrop-blur-xl sm:p-8 lg:order-2 lg:p-10">
+          <section className="ob-card order-1 flex flex-col rounded-[28px] border border-white/10 bg-[#0b0a0a]/90 p-5 shadow-[0_30px_100px_-40px_rgba(250,204,21,0.45)] backdrop-blur-xl sm:p-8 lg:order-2 lg:p-10">
             <div className="mb-7 flex items-start justify-between gap-4">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-orange-300">
@@ -243,7 +243,7 @@ const OnboardingPage = () => {
                       <img src={getProductLogo(product)} alt={t("ob.page.logoAlt", { name: product.name })} className="h-9 w-9 rounded-lg object-cover" />
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold text-[#fdfbf7]">{product.name}</div>
-                        <div className="truncate text-xs text-white/40">{product.enabled ? t("ob.page.enabled") : (product.tagline ?? t("ob.page.snapProduct"))}</div>
+                        <div className="truncate text-xs text-white/70">{product.enabled ? t("ob.page.enabled") : (product.tagline ?? t("ob.page.snapProduct"))}</div>
                       </div>
                     </a>
                   ))}
@@ -258,10 +258,10 @@ const OnboardingPage = () => {
                     <div key={item} className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-2 py-3 text-center text-[9px] font-bold uppercase tracking-[0.16em] text-white/45">{t(item)}</div>
                   ))}
                 </div>
-                <button type="button" onClick={() => setStep("create")} className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 px-6 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-white shadow-[0_16px_35px_-18px_rgba(244,63,94,0.9)] transition hover:brightness-110">
+                <button type="button" onClick={() => setStep("create")} className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 px-6 py-4 text-[10px] font-bold uppercase tracking-[0.18em] text-black shadow-[0_16px_35px_-18px_rgba(245,158,11,0.9)] transition hover:brightness-110">
                   {t("ob.page.continueWs")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
-                <p className="mt-3 text-center text-[10px] text-white/30">{t("ob.page.noCard")}</p>
+                <p className="mt-3 text-center text-[10px] text-white/70">{t("ob.page.noCard")}</p>
               </div>
             )}
 
@@ -278,14 +278,14 @@ const OnboardingPage = () => {
                     <div className="rounded-2xl border border-white/10 bg-black/30 p-1 transition-colors focus-within:border-orange-400/60 focus-within:ring-4 focus-within:ring-orange-500/10">
                       <input id="workspace-name" value={workspaceName} onChange={(event) => { setWorkspaceName(event.target.value); setError(null); }} onKeyDown={(event) => { if (event.key === "Enter") void handleCreate(); }} placeholder={t("ob.page.wsPlaceholder")} autoFocus className="w-full rounded-xl bg-transparent px-4 py-3.5 text-base text-[#fdfbf7] outline-none placeholder:text-white/20" />
                     </div>
-                    <div className="flex items-center gap-2 px-1 text-[10px] text-white/30">
+                    <div className="flex items-center gap-2 px-1 text-[10px] text-white/70">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                       <span>{workspaceName.trim() ? `sideby.app/${slugify(workspaceName) || "workspace"}` : t("ob.page.renameAnytime")}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-[0.8fr_1.2fr] gap-3 pt-2">
                     <button type="button" onClick={() => setStep("welcome")} className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-[10px] font-bold uppercase tracking-widest text-white/60 transition-colors hover:bg-white/[0.06] hover:text-white">{t("ob.page.back")}</button>
-                    <button type="button" onClick={() => void handleCreate()} className="group flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 px-4 py-3.5 text-[10px] font-bold uppercase tracking-widest text-white transition hover:brightness-110">
+                    <button type="button" onClick={() => void handleCreate()} className="group flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 px-4 py-3.5 text-[10px] font-bold uppercase tracking-widest text-black transition hover:brightness-110">
                       {t("ob.page.create")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </button>
                   </div>
@@ -295,7 +295,7 @@ const OnboardingPage = () => {
 
             {step === "creating" && (
               <div className="ob-stage mt-auto rounded-2xl border border-white/[0.07] bg-white/[0.03] p-6">
-                <div className="mb-6 h-2 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full w-3/4 animate-pulse rounded-full bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500" /></div>
+                <div className="mb-6 h-2 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full w-3/4 animate-pulse rounded-full bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500" /></div>
                 <div className="space-y-3">
                   {(["ob.page.c1", "ob.page.c2", "ob.page.c3"] as const).map((item, index) => (
                     <div key={item} className="flex items-center gap-3 text-sm text-white/60">
@@ -309,7 +309,7 @@ const OnboardingPage = () => {
           </section>
         </main>
 
-        <footer className="mt-6 flex items-center justify-between px-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white/25">
+        <footer className="mt-6 flex items-center justify-between px-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white/65">
           <Link to="/" className="transition-colors hover:text-orange-300">{t("ob.page.backHome")}</Link>
           <Link to="/onboarding/discovery?edit=1" className="transition-colors hover:text-orange-300">{t("ob.page.updateDisc")}</Link>
         </footer>

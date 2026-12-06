@@ -43,9 +43,9 @@ const SHIMMER_CSS = `
 
 const TONE_GRADIENTS: Record<ShimmerTone, string> = {
   amber:
-    "linear-gradient(110deg, #fdba74 0%, #f97316 28%, #fffaf1 50%, #fb7185 72%, #fdba74 100%)",
+    "linear-gradient(110deg, #fdba74 0%, #facc15 28%, #fffaf1 50%, #fbbf24 72%, #fdba74 100%)",
   rose:
-    "linear-gradient(110deg, #fda4af 0%, #f43f5e 30%, #fffaf1 50%, #fb923c 72%, #fda4af 100%)",
+    "linear-gradient(110deg, #fda4af 0%, #f59e0b 30%, #fffaf1 50%, #fde047 72%, #fda4af 100%)",
   champagne:
     "linear-gradient(110deg, rgba(255,250,241,0.68) 0%, #fde68a 34%, #fffaf1 50%, #fdba74 68%, rgba(255,250,241,0.68) 100%)",
   emerald:

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Copy, ReceiptText } from "@/components/icons";
 import { apiFetch } from "@/lib/api";
@@ -82,6 +82,7 @@ export function DecisionReceiptPanel({
 }) {
   const { t, lang } = useI18n();
   const [copied, setCopied] = useState(false);
+  const choiceGroupId = useId();
   const [choice, setChoice] = useState<"a" | "b" | "">("");
   const [rationale, setRationale] = useState("");
   const [isRecording, setIsRecording] = useState(false);
@@ -268,23 +269,23 @@ export function DecisionReceiptPanel({
 
       <dl className="mt-4 space-y-3 text-sm">
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.question")}</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.question")}</dt>
           <dd className="mt-1 font-serif text-base leading-snug text-[#fdfbf7]">{result.query}</dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.context")}</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.context")}</dt>
           <dd className="mt-1 text-xs leading-relaxed text-[#fdfbf7]/65">
             {result.context?.trim() ? result.context : t("dw.rec.noneRecorded")}
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.aiRec")}</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.aiRec")}</dt>
           <dd className="mt-1 text-xs leading-relaxed text-[#fdfbf7]/75">
             {result.verdict.bestOverall || t("dw.rec.noSingleRec")} — {result.verdict.summary}
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.yourDecision")}</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.yourDecision")}</dt>
           <dd className="mt-1 text-xs leading-relaxed text-[#fdfbf7]/75">
             {fetchState === "loading" && t("dw.rec.checking")}
             {fetchState === "error" && (
@@ -325,28 +326,27 @@ export function DecisionReceiptPanel({
           </dd>
         </div>
         {fetchState === "ready" && !userChoice && (
-          <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-3">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/45">{t("dw.rec.recordTitle")}</p>
+          <div>
+            <dt className="sr-only">{t("dw.rec.recordTitle")}</dt>
+            <dd className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-3">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.recordTitle")}</p>
             <div className="mt-2 flex gap-2" role="radiogroup" aria-label={t("dw.rec.chooseAria")}>
               {(["a", "b"] as const).map((entity) => (
-                <button
+                <label
                   key={entity}
-                  type="button"
-                  role="radio"
-                  aria-checked={choice === entity}
-                  onClick={() => setChoice(entity)}
-                  className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-sm border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
+                  className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-sm border px-3 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-orange-400 ${
                     choice === entity
                       ? "border-orange-500/60 bg-orange-500/15 text-orange-200"
                       : "border-[#333] bg-transparent text-[#fdfbf7]/60 hover:border-orange-500/30"
                   }`}
                 >
+                  <input type="radio" name={choiceGroupId} value={entity} checked={choice === entity} onChange={() => setChoice(entity)} className="sr-only" />
                   {entity === "a" ? result.entities.a.name : result.entities.b.name}
-                </button>
+                </label>
               ))}
             </div>
-            <label htmlFor="receipt-rationale" className="mt-2 block text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
-              {t("dw.rec.why")} <span className="text-[#fdfbf7]/25">{t("dw.rec.optional")}</span>
+            <label htmlFor="receipt-rationale" className="mt-2 block text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
+              {t("dw.rec.why")} <span className="text-[#fdfbf7]/60">{t("dw.rec.optional")}</span>
             </label>
             <input
               id="receipt-rationale"
@@ -355,20 +355,21 @@ export function DecisionReceiptPanel({
               onChange={(event) => setRationale(event.target.value)}
               maxLength={280}
               placeholder={t("dw.rec.whyPlaceholder")}
-              className="mt-1 h-10 w-full rounded-sm border border-[#333] bg-[#0c0b0a] px-3 text-xs text-[#fdfbf7] outline-none placeholder:text-white/25 focus:border-orange-500"
+              className="mt-1 h-10 w-full rounded-sm border border-[#333] bg-[#0c0b0a] px-3 text-xs text-[#fdfbf7] outline-none placeholder:text-white/60 focus:border-orange-500"
             />
             <button
               type="button"
               onClick={() => void recordDecision()}
               disabled={!choice || isRecording}
-              className="mt-2 inline-flex min-h-10 w-full items-center justify-center rounded-sm bg-orange-500 px-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-400 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+              className="mt-2 inline-flex min-h-10 w-full items-center justify-center rounded-sm bg-orange-500 px-3 text-[10px] font-bold uppercase tracking-widest text-[#0b0a09] transition-colors hover:bg-orange-400 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
             >
               {isRecording ? t("dw.rec.recording") : t("dw.rec.recordBtn")}
             </button>
+            </dd>
           </div>
         )}
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.evidence")}</dt>
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.evidence")}</dt>
           <dd className="mt-1 space-y-1.5">
             {topSources.length ? (
               topSources.map((source) => (
@@ -383,13 +384,13 @@ export function DecisionReceiptPanel({
                 </a>
               ))
             ) : (
-              <span className="text-xs text-[#fdfbf7]/50">{t("dw.rec.noSources")}</span>
+              <span className="text-xs text-[#fdfbf7]/60">{t("dw.rec.noSources")}</span>
             )}
           </dd>
         </div>
         <div>
-          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">{t("dw.rec.recordLabel")}</dt>
-          <dd className="mt-1 text-xs text-[#fdfbf7]/50">
+          <dt className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("dw.rec.recordLabel")}</dt>
+          <dd className="mt-1 text-xs text-[#fdfbf7]/60">
             {isHistorical
               ? version
                 ? t("dw.rec.recordFrozen", { version: version.versionNumber, date: recordDate })

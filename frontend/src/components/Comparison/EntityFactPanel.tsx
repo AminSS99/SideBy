@@ -63,7 +63,7 @@ export const EntityFactPanel = ({ result, facts }: EntityFactPanelProps) => {
               <span className="text-base font-serif" style={{ color: entity.hex }}>
                 {entity.name}
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 flex items-center gap-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-1">
                 <span className="text-[#fdfbf7] text-xs">
                   {totalCount}
                 </span>

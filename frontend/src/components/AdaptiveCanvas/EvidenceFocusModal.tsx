@@ -133,7 +133,7 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
         <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-3">
           <div
             className="flex h-8 w-8 items-center justify-center rounded-md text-xs font-bold text-white shadow"
-            style={{ backgroundColor: entity.hex || "#f97316" }}
+            style={{ backgroundColor: entity.hex || "#facc15" }}
           >
             {entity.mark}
           </div>

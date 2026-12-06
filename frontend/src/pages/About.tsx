@@ -18,6 +18,7 @@ import { MarketingFooter } from "@/components/brand/MarketingFooter";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useT } from "@/i18n";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 
 const principles = [
   {
@@ -184,7 +185,7 @@ const About = () => {
 
   return (
     <div ref={pageRef} className="min-h-screen overflow-hidden bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_5%,rgba(249,115,22,0.16),transparent_34%),radial-gradient(circle_at_90%_45%,rgba(56,189,248,0.08),transparent_30%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_5%,rgba(250,204,21,0.16),transparent_34%),radial-gradient(circle_at_90%_45%,rgba(56,189,248,0.08),transparent_30%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
       <MarketingNav />
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16 lg:px-8">
@@ -194,15 +195,15 @@ const About = () => {
               <Sparkles className="h-3.5 w-3.5" /> {t("mkt.about.whyBadge")}
             </div>
             <h1 className="max-w-4xl font-serif text-[2.75rem] leading-[0.96] tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">
-              {t("mkt.about.heroTitle")}{" "}<span className="bg-gradient-to-r from-orange-200 via-amber-100 to-rose-200 bg-clip-text text-transparent">{t("mkt.about.heroAccent")}</span>
+              {t("mkt.about.heroTitle")}{" "}<span className="bg-gradient-to-r from-orange-200 via-amber-100 to-amber-200 bg-clip-text text-transparent">{t("mkt.about.heroAccent")}</span>
             </h1>
             <p className="mt-6 max-w-2xl text-base leading-7 text-white/58 sm:text-lg">
               {t("mkt.about.heroBody")}
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-              <Link to="/" className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-bold text-black transition hover:bg-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-300">
-                {t("mkt.about.ctaCompare")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </Link>
+              <LiquidMetalButton to="/" size="lg" tone="gold" className="h-12 font-semibold">
+                {t("mkt.about.ctaCompare")} <ArrowRight className="transition-transform group-hover:translate-x-1" />
+              </LiquidMetalButton>
               <Link to="/docs" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/15 bg-white/[0.035] px-6 text-sm font-semibold text-white transition hover:bg-white/[0.07] focus:outline-none focus:ring-2 focus:ring-orange-300">
                 {t("mkt.about.ctaHow")}
               </Link>
@@ -253,9 +254,9 @@ const About = () => {
             <h2 className="mt-3 max-w-2xl font-serif text-3xl text-white sm:text-4xl">{t("mkt.about.ctaTitle")}</h2>
             <p className="mt-3 max-w-xl text-sm leading-6 text-white/50">{t("mkt.about.ctaBody")}</p>
           </div>
-          <Link to="/contact" className="mt-6 inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full border border-white/15 bg-white px-6 text-sm font-bold text-black transition hover:bg-orange-100 lg:mt-0">
-            {t("mkt.about.ctaTalk")} <ArrowRight className="h-4 w-4" />
-          </Link>
+          <LiquidMetalButton to="/contact" size="lg" className="mt-6 h-12 font-semibold lg:mt-0">
+            {t("mkt.about.ctaTalk")} <ArrowRight />
+          </LiquidMetalButton>
         </section>
       </main>
 

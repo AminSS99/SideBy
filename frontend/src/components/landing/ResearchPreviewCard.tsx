@@ -178,7 +178,7 @@ export function ResearchPreviewCard() {
       {/* Smooth progress bar */}
       <div className="relative mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
         <motion.div
-          className="h-full rounded-full bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400"
+          className="h-full rounded-full bg-gradient-to-r from-orange-400 via-amber-400 to-fuchsia-400"
           initial={false}
           animate={{ width: `${progressPercent}%` }}
           transition={{ duration: prefersReducedMotion ? 0 : 0.6, ease: "easeOut" }}
@@ -214,7 +214,7 @@ export function ResearchPreviewCard() {
               {isActive && (
                 <motion.div
                   layoutId="research-stage-active"
-                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-br from-orange-400/[0.14] to-rose-500/[0.06] shadow-[inset_2px_0_0_0_#fb923c,0_4px_20px_rgba(249,115,22,.12)]"
+                  className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-br from-orange-400/[0.14] to-amber-500/[0.06] shadow-[inset_2px_0_0_0_#fde047,0_4px_20px_rgba(250,204,21,.12)]"
                   initial={false}
                   transition={{ type: "spring", stiffness: 350, damping: 28 }}
                 />

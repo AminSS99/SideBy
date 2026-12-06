@@ -101,7 +101,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid search."
+          ? error.issues[0]?.message || "Invalid search."
           : error instanceof Error ? error.message : "Unable to search.",
       },
       status,

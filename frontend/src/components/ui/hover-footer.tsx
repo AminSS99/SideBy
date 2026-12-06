@@ -40,8 +40,8 @@ export function TextHoverEffect({ text, duration = 0.12, className }: TextHoverE
     >
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#fb923c" />
-          <stop offset="52%" stopColor="#fb7185" />
+          <stop offset="0%" stopColor="#fde047" />
+          <stop offset="52%" stopColor="#fbbf24" />
           <stop offset="100%" stopColor="#e879f9" />
         </linearGradient>
         <motion.radialGradient
@@ -107,7 +107,7 @@ export function FooterBackgroundGradient() {
       className="pointer-events-none absolute inset-0"
       style={{
         background:
-          "radial-gradient(90% 80% at 50% 100%, rgba(249,115,22,.13) 0%, rgba(217,70,239,.07) 38%, transparent 72%)",
+          "radial-gradient(90% 80% at 50% 100%, rgba(250,204,21,.13) 0%, rgba(168,162,158,.07) 38%, transparent 72%)",
       }}
     />
   );

@@ -9,6 +9,7 @@ const footerGroups: { title: MessageKey; links: { label: MessageKey; to: string 
   {
     title: "footer.product",
     links: [
+      { label: "footer.explore", to: "/explore" },
       { label: "footer.features", to: "/features" },
       { label: "footer.changelog", to: "/changelog" },
       { label: "footer.pricing", to: "/pricing" },

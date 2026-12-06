@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from "react";
+import React, { useMemo, useRef, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Sparkles, Loader2, ArrowRight } from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -27,13 +27,15 @@ import {
   DecisionMatrixPanel,
   WatchlistPanel,
 } from "@/components/Comparison/ComparisonEngine";
-import { useT } from "@/i18n";
+import { formatDate, useI18n } from "@/i18n";
+import { serializeJsonLd } from "@/lib/jsonld";
+import { ContextualSuggestions } from "@/components/Studio/ContextualSuggestions";
+import { AiBenchmarkPanel } from "@/components/Studio/AiBenchmarkPanel";
+import { deriveContextualSuggestions } from "@/lib/contextualSuggestions";
 
 const Compare = () => {
-  const t = useT();
+  const { t, lang } = useI18n();
   const { slug } = useParams<{ slug: string }>();
-  const [followUp, setFollowUp] = useState("");
-  const [followUpAnswer, setFollowUpAnswer] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const { data: jobData, isLoading, error } = useQuery({
@@ -43,13 +45,21 @@ const Compare = () => {
       const contentType = res.headers.get("content-type");
       if (!res.ok || !contentType?.includes("application/json")) throw new Error("Comparison not found.");
       const data = await res.json();
-      return data as { result: ComparisonData; query: string; id: string };
+      return data as {
+        result: ComparisonData;
+        query: string;
+        id: string;
+        createdAt?: string;
+        updatedAt?: string;
+      };
     },
     staleTime: 5 * 60 * 1000,
     retry: 1,
   });
 
   const result = jobData?.result;
+  // Derive exclusively from the public endpoint's projected result; never fetch private history here.
+  const nextComparisons = useMemo(() => deriveContextualSuggestions(result), [result]);
   const entityFacts = useMemo(() => {
     if (!result) return { a: [] as { category: string }[], b: [] as { category: string }[] };
 
@@ -102,13 +112,19 @@ const Compare = () => {
     // Set standard metas
     const desc = `Detailed, source-backed comparison of ${result.entities.a.name} vs ${result.entities.b.name}. Explore key features, dimension scores, and consensus verdicts.`;
     setMetaTag("description", desc);
+    setMetaTag("og:type", "article", true);
     setMetaTag("og:title", `${result.entities.a.name} vs ${result.entities.b.name} Scorecard`, true);
     setMetaTag("og:description", desc, true);
     // og:url is now handled globally by RouteMetaUpdater
     setMetaTag("twitter:title", `${result.entities.a.name} vs ${result.entities.b.name} Scorecard`);
     setMetaTag("twitter:description", desc);
 
-    // 3. Inject JSON-LD Schema
+    const publishedIso = jobData?.createdAt ?? result.updatedAt;
+    const modifiedIso = jobData?.updatedAt ?? result.updatedAt;
+    if (publishedIso) setMetaTag("article:published_time", publishedIso, true);
+    if (modifiedIso) setMetaTag("article:modified_time", modifiedIso, true);
+
+    // 3. Inject structured JSON-LD Schema (@graph: WebPage, Article, BreadcrumbList, ItemList, FAQPage)
     let jsonLdScript = document.getElementById("jsonld-comparison") as HTMLScriptElement;
     if (!jsonLdScript) {
       jsonLdScript = document.createElement("script");
@@ -116,23 +132,116 @@ const Compare = () => {
       jsonLdScript.type = "application/ld+json";
       document.head.appendChild(jsonLdScript);
     }
-    
+
+    const pageUrl = `${brand.url}/compare/${slug}`;
+    const origin = brand.url;
+    const faqItems: Array<{
+      "@type": "Question";
+      name: string;
+      acceptedAnswer: { "@type": "Answer"; text: string };
+    }> = [];
+
+    if (result.verdict?.summary) {
+      faqItems.push({
+        "@type": "Question",
+        name: `How do ${result.entities.a.name} and ${result.entities.b.name} compare?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: result.verdict.summary,
+        },
+      });
+    }
+
+    if (result.verdict?.bestOverall) {
+      faqItems.push({
+        "@type": "Question",
+        name: `Which is better overall: ${result.entities.a.name} or ${result.entities.b.name}?`,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: `${result.verdict.bestOverall}${result.verdict.bestValue ? ` Best value: ${result.verdict.bestValue}.` : ""}`,
+        },
+      });
+    }
+
+    for (const category of (result.categories || []).slice(0, 3)) {
+      if (category.verdict) {
+        faqItems.push({
+          "@type": "Question",
+          name: `How do ${result.entities.a.name} and ${result.entities.b.name} compare on ${category.name}?`,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: category.verdict,
+          },
+        });
+      }
+    }
+
+    const citationUrls = Array.from(
+      new Set(
+        (result.sources || [])
+          .map((source) => source.url)
+          .filter((url): url is string => typeof url === "string" && /^https?:\/\//i.test(url)),
+      ),
+    ).slice(0, 10);
+
     const schemaData = {
       "@context": "https://schema.org",
-      "@type": "Product",
-      "name": `${result.entities.a.name} vs ${result.entities.b.name} Comparison`,
-      "description": desc,
-      "brand": {
-        "@type": "Brand",
-        "name": "SideBy"
-      },
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": pageUrl,
+          url: pageUrl,
+          name: `${result.entities.a.name} vs ${result.entities.b.name} Scorecard & Comparison | SideBy`,
+          description: desc,
+          isPartOf: { "@id": `${origin}/#website` },
+        },
+        {
+          "@type": "Article",
+          "@id": `${pageUrl}#article`,
+          mainEntityOfPage: { "@id": pageUrl },
+          headline: `${result.entities.a.name} vs ${result.entities.b.name} Source-Backed Comparison`,
+          description: desc,
+          ...(publishedIso ? { datePublished: publishedIso } : {}),
+          ...(modifiedIso ? { dateModified: modifiedIso } : {}),
+          author: { "@id": `${origin}/#organization` },
+          publisher: { "@id": `${origin}/#organization` },
+          ...(citationUrls.length > 0 ? { citation: citationUrls } : {}),
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${origin}/` },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: `${result.entities.a.name} vs ${result.entities.b.name}`,
+              item: pageUrl,
+            },
+          ],
+        },
+        {
+          "@type": "ItemList",
+          name: `${result.entities.a.name} vs ${result.entities.b.name}`,
+          numberOfItems: 2,
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: result.entities.a.name,
+              description: result.entities.a.subtitle,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: result.entities.b.name,
+              description: result.entities.b.subtitle,
+            },
+          ],
+        },
+        ...(faqItems.length > 0 ? [{ "@type": "FAQPage", mainEntity: faqItems }] : []),
+      ],
     };
-    jsonLdScript.textContent = JSON.stringify(schemaData);
+    jsonLdScript.textContent = serializeJsonLd(schemaData);
 
     // Cleanup on unmount/re-run
     return () => {
@@ -149,25 +258,24 @@ const Compare = () => {
       }
       jsonLdScript.remove();
     };
-  }, [isLoading, result]);
+  }, [isLoading, result, jobData?.createdAt, jobData?.updatedAt, slug]);
 
   useGSAP(() => {
     if (isLoading || !result) return;
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-      tl.from(".compare-hero-badge", { y: 20, opacity: 0, duration: 0.7, ease: "power3.out" })
-        .from(".compare-hero-title", { y: 28, opacity: 0, duration: 0.85, ease: "expo.out" }, "-=0.5")
-        .from(".compare-hero-desc", { opacity: 0, duration: 0.65 }, "-=0.4")
-        .from(".compare-content-grid", { y: 36, opacity: 0, duration: 0.9, ease: "expo.out" }, "-=0.5");
+      const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+      tl.from(".compare-hero-badge", { y: 10, duration: 0.45, ease: "power3.out" })
+        .from(".compare-hero-title", { y: 14, duration: 0.55, ease: "expo.out" }, "-=0.3")
+        .from(".compare-content-grid", { y: 18, duration: 0.6, ease: "expo.out" }, "-=0.35");
     });
 
     return () => mm.revert();
   }, { scope: containerRef, dependencies: [isLoading, result] });
 
   return (
-    <div ref={containerRef} className="min-h-screen overflow-x-hidden bg-[#030303] text-white selection:bg-orange-500/30 relative">
+    <div ref={containerRef} className="min-h-screen overflow-x-clip bg-[#030303] text-white selection:bg-orange-500/30 relative">
       <div className="pointer-events-none fixed inset-0 opacity-[0.03] z-0">
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:64px_64px]" />
       </div>
@@ -178,14 +286,14 @@ const Compare = () => {
         {isLoading ? (
           <div className="flex items-center justify-center py-32">
             <div className="text-center">
-              <Loader2 className="mx-auto mb-4 h-8 w-8 animate-spin text-orange-500/50" />
-              <p className="text-sm text-white/30">{t("pub.loading")}</p>
+              <Loader2 className="mx-auto mb-4 h-8 w-8 animate-spin text-orange-400" />
+              <p className="text-sm text-white/70">{t("pub.loading")}</p>
             </div>
           </div>
         ) : error || !result ? (
           <div className="flex flex-col items-center justify-center py-32 text-center">
-            <p className="mb-4 font-serif text-4xl text-white/20">{t("pub.notFound")}</p>
-            <p className="mb-8 text-sm text-white/30 max-w-md">
+            <h1 className="mb-4 font-serif text-4xl text-white/85">{t("pub.notFound")}</h1>
+            <p className="mb-8 text-sm text-white/70 max-w-md">
               {t("pub.notFoundBody")}
             </p>
             <div className="flex flex-wrap justify-center gap-2 mb-8 max-w-lg">
@@ -193,7 +301,7 @@ const Compare = () => {
                 <Link
                   key={q}
                   to={`/app/comparisons?q=${encodeURIComponent(q)}`}
-                  className="rounded-full border border-white/[0.06] bg-[#111] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-white/40 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 hover:text-orange-400"
+                  className="rounded-full border border-white/[0.12] bg-[#111] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-white/75 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 hover:text-orange-300"
                 >
                   {q}
                 </Link>
@@ -209,17 +317,40 @@ const Compare = () => {
         ) : (
           <>
             <section className="mb-10">
-              <div className="compare-hero-badge mb-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-orange-500">
+              <div className="compare-hero-badge mb-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">
                 <Sparkles className="h-3.5 w-3.5" /> {t("pub.badge")}
               </div>
               <h1 className="compare-hero-title font-serif text-4xl text-white sm:text-5xl">
-                <span className="bg-gradient-to-b from-orange-400 to-orange-600 bg-clip-text text-transparent">{result.entities.a.name}</span>
-                <span className="mx-4 font-sans text-xl italic font-light text-white/15">vs</span>
-                <span className="bg-gradient-to-b from-cyan-400 to-blue-600 bg-clip-text text-transparent">{result.entities.b.name}</span>
+                <span className="text-orange-300">{result.entities.a.name}</span>
+                <span className="mx-4 font-sans text-xl italic font-light text-white/70">vs</span>
+                <span className="text-cyan-300">{result.entities.b.name}</span>
               </h1>
-              <p className="compare-hero-desc mt-3 text-sm text-white/30">{brand.tagline} — {brand.domain}</p>
+              <p className="compare-hero-desc mt-3 text-sm text-white/70">{brand.tagline} — {brand.domain}</p>
+              {result.verdict?.summary && (
+                <div className="mt-5 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-200">
+                    <span>{t("pub.quickAnswer")}</span>
+                    {result.verdict.bestOverall && (
+                      <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] text-emerald-200">
+                        {t("pub.overallWinner", { name: result.verdict.bestOverall })}
+                      </span>
+                    )}
+                    <span className="text-white/70">
+                      {t("pub.citedSources", { count: result.sources?.length ?? result.sourceCount ?? 0 })}
+                    </span>
+                    {(jobData?.updatedAt ?? result.updatedAt) && (
+                      <span className="text-white/70">
+                        {t("pub.updatedLabel", {
+                          date: formatDate(jobData?.updatedAt ?? result.updatedAt, lang),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2.5 text-sm leading-6 text-white/85">{result.verdict.summary}</p>
+                </div>
+              )}
               {result.provenance === "illustrative" && (
-                <div className="mt-6 max-w-3xl rounded-xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-sm leading-6 text-amber-100/70">
+                <div className="mt-6 max-w-3xl rounded-xl border border-amber-400/20 bg-amber-400/[0.07] px-4 py-3 text-sm leading-6 text-amber-100/90">
                   {t("pub.sample")}
                 </div>
               )}
@@ -228,6 +359,7 @@ const Compare = () => {
             <div className="compare-content-grid grid gap-10 lg:grid-cols-12 relative items-start">
               <div className="space-y-10 lg:col-span-8">
                 <ComparisonHeader result={result} onRefresh={handleRefresh} comparisonId={jobData.id} />
+                <AiBenchmarkPanel result={result} historical />
                 <DecisionIntelligencePanel
                   result={result}
                   activity={[]}
@@ -253,23 +385,18 @@ const Compare = () => {
                 <SourcesPanel sources={result.sources} />
                 <RunTelemetryPanel result={result} />
                 <FeedbackPanel />
-                <FollowUpPanel comparisonId={jobData.id} />
+                <FollowUpPanel
+                  comparisonId={jobData.id}
+                  result={result}
+                  unavailable={result.provenance === "illustrative"}
+                />
               </aside>
             </div>
 
             <section className="mt-20 border-t border-white/[0.06] pt-12">
-              <p className="mb-6 text-center text-sm text-white/25">{t("pub.another")}</p>
-              <div className="flex flex-wrap justify-center gap-3">
-                {["Supabase vs Firebase", "Cursor vs Windsurf", "ChatGPT Plus vs Claude Pro", "Vercel vs Render"].map((q) => {
-                  return (
-                    <Link key={q} to={`/app/comparisons?q=${encodeURIComponent(q)}`} className="rounded-full border border-white/[0.06] bg-[#111] px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-white/40 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 hover:text-orange-400">
-                      {q}
-                    </Link>
-                  );
-                })}
-              </div>
+              <ContextualSuggestions suggestions={nextComparisons} />
               <div className="mt-8 text-center">
-                <Link to="/" className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white/30 hover:text-orange-400 transition-colors">
+                <Link to="/" className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-white/70 hover:text-orange-300 transition-colors">
                   <ArrowRight className="h-3 w-3" />
                   {t("pub.create")}
                 </Link>

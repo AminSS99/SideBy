@@ -120,7 +120,7 @@ export const en = {
   "ins.eco.askAccess": "Ask about access",
 
   "ins.chat.welcome":
-    "Hello! I'm the SideBy Research Engine. I'm connected and ready to help you analyze products, architectures, or development tools.",
+    "Hello! I'm Meridian, SideBy's research assistant. Ask me to compare products, dig into your sources, or explain a result.",
   "ins.chat.loadFilesError": "Unable to load knowledge files.",
   "ins.chat.noResponseError": "Sorry, I couldn't generate a response.",
   "ins.chat.orchestratorError":
@@ -271,7 +271,7 @@ export const az: Record<Keys, string> = {
   "ins.eco.askAccess": "Giriş barədə soruş",
 
   "ins.chat.welcome":
-    "Salam! Mən SideBy Tədqiqat Mühərrikiyəm. Məhsulları, arxitekturaları və ya inkişaf alətlərini təhlil etməkdə sizə kömək etməyə hazıram.",
+    "Salam! Mən Meridian, SideBy-ın tədqiqat köməkçisiyəm. Məndən məhsulları müqayisə etməyi, mənbələrinizi araşdırmağı və ya nəticəni izah etməyi istəyin.",
   "ins.chat.loadFilesError": "Bilik fayllarını yükləmək mümkün olmadı.",
   "ins.chat.noResponseError": "Üzr istəyirəm, cavab yaratmaq mümkün olmadı.",
   "ins.chat.orchestratorError":
@@ -420,7 +420,7 @@ export const ru: Record<Keys, string> = {
   "ins.eco.askAccess": "Запросить доступ",
 
   "ins.chat.welcome":
-    "Здравствуйте! Я исследовательский движок SideBy. Я подключён и готов помочь вам с анализом продуктов, архитектур и инструментов разработки.",
+    "Здравствуйте! Я Meridian, исследовательский ассистент SideBy. Попросите меня сравнить продукты, разобраться в источниках или объяснить результат.",
   "ins.chat.loadFilesError": "Не удалось загрузить файлы базы знаний.",
   "ins.chat.noResponseError": "Извините, не удалось сформировать ответ.",
   "ins.chat.orchestratorError":

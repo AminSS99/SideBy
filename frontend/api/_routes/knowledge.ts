@@ -390,7 +390,7 @@ function getQueryValue(value: string | string[] | undefined) {
 
 function formatErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof z.ZodError) {
-    return error.errors[0]?.message || "Invalid request body.";
+    return error.issues[0]?.message || "Invalid request body.";
   }
   return error instanceof Error ? error.message : fallback;
 }

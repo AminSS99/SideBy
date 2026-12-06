@@ -12,6 +12,9 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { KeyboardSpacer } from "@/components/KeyboardSpacer";
 import { useT } from "@/i18n";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
+import { RevealText } from "@/components/ui/reveal-text";
 
 interface Message {
   id: string;
@@ -89,9 +92,9 @@ const ChatPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".chat-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".chat-layout > *", { y: 40, opacity: 0, stagger: 0.15, duration: 1, ease: "expo.out" }, "-=0.6");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".chat-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".chat-layout > *", { y: 18, stagger: 0.08, duration: 0.55, ease: "expo.out" }, "-=0.35");
   }, { scope: containerRef });
 
   const scrollToBottom = () => {
@@ -401,7 +404,7 @@ const ChatPage = () => {
             </select>
             <button
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase tracking-wider text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-xl hover:bg-orange-500/20 transition-all shadow-[0_0_15px_-3px_rgba(249,115,22,0.15)] active:scale-[0.98]"
+              className="lg:hidden flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase tracking-wider text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-xl hover:bg-orange-500/20 transition-all shadow-[0_0_15px_-3px_rgba(250,204,21,0.15)] active:scale-[0.98]"
             >
               <Database className="h-4 w-4" />
               <span>{t("ins.chat.contextButton", { count: activeContextCount })}</span>
@@ -422,7 +425,7 @@ const ChatPage = () => {
             {messages.map((msg, index) => (
               <div
                 key={msg.id}
-                className={`animate-in fade-in slide-in-from-bottom-3 duration-500 flex gap-3 sm:gap-4 ${
+                className={`flex gap-3 sm:gap-4 ${
                   msg.role === "assistant" ? "flex-row" : "flex-row-reverse"
                 }`}
               >
@@ -448,7 +451,7 @@ const ChatPage = () => {
                       : "bg-[#1a1a1a] border-[#444] text-[#fdfbf7]"
                   }`}
                 >
-                  <p className="text-sm leading-relaxed font-serif">{msg.content}</p>
+                  <p className="text-sm leading-relaxed font-serif"><RevealText text={msg.content} animated={msg.role === "assistant" && index > 0 && index === messages.length - 1} /></p>
                   {msg.role === "assistant" && msg.model && (
                     <div className="mt-3 flex justify-end">
                       <span className="rounded-sm border border-[#2a2a2a] bg-[#161513] px-1.5 py-0.5 font-mono text-[9px] text-[#fdfbf7]/45">
@@ -461,7 +464,7 @@ const ChatPage = () => {
             ))}
             
             {isLoading && (
-              <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 flex gap-4">
+              <div className="flex gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-orange-500/10 text-orange-400 border border-orange-500/20">
                   <MeridianMark className="h-7 w-9" />
                 </div>
@@ -479,9 +482,17 @@ const ChatPage = () => {
 
           {/* Input Area */}
           <div className="border-t border-[#2a2a2a] bg-[#0c0b0a] p-4 sm:p-5">
+            <BorderBeam
+              size="md"
+              colorVariant="gold"
+              theme="dark"
+              strength={isLoading || isStreaming ? 1 : 0.65}
+              duration={isLoading || isStreaming ? 1.4 : 2.6}
+              className="mx-auto w-full"
+            >
             <form
               onSubmit={handleSend}
-              className="relative mx-auto w-full flex items-end gap-3 rounded-sm border border-[#333] bg-[#111] p-2 focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500 transition-all"
+              className="relative mx-auto flex w-full items-end gap-3 rounded-[20px] bg-[#141414] p-2 shadow-[inset_0_0_0_1px_rgba(64,64,64,.55),inset_0_0_50px_rgba(255,255,255,.02)] transition-shadow focus-within:shadow-[inset_0_0_0_1px_rgba(250,204,21,.45),inset_0_0_50px_rgba(255,255,255,.02)]"
             >
               <textarea
                 value={input}
@@ -495,20 +506,23 @@ const ChatPage = () => {
                   }
                 }}
                 placeholder={t("ins.chat.inputPlaceholder")}
-                className="max-h-32 min-h-[44px] w-full resize-none bg-transparent px-3 py-3 text-sm text-[#fdfbf7] placeholder:text-[#fdfbf7]/30 outline-none"
+                className="max-h-32 min-h-[44px] w-full resize-none bg-transparent px-3 py-3 text-sm text-[#fdfbf7] placeholder:text-[#fdfbf7]/55 outline-none focus-visible:outline-none"
                 rows={1}
               />
-              <button
+              <LiquidMetalButton
                 type="submit"
-                aria-label={t("fu.sendAria")}
+                viewMode="icon"
+                size="md"
+                tone="gold"
+                label={t("fu.sendAria")}
+                icon={<Send aria-hidden="true" />}
                 disabled={!input.trim() || isLoading || isStreaming}
-                className="flex h-11 w-11 min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm bg-[#fdfbf7] text-black transition-colors hover:bg-[#e0e0e0] disabled:opacity-50 disabled:hover:bg-white"
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-              </button>
+                className="h-11 w-11"
+              />
             </form>
+            </BorderBeam>
             <div className="mt-3 text-center hidden sm:block">
-              <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30">
+              <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">
                 {t("ins.chat.disclaimer")}
               </p>
             </div>
@@ -578,7 +592,7 @@ const ChatPage = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`shrink-0 flex h-6 w-6 rounded-sm items-center justify-center border ${
-                      file.active ? "bg-orange-500 border-orange-500 text-white" : "bg-[#1a1a1a] border-[#444] text-transparent"
+                      file.active ? "bg-orange-500 border-orange-500 text-black" : "bg-[#1a1a1a] border-[#444] text-transparent"
                     }`}>
                       <Check className="h-3.5 w-3.5" />
                     </div>
@@ -699,7 +713,7 @@ const ChatPage = () => {
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <div className={`shrink-0 flex h-5 w-5 rounded-sm items-center justify-center border ${
-                            file.active ? "bg-orange-500 border-orange-500 text-white" : "bg-[#1a1a1a] border-[#444] text-transparent"
+                            file.active ? "bg-orange-500 border-orange-500 text-black" : "bg-[#1a1a1a] border-[#444] text-transparent"
                           }`}>
                             <Check className="h-3 w-3" />
                           </div>

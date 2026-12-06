@@ -110,7 +110,7 @@ describe("GET /api/usage?type=quality", () => {
     expect(deps.createDbClient).not.toHaveBeenCalled();
   });
 
-  it("scopes quality analytics to active org for org admins and hides global cache size", async () => {
+  it("scopes quality analytics to active org workspaces for org admins and hides global cache size", async () => {
     deps.requireAuth.mockResolvedValueOnce({
       userId: "user_org_admin",
       orgId: "org_tenant_1",
@@ -119,7 +119,10 @@ describe("GET /api/usage?type=quality", () => {
 
     const res = await runQualityRequest();
     expect(res.status).toBe(200);
+    // Every quality query joins workspaces so personal-workspace comparisons
+    // created while an org was selected cannot leak into the org dashboard.
     expect(deps.innerJoinSpy).toHaveBeenCalled();
+    expect(deps.innerJoinSpy.mock.calls.length).toBeGreaterThanOrEqual(16);
     expect(
       (res.body as { cache: { memorySize: number } }).cache.memorySize,
     ).toBe(0);
@@ -139,5 +142,48 @@ describe("GET /api/usage?type=quality", () => {
     expect(
       (res.body as { cache: { memorySize: number } }).cache.memorySize,
     ).toBe(42);
+  });
+});
+
+describe("GET /api/usage?type=activity", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-29T15:00:00Z"));
+  });
+
+  it("returns 182 zero-filled daily buckets for the caller only", async () => {
+    deps.requireAuth.mockResolvedValueOnce({ userId: "user_1", orgId: null, orgRole: null });
+    const rows = [
+      { day: "2026-11-29", count: 3 },
+      { day: "2026-11-27", count: "2" },
+      { day: "2026-05-01", count: 9 },
+    ];
+    const builder: Record<string, unknown> = {
+      from: () => builder,
+      where: () => builder,
+      groupBy: () => Promise.resolve(rows),
+    };
+    deps.createDbClient.mockReturnValue({ select: () => builder });
+
+    let status = 200;
+    let body: { endDate: string; counts: number[] } | undefined;
+    const res = {
+      status: (code: number) => ((status = code), res),
+      json: (payload: typeof body) => ((body = payload), res),
+    };
+    await handler(
+      { method: "GET", query: { type: "activity" }, headers: {} } as unknown as VercelRequest,
+      res as unknown as VercelResponse,
+    );
+    vi.useRealTimers();
+
+    expect(status).toBe(200);
+    expect(body?.endDate).toBe("2026-11-29");
+    expect(body?.counts).toHaveLength(182);
+    expect(body?.counts.at(-1)).toBe(3);
+    expect(body?.counts.at(-3)).toBe(2);
+    // Out-of-window rows are ignored rather than shifted into range.
+    expect(body?.counts.reduce((sum, n) => sum + n, 0)).toBe(5);
   });
 });

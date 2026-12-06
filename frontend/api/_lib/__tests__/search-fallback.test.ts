@@ -48,3 +48,33 @@ describe("search provider fallback", () => {
     await expect(searchTavily({ query: "e vs f" })).rejects.toThrow(/All search providers failed/);
   });
 });
+
+it("reserves each real provider attempt and stops fallback when the job budget is exhausted", async () => {
+  vi.resetModules();
+  vi.stubEnv("TAVILY_API_KEY", "test");
+  vi.stubEnv("EXA_API_KEY", "test");
+  const fetchMock = vi.fn(async () => new Response("failed", { status: 500 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const { searchTavily } = await import("../search.js");
+  const { JobBudgetExceededError } = await import("../job-limits.js");
+  let attempts = 0;
+  await expect(searchTavily({ query: "bounded", beforeRequest: () => {
+    if (attempts >= 1) throw new JobBudgetExceededError("Search budget exhausted");
+    attempts++;
+  } })).rejects.toThrow("Search budget exhausted");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("keeps distinct search queries and raw-content requirements in separate cache entries", async () => {
+  vi.resetModules();
+  vi.stubEnv("TAVILY_API_KEY", "test");
+  vi.stubGlobal("fetch", vi.fn(async () => ok({ results: [{ title: "T", url: "https://example.test/", content: "text", score: 1 }] })));
+  const { redisGet } = await import("../redis.js");
+  vi.mocked(redisGet).mockClear();
+  const { searchTavily } = await import("../search.js");
+  // These collide under the previous 32-bit polynomial query hash.
+  await searchTavily({ query: "an" });
+  await searchTavily({ query: "c0" });
+  await searchTavily({ query: "an", includeRawContent: false });
+  expect(new Set(vi.mocked(redisGet).mock.calls.map(call => call[0])).size).toBe(3);
+});

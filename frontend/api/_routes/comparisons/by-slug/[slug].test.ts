@@ -4,6 +4,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 const deps = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   createDbClient: vi.fn(),
+  authenticateRequest: vi.fn(async () => ({ userId: null as string | null })),
+  canAccessWorkspace: vi.fn(async () => true),
 }));
 
 vi.mock("../../../_lib/rate-limit.js", () => ({
@@ -19,7 +21,11 @@ vi.mock("../../../../src/db/index.js", () => ({
 }));
 
 vi.mock("../../../_lib/auth.js", () => ({
-  authenticateRequest: vi.fn(async () => ({ userId: null })),
+  authenticateRequest: deps.authenticateRequest,
+}));
+
+vi.mock("../../../_lib/db-auth.js", () => ({
+  canAccessWorkspace: deps.canAccessWorkspace,
 }));
 
 vi.mock("../../../_lib/sideby.js", () => ({
@@ -104,5 +110,128 @@ describe("GET /api/comparisons/by-slug/:slug burst protection", () => {
     await handler(req, res);
     expect(result().status).toBe(404);
     expect(deps.createDbClient).toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/comparisons/by-slug/:slug private tenant isolation", () => {
+  const sampleResult = {
+    entities: { a: { name: "React" }, b: { name: "Vue" } },
+    categories: [],
+    sources: [],
+    verdict: { winner: "React", summary: "Summary", confidence: 0.9 },
+  };
+
+  function mockPublicEmptyThenPrivate(privateRows: unknown[]) {
+    let callCount = 0;
+    deps.createDbClient.mockReturnValue({
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: async () => {
+                callCount += 1;
+                return callCount === 1 ? [] : privateRows;
+              },
+            }),
+          }),
+        }),
+      }),
+    });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    deps.checkRateLimit.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
+    deps.authenticateRequest.mockResolvedValue({ userId: "user_former" });
+    deps.canAccessWorkspace.mockResolvedValue(true);
+  });
+
+  it("denies a departed org member reading a private org-workspace comparison by slug", async () => {
+    mockPublicEmptyThenPrivate([
+      {
+        id: "cmp_private_org",
+        slug: "secret-vs-compare",
+        query: "React vs Vue",
+        workspaceId: "ws_org_1",
+        clerkUserId: "user_former",
+        status: "completed",
+        progress: 100,
+        activeStep: null,
+        errorMessage: null,
+        result: sampleResult,
+      },
+    ]);
+    deps.canAccessWorkspace.mockResolvedValueOnce(false);
+
+    const { res, result } = makeRes();
+    const req = {
+      method: "GET",
+      query: { slug: "secret-vs-compare" },
+      headers: {},
+    } as unknown as VercelRequest;
+
+    await handler(req, res);
+    expect(deps.canAccessWorkspace).toHaveBeenCalledWith(expect.anything(), "user_former", "ws_org_1");
+    expect(result().status).toBe(404);
+  });
+
+  it("allows an active workspace member and marks private slug responses non-cacheable", async () => {
+    mockPublicEmptyThenPrivate([
+      {
+        id: "cmp_private_org",
+        slug: "secret-vs-compare",
+        query: "React vs Vue",
+        workspaceId: "ws_org_1",
+        clerkUserId: "user_former",
+        status: "completed",
+        progress: 100,
+        activeStep: null,
+        errorMessage: null,
+        result: sampleResult,
+      },
+    ]);
+    deps.canAccessWorkspace.mockResolvedValueOnce(true);
+
+    const { res, result } = makeRes();
+    const req = {
+      method: "GET",
+      query: { slug: "secret-vs-compare" },
+      headers: {},
+    } as unknown as VercelRequest;
+
+    await handler(req, res);
+    const out = result();
+    expect(out.status).toBe(200);
+    expect(out.headers["Cache-Control"]).toBe("private, no-store, max-age=0, must-revalidate");
+  });
+
+  it("keeps legacy private comparisons with null workspaceId accessible to their creator", async () => {
+    deps.authenticateRequest.mockResolvedValueOnce({ userId: "user_owner" });
+    mockPublicEmptyThenPrivate([
+      {
+        id: "cmp_legacy",
+        slug: "legacy-compare",
+        query: "React vs Vue",
+        workspaceId: null,
+        clerkUserId: "user_owner",
+        status: "completed",
+        progress: 100,
+        activeStep: null,
+        errorMessage: null,
+        result: sampleResult,
+      },
+    ]);
+
+    const { res, result } = makeRes();
+    const req = {
+      method: "GET",
+      query: { slug: "legacy-compare" },
+      headers: {},
+    } as unknown as VercelRequest;
+
+    await handler(req, res);
+    expect(deps.canAccessWorkspace).not.toHaveBeenCalled();
+    expect(result().status).toBe(200);
+    expect(result().headers["Cache-Control"]).toBe("private, no-store, max-age=0, must-revalidate");
   });
 });

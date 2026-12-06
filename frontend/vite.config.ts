@@ -1,11 +1,15 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { assertSafeDeploymentBuild } from "./scripts/build-safety";
 import dyadComponentTagger from "@dyad-sh/react-vite-component-tagger";
 import react from "@vitejs/plugin-react-swc";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 import { sideByManifest } from "./src/lib/pwa/manifest";
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => {
+  const clientEnv = loadEnv(mode, process.cwd(), "VITE_");
+  assertSafeDeploymentBuild(command, { ...clientEnv, ...process.env });
+  return ({
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   define: {
     "process.env.NODE_ENV": JSON.stringify(mode === "production" ? "production" : "development"),
@@ -72,7 +76,6 @@ export default defineConfig(({ mode }) => ({
           if (id.includes("@sentry")) return "vendor-observability";
           if (id.includes("@tanstack")) return "vendor-data";
           if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
-          if (id.includes("posthog-js")) return "vendor-analytics";
           if (
             id.includes("@radix-ui") ||
             id.includes("vaul") ||
@@ -88,4 +91,5 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}));
+});
+});

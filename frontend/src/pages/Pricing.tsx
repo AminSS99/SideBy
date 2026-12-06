@@ -1,6 +1,8 @@
 import { FaqDrawer } from "@/components/ui/faq-drawer";
-import { useRef } from "react";
+import { BorderBeam } from "@/components/ui/border-beam";
+import { Fragment, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import { JsonLd } from "@/components/seo/JsonLd";
 import {
   ArrowRight,
   Check,
@@ -53,6 +55,48 @@ const Pricing = () => {
   }));
   const pageRef = useRef<HTMLDivElement>(null);
 
+  const pricingSchema = useMemo(
+    () => ({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "SoftwareApplication",
+          name: `${brand.productName} — SnapSolve Ecosystem`,
+          applicationCategory: "BusinessApplication",
+          operatingSystem: "Web, iOS",
+          url: `${brand.url}/pricing`,
+          offers: TIERS.map((tier) => ({
+            "@type": "Offer",
+            name: tier.id.charAt(0).toUpperCase() + tier.id.slice(1),
+            description: t(key(tier.id, "desc")),
+            price: tier.price === "free" ? "0" : tier.price.replace(/[^0-9.]/g, ""),
+            priceCurrency: "USD",
+            url: tier.external ? tier.href : `${brand.url}${tier.href}`,
+          })),
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${brand.url}/` },
+            { "@type": "ListItem", position: 2, name: "Pricing", item: `${brand.url}/pricing` },
+          ],
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: faqItems.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.answer,
+            },
+          })),
+        },
+      ],
+    }),
+    [faqItems, t],
+  );
+
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     gsap.timeline()
@@ -63,6 +107,7 @@ const Pricing = () => {
 
   return (
     <div ref={pageRef} className="relative min-h-screen overflow-hidden bg-[#070605] text-[#fdfbf7] selection:bg-orange-500/30">
+      <JsonLd id="jsonld-pricing" data={pricingSchema} />
       <div className="pointer-events-none fixed inset-0 opacity-[0.035] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
       <div className="pointer-events-none absolute -left-40 top-32 h-[420px] w-[420px] rounded-full bg-orange-500/10 blur-[120px]" />
       <div className="pointer-events-none absolute -right-48 top-[32rem] h-[480px] w-[480px] rounded-full bg-fuchsia-500/[0.08] blur-[140px]" />
@@ -85,7 +130,7 @@ const Pricing = () => {
             <ShimmerText tone="amber">{t("pricing.kicker")}</ShimmerText>
           </div>
           <h1 className="mt-6 font-serif text-5xl leading-[0.94] tracking-[-0.04em] text-[#fffaf1] sm:text-7xl">
-            {t("pricing.title1")} <span className="bg-gradient-to-r from-orange-300 via-rose-300 to-fuchsia-300 bg-clip-text italic text-transparent">{t("pricing.title2")}</span>
+            {t("pricing.title1")} <span className="bg-gradient-to-r from-orange-300 via-amber-300 to-fuchsia-300 bg-clip-text italic text-transparent">{t("pricing.title2")}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-white/50 sm:text-lg">
             {t("pricing.lede")}
@@ -99,9 +144,9 @@ const Pricing = () => {
         <section className="mx-auto mt-10 grid max-w-7xl gap-4 md:grid-cols-2 lg:mt-14 xl:grid-cols-4 xl:items-stretch">
           {TIERS.map((tier) => {
             const isFeatured = Boolean(tier.featured);
-            const ctaClass = `group mt-7 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-5 text-center text-[10px] font-bold uppercase tracking-[0.16em] transition hover:brightness-110 ${isFeatured ? "bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 text-white" : "border border-white/10 bg-white/[0.04] text-white/70"}`;
-            return (
-              <article key={tier.id} className={`pricing-card relative flex flex-col overflow-hidden rounded-[28px] border p-5 sm:p-7 ${isFeatured ? "border-orange-300/25 bg-gradient-to-br from-orange-500/[0.13] via-rose-500/[0.06] to-fuchsia-500/[0.07] shadow-[0_28px_80px_-40px_rgba(244,63,94,.75)]" : "border-white/[0.09] bg-white/[0.035]"}`}>
+            const ctaClass = `group mt-7 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-5 text-center text-[10px] font-bold uppercase tracking-[0.16em] transition hover:brightness-110 ${isFeatured ? "bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 text-black" : "border border-white/10 bg-white/[0.04] text-white/70"}`;
+            const card = (
+              <article className={`pricing-card relative flex h-full flex-col overflow-hidden rounded-[28px] border p-5 sm:p-7 ${isFeatured ? "border-orange-300/25 bg-gradient-to-br from-orange-500/[0.13] via-amber-500/[0.06] to-fuchsia-500/[0.07] shadow-[0_28px_80px_-40px_rgba(245,158,11,.75)]" : "border-white/[0.09] bg-white/[0.035]"}`}>
                 <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange-300/60 to-transparent" />
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-black/25 text-orange-300"><tier.icon className="h-5 w-5" /></div>
@@ -149,6 +194,13 @@ const Pricing = () => {
                   </Link>
                 )}
               </article>
+            );
+            return isFeatured ? (
+              <BorderBeam key={tier.id} size="md" colorVariant="gold" theme="dark" strength={0.7} duration={3.4} className="h-full">
+                {card}
+              </BorderBeam>
+            ) : (
+              <Fragment key={tier.id}>{card}</Fragment>
             );
           })}
         </section>

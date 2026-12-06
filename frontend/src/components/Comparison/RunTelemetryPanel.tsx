@@ -33,7 +33,7 @@ export const RunTelemetryPanel = ({ result }: { result: ComparisonData }) => {
 
   return (
     <div ref={containerRef} className={`${panelClass} p-6`}>
-      <div className="flex items-center gap-2 mb-5 text-[#fdfbf7]/50 border-b border-[#2a2a2a] pb-4">
+      <div className="flex items-center gap-2 mb-5 text-[#fdfbf7]/60 border-b border-[#2a2a2a] pb-4">
         <Activity className="h-4 w-4 text-cyan-500" />
         <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]">{t("res.tele.title")}</span>
       </div>
@@ -68,7 +68,7 @@ export const RunTelemetryPanel = ({ result }: { result: ComparisonData }) => {
 
       {models && models.length > 0 && (
         <div className="telemetry-item mt-5 pt-4 border-t border-[#2a2a2a]">
-          <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mb-2">{t("res.tele.models")}</p>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mb-2">{t("res.tele.models")}</p>
           <div className="flex flex-wrap gap-2">
             {models.map(m => (
               <span key={m} className="px-2 py-1 rounded bg-[#1a1a1a] border border-[#333] text-[10px] font-mono text-[#fdfbf7]/70">

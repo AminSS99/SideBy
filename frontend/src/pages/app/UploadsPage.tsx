@@ -53,10 +53,10 @@ const UploadsPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".up-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".up-dropzone", { scale: 0.95, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6")
-      .from(".up-list", { y: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.4");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".up-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".up-dropzone", { scale: 0.98, duration: 0.45, ease: "power3.out" }, "-=0.35")
+      .from(".up-list", { y: 14, duration: 0.5, ease: "power3.out" }, "-=0.3");
   }, { scope: containerRef });
 
   const loadDocuments = useCallback(async () => {
@@ -255,7 +255,7 @@ const UploadsPage = () => {
           <UploadCloud className="h-8 w-8" />
         </div>
         <h3 className="font-serif text-2xl text-[#fdfbf7]">{t("wsp.uploads.dropTitle")}</h3>
-        <p className="mt-2 text-sm text-[#fdfbf7]/40">{t("wsp.uploads.dropHint")}</p>
+        <p className="mt-2 text-sm text-[#fdfbf7]/70">{t("wsp.uploads.dropHint")}</p>
         <label className="mt-8 inline-block cursor-pointer rounded-sm bg-[#fdfbf7] px-8 py-3.5 text-[10px] font-bold uppercase tracking-widest text-[#0a0a0a] transition-colors hover:bg-[#e0e0e0] focus-within:ring-2 focus-within:ring-orange-400 peer-focus-visible:ring-2">
           {t("wsp.uploads.browse")}
           <input
@@ -277,7 +277,7 @@ const UploadsPage = () => {
             <Database className="h-5 w-5 text-orange-500" />
             <h2 className="font-serif text-2xl text-[#fdfbf7]">{t("wsp.uploads.listHeading")}</h2>
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">
             {t("wsp.common.totalCount", { count: documents.length })}
           </span>
         </div>
@@ -332,7 +332,7 @@ const DocumentRow = ({ document, isDeleting, formatSize, onDelete }: DocumentRow
         </div>
         <div className="min-w-0">
           <p className="truncate text-base font-serif text-[#fdfbf7]">{document.filename}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">
             <span>{formatSize(document.sizeBytes)}</span>
             <span className="h-1 w-1 rounded-full bg-[#444]" />
             <span>{formatDate(document.createdAt, lang)}</span>

@@ -56,7 +56,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to update visibility.",
         ...(Array.isArray(reasons) && reasons.length > 0 ? { reasons } : {}),
       },

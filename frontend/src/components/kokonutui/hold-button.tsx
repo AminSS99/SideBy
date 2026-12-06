@@ -48,21 +48,21 @@ const VARIANT_STYLES: Record<
 > = {
   destructive: {
     base: "border-rose-500/30 bg-[#0c0b0a] text-rose-200 hover:border-rose-400/55 hover:bg-rose-500/[0.08] focus-visible:ring-rose-400/50",
-    fill: "bg-gradient-to-r from-rose-600/45 via-rose-500/40 to-orange-500/35",
+    fill: "bg-gradient-to-r from-amber-600/45 via-amber-500/40 to-orange-500/35",
     ringTrack: "stroke-rose-400/20",
     ringProgress: "stroke-rose-300",
     confirmed: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
   },
   amber: {
     base: "border-orange-400/30 bg-[#0c0b0a] text-orange-200 hover:border-orange-400/55 hover:bg-orange-500/[0.09] focus-visible:ring-orange-400/50",
-    fill: "bg-gradient-to-r from-orange-500/45 via-amber-500/35 to-rose-500/40",
+    fill: "bg-gradient-to-r from-orange-500/45 via-amber-500/35 to-amber-500/40",
     ringTrack: "stroke-orange-400/20",
     ringProgress: "stroke-orange-300",
     confirmed: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",
   },
   obsidian: {
     base: "border-white/15 bg-[#0c0b0a] text-[#fffaf1]/85 hover:border-orange-300/35 hover:bg-white/[0.06] focus-visible:ring-orange-300/40",
-    fill: "bg-gradient-to-r from-orange-500/30 via-rose-500/25 to-amber-400/25",
+    fill: "bg-gradient-to-r from-orange-500/30 via-amber-500/25 to-amber-400/25",
     ringTrack: "stroke-white/15",
     ringProgress: "stroke-[#fffaf1]",
     confirmed: "border-emerald-400/40 bg-emerald-500/15 text-emerald-200",

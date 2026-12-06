@@ -179,7 +179,7 @@ class GlobalErrorBoundary extends Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-3 text-xs font-bold uppercase tracking-wider text-black transition-all hover:brightness-110 active:scale-[0.99]"
               >
                 <RotateCcw className="h-4 w-4" />
                 {isOffline ? "Retry connection" : "Reload"}

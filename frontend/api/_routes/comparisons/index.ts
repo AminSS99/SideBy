@@ -12,7 +12,8 @@ import {
   analyzeComparisonQuery,
 } from "../../../src/lib/comparisonTaxonomy.js";
 import { createDbClient } from "../../../src/db/index.js";
-import { queryAnalytics } from "../../../src/db/schema.js";
+import { comparisons, queryAnalytics } from "../../../src/db/schema.js";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { normalizeQuery } from "../../_lib/query-normalizer.js";
 import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
@@ -60,6 +61,53 @@ export default async function handler(
             freshnessClass: category.freshnessClass,
           })),
         });
+      }
+
+      if (action === "public-directory") {
+        const db = createDbClient();
+        const rows = await db
+          .select({
+            slug: comparisons.slug,
+            query: comparisons.query,
+            result: comparisons.result,
+            updatedAt: comparisons.updatedAt,
+          })
+          .from(comparisons)
+          .where(
+            and(
+              eq(comparisons.visibility, "public"),
+              eq(comparisons.status, "completed"),
+              isNotNull(comparisons.slug),
+              sql`${comparisons.inputScope} = 'public'`,
+            ),
+          )
+          .orderBy(desc(comparisons.updatedAt))
+          .limit(60);
+
+        const publicComparisons = rows
+          .filter((row): row is typeof row & { slug: string } => Boolean(row.slug))
+          .map((row) => {
+            const resObj = (row.result && typeof row.result === "object" ? row.result : {}) as {
+              entities?: { a?: { name?: string }; b?: { name?: string } };
+              taxonomy?: { category?: string; label?: string };
+              verdict?: { bestOverall?: string };
+              sourceCount?: number;
+            };
+            const analyzed = analyzeComparisonQuery(row.query);
+            return {
+              slug: row.slug,
+              query: row.query,
+              entityA: resObj.entities?.a?.name ?? analyzed.entityA ?? "",
+              entityB: resObj.entities?.b?.name ?? analyzed.entityB ?? "",
+              category: resObj.taxonomy?.category ?? analyzed.category,
+              bestOverall: resObj.verdict?.bestOverall ?? null,
+              sourceCount: typeof resObj.sourceCount === "number" ? resObj.sourceCount : 0,
+              updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : undefined,
+            };
+          });
+
+        response.setHeader("Cache-Control", "public, max-age=300, stale-while-revalidate=600");
+        return sendJson(response, { comparisons: publicComparisons });
       }
 
       const auth = await requireAuth(request);
@@ -167,7 +215,7 @@ export default async function handler(
       if (error instanceof z.ZodError) {
         return sendJson(
           response,
-          { error: error.errors[0]?.message || "Invalid request body." },
+          { error: error.issues[0]?.message || "Invalid request body." },
           400,
         );
       }

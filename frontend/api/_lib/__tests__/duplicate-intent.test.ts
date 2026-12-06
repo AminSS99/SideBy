@@ -363,6 +363,20 @@ describe("createComparisonJob - in-flight duplicate intent locking & scoping", (
 });
 
 describe("createComparisonJob workspace authorization", () => {
+  it("checks the project against the requested workspace before any research or insert", async () => {
+    vi.clearAllMocks();
+    const dbAuth = await import("../db-auth.js");
+    vi.mocked(dbAuth.canAccessProject).mockResolvedValueOnce(false);
+    const { createComparisonJob } = await import("../sideby.js");
+    await expect(createComparisonJob({
+      query: "React vs Vue", userId: "user_a", workspaceId: "ws_bound", projectId: "project_other",
+    })).rejects.toMatchObject({ statusCode: 404 });
+    expect(dbAuth.canAccessProject).toHaveBeenCalledWith(expect.anything(), "user_a", "project_other", "ws_bound");
+    expect(redisAcquireLockToken).not.toHaveBeenCalled();
+    expect(mockComparisonsInsert).not.toHaveBeenCalled();
+    expect(runComparisonJob).not.toHaveBeenCalled();
+  });
+
   it("rejects a workspace the caller cannot access before any lock or insert", async () => {
     vi.mocked(redisAcquireLockToken).mockClear();
     const dbAuth = await import("../db-auth.js");

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { and, eq, isNull, or } from "drizzle-orm";
-import { webhookSubscriptions, comparisons } from "../../src/db/schema.js";
+import { webhookSubscriptions, comparisons, workspaces } from "../../src/db/schema.js";
 import { createDbClient } from "../../src/db/index.js";
 import { logger } from "./log.js";
 import { deliverWebhook } from "./webhook-delivery.js";
@@ -44,21 +44,36 @@ export async function triggerWebhooks(
       return;
     }
 
+    // The active Clerk organization can differ from the selected workspace's
+    // owner. Never send a personal workspace's data to that active organization.
+    let organizationId = comp.clerkOrgId;
+    let personalUserId = comp.clerkUserId;
+    if (comp.workspaceId) {
+      const [workspace] = await db
+        .select({ ownerType: workspaces.ownerType, ownerId: workspaces.ownerId })
+        .from(workspaces)
+        .where(eq(workspaces.id, comp.workspaceId))
+        .limit(1);
+      if (!workspace) return;
+      organizationId = workspace.ownerType === "org" ? workspace.ownerId : null;
+      personalUserId = workspace.ownerType === "user" ? workspace.ownerId : null;
+    }
+
     // 2. Build whereClause based on organization or personal scope
     let whereClause;
-    if (comp.clerkOrgId) {
+    if (organizationId) {
       whereClause = and(
         eq(webhookSubscriptions.active, true),
-        eq(webhookSubscriptions.organizationId, comp.clerkOrgId),
+        eq(webhookSubscriptions.organizationId, organizationId),
         or(
           isNull(webhookSubscriptions.workspaceId),
           comp.workspaceId ? eq(webhookSubscriptions.workspaceId, comp.workspaceId) : isNull(webhookSubscriptions.workspaceId)
         )
       );
-    } else if (comp.clerkUserId) {
+    } else if (personalUserId) {
       whereClause = and(
         eq(webhookSubscriptions.active, true),
-        eq(webhookSubscriptions.userId, comp.clerkUserId),
+        eq(webhookSubscriptions.userId, personalUserId),
         isNull(webhookSubscriptions.organizationId),
         or(
           isNull(webhookSubscriptions.workspaceId),

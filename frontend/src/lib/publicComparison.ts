@@ -24,6 +24,8 @@
  * and stripping them would silently change public rendering.
  */
 
+import { readComparisonBenchmarkSnapshot, type ComparisonBenchmarks } from "./ai-benchmarks.js";
+
 const VERSION = "public-projection/v2";
 
 export type PublicEntity = {
@@ -93,6 +95,7 @@ export type PublicTaxonomy = {
 };
 
 export type PublicComparisonResult = {
+  benchmarks?: ComparisonBenchmarks;
   query: string;
   entities: { a: PublicEntity; b: PublicEntity };
   dimensions: Array<{ subject: string; a: number; b: number; fullMark: number }>;
@@ -169,7 +172,7 @@ function projectEntity(value: unknown): PublicEntity | null {
     mark: pickString(value, "mark") ?? "",
     // The shared panels style scores by entity color; stripping it would
     // silently alter the public page, so presentation color stays public.
-    hex: pickString(value, "hex") ?? "#f97316",
+    hex: pickString(value, "hex") ?? "#facc15",
   };
   const logoUrl = pickSafePublicUrl(value.logoUrl);
   if (logoUrl) entity.logoUrl = logoUrl;
@@ -331,6 +334,16 @@ export function projectPublicResult(input: unknown): PublicComparisonResult | nu
   if (provenance) result.provenance = provenance;
   const taxonomy = projectTaxonomy(input.taxonomy);
   if (taxonomy) result.taxonomy = taxonomy;
+
+  // Rebuild from validated observations. Provider status messages and arbitrary
+  // stored warnings are not public prose; public warnings are derived afresh.
+  const benchmarks = readComparisonBenchmarkSnapshot({ ...result, benchmarks: input.benchmarks });
+  if (benchmarks) {
+    result.benchmarks = {
+      ...benchmarks,
+      providers: benchmarks.providers.map(provider => ({ ...provider, reason: null })),
+    };
+  }
 
   return result;
 }

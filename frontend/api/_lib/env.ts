@@ -61,8 +61,14 @@ export const serverEnv = {
 
   // Observability
   sentryDsn: optional("SENTRY_DSN"),
-  posthogKey: optional("NEXT_PUBLIC_POSTHOG_KEY") || optional("VITE_POSTHOG_KEY"),
-  posthogHost: optional("NEXT_PUBLIC_POSTHOG_HOST") || optional("VITE_POSTHOG_HOST"),
+  posthogKey:
+    optional("POSTHOG_KEY") ||
+    optional("NEXT_PUBLIC_POSTHOG_KEY") ||
+    optional("VITE_POSTHOG_KEY"),
+  posthogHost:
+    optional("POSTHOG_HOST") ||
+    optional("NEXT_PUBLIC_POSTHOG_HOST") ||
+    optional("VITE_POSTHOG_HOST"),
 
   // SnapSolve ecosystem bridge
   snapsolveCoreUrl: optional("SNAPSOLVE_CORE_URL"),

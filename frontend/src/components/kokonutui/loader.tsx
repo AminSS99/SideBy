@@ -7,6 +7,8 @@ interface LoaderProps
   /** Pass an empty string to show the title alone. */
   subtitle?: string;
   size?: "sm" | "md" | "lg";
+  /** Colours the rings (they use `currentColor`), e.g. `text-orange-400`. */
+  ringClassName?: string;
 }
 
 const SIZE_CONFIG = {
@@ -98,6 +100,7 @@ export default function Loader({
   title = "Configuring your account...",
   subtitle = "Please wait while we prepare everything for you",
   size = "md",
+  ringClassName,
   className,
   ...props
 }: LoaderProps) {
@@ -113,7 +116,7 @@ export default function Loader({
     >
       <div
         aria-hidden="true"
-        className={cn("relative text-black dark:text-white", config.container)}
+        className={cn("relative", ringClassName ?? "text-black dark:text-white", config.container)}
       >
         {RINGS.map((ring) => (
           <div
@@ -127,7 +130,7 @@ export default function Loader({
       <output
         aria-live="polite"
         className={cn(
-          "block text-center  transition-opacity duration-200 ease-out",
+          "block text-center animate-in fade-in duration-200 ease-out motion-reduce:animate-none",
           config.spacing,
           config.maxWidth
         )}

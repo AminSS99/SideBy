@@ -78,7 +78,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid note."
+          ? error.issues[0]?.message || "Invalid note."
           : status < 500 && error instanceof Error ? error.message : "Unable to manage notes.",
       },
       status,

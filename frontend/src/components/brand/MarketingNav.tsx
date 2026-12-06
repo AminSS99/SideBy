@@ -1,12 +1,15 @@
-import { Link } from "react-router-dom";
+import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, BookOpenText, CircleDollarSign, House, Sparkles, UsersRound } from "@/components/icons";
 import { TubelightNavbar, type TubelightNavItem } from "@/components/ui/tubelight-navbar";
 import { MobileMarketingMenu } from "@/components/brand/MobileMarketingMenu";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useT } from "@/i18n";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 
 export const MarketingNav = () => {
   const t = useT();
+  const location = useLocation();
   const navItems: TubelightNavItem[] = [
     { name: t("nav.home"), url: "/", icon: House },
     { name: t("nav.features"), url: "/features", icon: Sparkles },
@@ -36,20 +39,26 @@ export const MarketingNav = () => {
 
           <div className="flex items-center gap-2">
             <LanguageSwitcher />
-            <Link
+            <LiquidMetalButton
               to="/app"
+              size="sm"
               aria-label={t("nav.openWorkbench")}
-              className="group inline-flex min-h-11 items-center gap-3 rounded-full border border-white/[0.11] bg-white/[0.055] p-1.5 text-[0.8125rem] font-semibold tracking-[0.01em] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_12px_40px_rgba(0,0,0,.22)] transition duration-300 hover:border-orange-300/25 hover:bg-white/[0.085] sm:pl-5"
+              className="h-11 px-3.5 font-semibold sm:px-5"
             >
               <span className="hidden sm:inline">{t("nav.openWorkbench")}</span>
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-white shadow-[0_8px_24px_rgba(249,115,22,.3)] transition-transform duration-300 group-hover:rotate-6 group-hover:scale-105">
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </span>
-            </Link>
+              <ArrowUpRight className="transition-transform duration-300 group-hover:-translate-y-px group-hover:translate-x-px" />
+            </LiquidMetalButton>
             <MobileMarketingMenu items={navItems} />
           </div>
         </div>
       </header>
+      <BottomNavBar
+        stickyBottom
+        className="md:hidden"
+        ariaLabel="Main navigation"
+        activeIndex={navItems.findIndex((item) => item.url === location.pathname)}
+        items={navItems.map((item) => ({ label: item.name, icon: item.icon, to: item.url }))}
+      />
       <TubelightNavbar items={navItems} className="hidden md:block" />
     </>
   );

@@ -1,8 +1,9 @@
 /**
  * GET /api/usage — daily usage status
  * GET /api/usage?type=quality — quality dashboard (Phase 10)
+ * GET /api/usage?type=activity — the caller's comparisons per day (26 weeks)
  */
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, gte, sql } from "drizzle-orm";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../_lib/auth.js";
 import { getMonthlyUsageStatus, getUsageStatus } from "../_lib/rate-limit.js";
@@ -11,6 +12,7 @@ import { resolveSubscriptionState } from "../_lib/subscription.js";
 import { createDbClient } from "../../src/db/index.js";
 import {
   comparisons,
+  workspaces,
   queryAnalytics,
   aiRuns,
   feedback as feedbackTable,
@@ -20,6 +22,9 @@ import {
   getComparisonCategoryDefinition,
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
+
+/** 26 full weeks of daily buckets for the dashboard activity terrain. */
+const ACTIVITY_DAYS = 182;
 
 export const config = {
   runtime: "nodejs",
@@ -64,6 +69,9 @@ export default async function handler(
       }
 
       const scopedOrgId = isPlatformAdmin ? null : auth.orgId;
+      const orgWorkspaceScope = scopedOrgId
+        ? and(eq(workspaces.ownerType, "org"), eq(workspaces.ownerId, scopedOrgId))
+        : null;
       const db = createDbClient();
 
       const [
@@ -84,61 +92,104 @@ export default async function handler(
         totalBlockedResult,
         providerSpend,
       ] = await Promise.all([
-        db
-          .select({
-            id: comparisons.id,
-            query: comparisons.query,
-            slug: comparisons.slug,
-            errorMessage: comparisons.errorMessage,
-            retryCount: comparisons.retryCount,
-            updatedAt: comparisons.updatedAt,
-            totalCost: queryAnalytics.totalCost,
-          })
-          .from(comparisons)
-          .leftJoin(queryAnalytics, eq(comparisons.id, queryAnalytics.comparisonId))
-          .where(
-            scopedOrgId
-              ? and(eq(comparisons.status, "failed"), eq(comparisons.clerkOrgId, scopedOrgId))
-              : eq(comparisons.status, "failed"),
-          )
-          .orderBy(desc(comparisons.updatedAt))
-          .limit(20),
-        db
-          .select({
-            id: comparisons.id,
-            query: comparisons.query,
-            slug: comparisons.slug,
-            overallConfidence: comparisons.overallConfidence,
-            updatedAt: comparisons.updatedAt,
-          })
-          .from(comparisons)
-          .where(
-            and(
-              eq(comparisons.status, "completed"),
-              sql`${comparisons.overallConfidence} IS NOT NULL`,
-              sql`${comparisons.overallConfidence}::numeric < 0.7`,
-              ...(scopedOrgId ? [eq(comparisons.clerkOrgId, scopedOrgId)] : []),
-            ),
-          )
-          .orderBy(desc(comparisons.updatedAt))
-          .limit(20),
-        db
-          .select({
-            id: comparisons.id,
-            query: comparisons.query,
-            slug: comparisons.slug,
-            totalCost: comparisons.totalCost,
-            updatedAt: comparisons.updatedAt,
-          })
-          .from(comparisons)
-          .where(
-            scopedOrgId
-              ? and(sql`${comparisons.totalCost} IS NOT NULL`, eq(comparisons.clerkOrgId, scopedOrgId))
-              : sql`${comparisons.totalCost} IS NOT NULL`,
-          )
-          .orderBy(desc(comparisons.totalCost))
-          .limit(20),
-        scopedOrgId
+        orgWorkspaceScope
+          ? db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                errorMessage: comparisons.errorMessage,
+                retryCount: comparisons.retryCount,
+                updatedAt: comparisons.updatedAt,
+                totalCost: queryAnalytics.totalCost,
+              })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .leftJoin(queryAnalytics, eq(comparisons.id, queryAnalytics.comparisonId))
+              .where(and(eq(comparisons.status, "failed"), orgWorkspaceScope))
+              .orderBy(desc(comparisons.updatedAt))
+              .limit(20)
+          : db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                errorMessage: comparisons.errorMessage,
+                retryCount: comparisons.retryCount,
+                updatedAt: comparisons.updatedAt,
+                totalCost: queryAnalytics.totalCost,
+              })
+              .from(comparisons)
+              .leftJoin(queryAnalytics, eq(comparisons.id, queryAnalytics.comparisonId))
+              .where(eq(comparisons.status, "failed"))
+              .orderBy(desc(comparisons.updatedAt))
+              .limit(20),
+        orgWorkspaceScope
+          ? db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                overallConfidence: comparisons.overallConfidence,
+                updatedAt: comparisons.updatedAt,
+              })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(
+                and(
+                  eq(comparisons.status, "completed"),
+                  sql`${comparisons.overallConfidence} IS NOT NULL`,
+                  sql`${comparisons.overallConfidence}::numeric < 0.7`,
+                  orgWorkspaceScope,
+                ),
+              )
+              .orderBy(desc(comparisons.updatedAt))
+              .limit(20)
+          : db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                overallConfidence: comparisons.overallConfidence,
+                updatedAt: comparisons.updatedAt,
+              })
+              .from(comparisons)
+              .where(
+                and(
+                  eq(comparisons.status, "completed"),
+                  sql`${comparisons.overallConfidence} IS NOT NULL`,
+                  sql`${comparisons.overallConfidence}::numeric < 0.7`,
+                ),
+              )
+              .orderBy(desc(comparisons.updatedAt))
+              .limit(20),
+        orgWorkspaceScope
+          ? db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                totalCost: comparisons.totalCost,
+                updatedAt: comparisons.updatedAt,
+              })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(and(sql`${comparisons.totalCost} IS NOT NULL`, orgWorkspaceScope))
+              .orderBy(desc(comparisons.totalCost))
+              .limit(20)
+          : db
+              .select({
+                id: comparisons.id,
+                query: comparisons.query,
+                slug: comparisons.slug,
+                totalCost: comparisons.totalCost,
+                updatedAt: comparisons.updatedAt,
+              })
+              .from(comparisons)
+              .where(sql`${comparisons.totalCost} IS NOT NULL`)
+              .orderBy(desc(comparisons.totalCost))
+              .limit(20),
+        orgWorkspaceScope
           ? db
               .select({
                 category: queryAnalytics.queryCategory,
@@ -148,10 +199,11 @@ export default async function handler(
               })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${queryAnalytics.queryCategory} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(queryAnalytics.queryCategory, queryAnalytics.taxonomyStatus, queryAnalytics.safetyLevel)
@@ -167,7 +219,7 @@ export default async function handler(
               .where(sql`${queryAnalytics.queryCategory} IS NOT NULL`)
               .groupBy(queryAnalytics.queryCategory, queryAnalytics.taxonomyStatus, queryAnalytics.safetyLevel)
               .orderBy(desc(sql`count(*)`)),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({
                 safetyLevel: queryAnalytics.safetyLevel,
@@ -175,10 +227,11 @@ export default async function handler(
               })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${queryAnalytics.safetyLevel} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(queryAnalytics.safetyLevel)
@@ -192,7 +245,7 @@ export default async function handler(
               .where(sql`${queryAnalytics.safetyLevel} IS NOT NULL`)
               .groupBy(queryAnalytics.safetyLevel)
               .orderBy(desc(sql`count(*)`)),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({
                 status: queryAnalytics.taxonomyStatus,
@@ -200,10 +253,11 @@ export default async function handler(
               })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${queryAnalytics.taxonomyStatus} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(queryAnalytics.taxonomyStatus)
@@ -217,7 +271,7 @@ export default async function handler(
               .where(sql`${queryAnalytics.taxonomyStatus} IS NOT NULL`)
               .groupBy(queryAnalytics.taxonomyStatus)
               .orderBy(desc(sql`count(*)`)),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({
                 note: queryAnalytics.policyNote,
@@ -225,10 +279,11 @@ export default async function handler(
               })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${queryAnalytics.policyNote} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(queryAnalytics.policyNote)
@@ -244,41 +299,48 @@ export default async function handler(
               .groupBy(queryAnalytics.policyNote)
               .orderBy(desc(sql`count(*)`))
               .limit(20),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
-              .where(and(eq(queryAnalytics.isVague, true), eq(comparisons.clerkOrgId, scopedOrgId)))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(and(eq(queryAnalytics.isVague, true), orgWorkspaceScope))
           : db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .where(eq(queryAnalytics.isVague, true)),
-        db
-          .select({ count: sql<number>`count(*)::integer` })
-          .from(comparisons)
-          .where(
-            scopedOrgId
-              ? and(eq(comparisons.status, "completed"), eq(comparisons.clerkOrgId, scopedOrgId))
-              : eq(comparisons.status, "completed"),
-          ),
-        db
-          .select({ count: sql<number>`count(*)::integer` })
-          .from(comparisons)
-          .where(
-            scopedOrgId
-              ? and(eq(comparisons.status, "failed"), eq(comparisons.clerkOrgId, scopedOrgId))
-              : eq(comparisons.status, "failed"),
-          ),
-        db
-          .select({ avg: sql<number>`avg(${comparisons.totalCost})::float` })
-          .from(comparisons)
-          .where(
-            scopedOrgId
-              ? and(sql`${comparisons.totalCost} IS NOT NULL`, eq(comparisons.clerkOrgId, scopedOrgId))
-              : sql`${comparisons.totalCost} IS NOT NULL`,
-          ),
-        scopedOrgId
+        orgWorkspaceScope
+          ? db
+              .select({ count: sql<number>`count(*)::integer` })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(and(eq(comparisons.status, "completed"), orgWorkspaceScope))
+          : db
+              .select({ count: sql<number>`count(*)::integer` })
+              .from(comparisons)
+              .where(eq(comparisons.status, "completed")),
+        orgWorkspaceScope
+          ? db
+              .select({ count: sql<number>`count(*)::integer` })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(and(eq(comparisons.status, "failed"), orgWorkspaceScope))
+          : db
+              .select({ count: sql<number>`count(*)::integer` })
+              .from(comparisons)
+              .where(eq(comparisons.status, "failed")),
+        orgWorkspaceScope
+          ? db
+              .select({ avg: sql<number>`avg(${comparisons.totalCost})::float` })
+              .from(comparisons)
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(and(sql`${comparisons.totalCost} IS NOT NULL`, orgWorkspaceScope))
+          : db
+              .select({ avg: sql<number>`avg(${comparisons.totalCost})::float` })
+              .from(comparisons)
+              .where(sql`${comparisons.totalCost} IS NOT NULL`),
+        orgWorkspaceScope
           ? db
               .select({
                 rating: feedbackTable.rating,
@@ -286,10 +348,11 @@ export default async function handler(
               })
               .from(feedbackTable)
               .innerJoin(comparisons, eq(feedbackTable.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${feedbackTable.rating} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(feedbackTable.rating)
@@ -303,46 +366,49 @@ export default async function handler(
               .where(sql`${feedbackTable.rating} IS NOT NULL`)
               .groupBy(feedbackTable.rating)
               .orderBy(feedbackTable.rating),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${queryAnalytics.reusedFromId} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
           : db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .where(sql`${queryAnalytics.reusedFromId} IS NOT NULL`),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
-              .where(eq(comparisons.clerkOrgId, scopedOrgId))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
+              .where(orgWorkspaceScope)
           : db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .innerJoin(comparisons, eq(queryAnalytics.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`(${queryAnalytics.safetyLevel} = 'blocked' OR ${queryAnalytics.taxonomyStatus} IN ('sensitive', 'unsupported'))`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
           : db
               .select({ count: sql<number>`count(*)::integer` })
               .from(queryAnalytics)
               .where(sql`${queryAnalytics.safetyLevel} = 'blocked' OR ${queryAnalytics.taxonomyStatus} IN ('sensitive', 'unsupported')`),
-        scopedOrgId
+        orgWorkspaceScope
           ? db
               .select({
                 provider: aiRuns.provider,
@@ -351,10 +417,11 @@ export default async function handler(
               })
               .from(aiRuns)
               .innerJoin(comparisons, eq(aiRuns.comparisonId, comparisons.id))
+              .innerJoin(workspaces, eq(comparisons.workspaceId, workspaces.id))
               .where(
                 and(
                   sql`${aiRuns.estimatedCost} IS NOT NULL`,
-                  eq(comparisons.clerkOrgId, scopedOrgId),
+                  orgWorkspaceScope,
                 ),
               )
               .groupBy(aiRuns.provider)
@@ -453,6 +520,26 @@ export default async function handler(
           count: f.count,
         })),
       });
+    }
+
+    // Personal research activity: comparisons started per UTC day, oldest first.
+    if (queryType === "activity") {
+      const days = ACTIVITY_DAYS;
+      const end = new Date();
+      end.setUTCHours(0, 0, 0, 0);
+      const start = new Date(end.getTime() - (days - 1) * 86_400_000);
+      const day = sql<string>`to_char(${comparisons.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+      const rows = await createDbClient()
+        .select({ day, count: sql<number>`count(*)::int` })
+        .from(comparisons)
+        .where(and(eq(comparisons.clerkUserId, auth.userId), gte(comparisons.createdAt, start)))
+        .groupBy(day);
+
+      const byDay = new Map(rows.map((row) => [row.day, Number(row.count) || 0]));
+      const counts = Array.from({ length: days }, (_, index) =>
+        byDay.get(new Date(start.getTime() + index * 86_400_000).toISOString().slice(0, 10)) ?? 0,
+      );
+      return sendJson(response, { endDate: end.toISOString().slice(0, 10), counts });
     }
 
     const subscription = await resolveSubscriptionState({

@@ -33,7 +33,7 @@ export const FeedbackPanel = () => {
         <div className="flex flex-col items-center justify-center text-center animate-in fade-in zoom-in duration-300 py-2">
           <CheckCircle2 className="h-6 w-6 text-emerald-500 mb-2" />
           <h4 className="text-sm font-serif text-[#fdfbf7]">{t("res.feedback.thanks")}</h4>
-          <p className="text-[10px] text-[#fdfbf7]/50 mt-1">{t("res.feedback.helps")}</p>
+          <p className="text-[10px] text-[#fdfbf7]/60 mt-1">{t("res.feedback.helps")}</p>
         </div>
       ) : (
         <div className="animate-in fade-in duration-300">

@@ -35,6 +35,7 @@ declare const self: ServiceWorkerGlobalScope & {
 const NOTIFICATION_TYPES = [
   "comparison.completed",
   "comparison.failed",
+  "price.alert",
   "test",
 ] as const;
 

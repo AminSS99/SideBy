@@ -50,12 +50,12 @@ const PromptsPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".prompt-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".prompt-controls", { y: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".prompt-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".prompt-controls", { y: 12, duration: 0.45, ease: "power3.out" }, "-=0.35");
 
     if (containerRef.current?.querySelector(".prompt-card")) {
-      tl.from(".prompt-card", { y: 20, opacity: 0, duration: 0.6, stagger: 0.1, ease: "power2.out" }, "-=0.4");
+      tl.from(".prompt-card", { y: 12, duration: 0.45, stagger: 0.06, ease: "power2.out" }, "-=0.3");
     }
   }, { scope: containerRef });
 
@@ -212,13 +212,13 @@ const PromptsPage = () => {
 
       <div className="prompt-controls flex flex-col sm:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#fdfbf7]/30" />
+          <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#fdfbf7]/65" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("wsp.prompts.searchPlaceholder")}
-            className="h-12 w-full rounded-sm border border-[#333] bg-[#0c0b0a] pl-11 pr-4 text-sm text-[#fdfbf7] outline-none transition-colors placeholder:text-[#fdfbf7]/30 focus:border-orange-500"
+            className="h-12 w-full rounded-sm border border-[#333] bg-[#0c0b0a] pl-11 pr-4 text-sm text-[#fdfbf7] outline-none transition-colors placeholder:text-[#fdfbf7]/55 focus:border-orange-500"
           />
         </div>
       </div>
@@ -258,7 +258,7 @@ const PromptsPage = () => {
                   </div>
                   <div>
                     <h3 className="font-serif text-xl text-[#fdfbf7]">{prompt.name}</h3>
-                    <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 mt-1">
+                    <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70 mt-1">
                       {t("wsp.prompts.editedOn", { date: formatDate(prompt.lastEdited, lang) })}
                     </p>
                   </div>
@@ -300,7 +300,7 @@ const PromptsPage = () => {
                   type="button"
                   onClick={() => handleOpenEditor(prompt)}
                   aria-label={t("wsp.prompts.editAria")}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/40 hover:text-emerald-400 focus-visible:opacity-100 group-focus-within:opacity-100 transition-colors"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/70 hover:text-emerald-300 focus-visible:opacity-100 group-focus-within:opacity-100 transition-colors"
                 >
                   <Edit3 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -308,7 +308,7 @@ const PromptsPage = () => {
                   type="button"
                   onClick={() => void handleDelete(prompt.id).catch((error) => toast.error(t("wsp.prompts.deleteFail"), { description: error instanceof Error ? error.message : t("wsp.common.tryAgainShortly") }))}
                   aria-label={t("wsp.prompts.deleteAria")}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/40 hover:text-red-400 focus-visible:opacity-100 group-focus-within:opacity-100 transition-colors"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/70 hover:text-red-300 focus-visible:opacity-100 group-focus-within:opacity-100 transition-colors"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -415,7 +415,7 @@ const PromptEditorModal = ({
             type="button"
             onClick={onClose}
             aria-label={t("wsp.prompts.closeAria")}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-2 text-[#fdfbf7]/40 transition-colors hover:bg-[#1a1a1a] hover:text-[#fdfbf7]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-2 text-[#fdfbf7]/70 transition-colors hover:bg-[#1a1a1a] hover:text-[#fdfbf7]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -453,7 +453,7 @@ const PromptEditorModal = ({
               <label className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 {t("wsp.prompts.contentLabel")}
               </label>
-              <span className="text-[10px] text-[#fdfbf7]/40 font-mono">{t("wsp.prompts.variableHint")}</span>
+              <span className="text-[10px] text-[#fdfbf7]/70 font-mono">{t("wsp.prompts.variableHint")}</span>
             </div>
             <textarea
               required
@@ -478,7 +478,7 @@ const PromptEditorModal = ({
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-[#fdfbf7]/40 italic">{t("wsp.prompts.noVars")}</p>
+              <p className="text-xs text-[#fdfbf7]/70 italic">{t("wsp.prompts.noVars")}</p>
             )}
           </div>
         </form>

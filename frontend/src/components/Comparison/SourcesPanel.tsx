@@ -61,11 +61,10 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     gsap.from(".sp-item", {
-      y: 20,
-      opacity: 0,
-      stagger: 0.1,
-      duration: 0.7,
-      ease: "back.out(1.2)",
+      y: 4,
+      stagger: { amount: 0.1 },
+      duration: 0.2,
+      ease: "power2.out",
       clearProps: "transform,opacity",
     });
   }, { scope: containerRef });
@@ -77,7 +76,7 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
       <div className="mb-5 flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-300/15 bg-emerald-400/[0.07] text-emerald-300"><BookOpen className="h-4 w-4" /></span>
         <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-300">{t("src.kicker")}</p><h3 className="mt-0.5 font-serif text-2xl tracking-tight text-[#fffaf1]">{t("src.title")}</h3></div>
-        <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30">
+        <span className="ml-auto text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
           {t("src.count", { count: sources.length })}
         </span>
       </div>
@@ -99,7 +98,7 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
                   <span className="text-sm font-serif text-[#fdfbf7] line-clamp-2 group-hover:text-orange-400 transition-colors leading-snug">
                     {source.title || "Reference Link"}
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#fdfbf7]/30 group-hover:text-orange-400 mt-0.5 transition-colors" />
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#fdfbf7]/60 group-hover:text-orange-400 mt-0.5 transition-colors" />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -108,24 +107,24 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
                     {t(rel.labelKey)}
                   </span>
                   {domain && (
-                    <span className="text-[10px] text-[#fdfbf7]/30 uppercase tracking-widest truncate max-w-[150px]">
+                    <span className="text-[10px] text-[#fdfbf7]/60 uppercase tracking-widest truncate max-w-[150px]">
                       {domain}
                     </span>
                   )}
                   {source.confidence !== undefined && (
-                    <span className="ml-auto text-[9px] text-[#fdfbf7]/30 uppercase tracking-widest">
+                    <span className="ml-auto text-[9px] text-[#fdfbf7]/60 uppercase tracking-widest">
                       {Math.round((source.confidence || 0) * 100)}% confidence
                     </span>
                   )}
                   {source.fetchedAt && Number.isFinite(new Date(source.fetchedAt).getTime()) && (
-                    <span className="text-[9px] text-[#fdfbf7]/30 uppercase tracking-widest">
+                    <span className="text-[9px] text-[#fdfbf7]/60 uppercase tracking-widest">
                       Retrieved {new Date(source.fetchedAt).toLocaleDateString()}
                     </span>
                   )}
                 </div>
 
                 {source.summary && (
-                  <p className="text-[11px] text-[#fdfbf7]/40 line-clamp-2 leading-relaxed">
+                  <p className="text-[11px] text-[#fdfbf7]/60 line-clamp-2 leading-relaxed">
                     {source.summary}
                   </p>
                 )}

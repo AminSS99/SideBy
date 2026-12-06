@@ -18,7 +18,7 @@
 
 .composerShell :global(input:focus-visible),
 .composerShell :global(button:focus-visible) {
-  outline: 2px solid rgba(251, 146, 60, 0.92);
+  outline: 2px solid rgba(253,224,71, 0.92);
   outline-offset: 2px;
 }
 

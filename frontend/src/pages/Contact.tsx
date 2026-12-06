@@ -61,7 +61,7 @@ const Contact = () => {
 
   return (
     <div ref={pageRef} className="min-h-screen overflow-hidden bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(249,115,22,0.16),transparent_33%),radial-gradient(circle_at_0%_55%,rgba(139,92,246,0.09),transparent_35%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(250,204,21,0.16),transparent_33%),radial-gradient(circle_at_0%_55%,rgba(139,92,246,0.09),transparent_35%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
       <MarketingNav />
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16 lg:px-8">
@@ -70,7 +70,7 @@ const Contact = () => {
             <MessagesSquare className="h-3.5 w-3.5" /> {t("mkt.contact.eyebrow")}
           </div>
           <h1 className="font-serif text-[2.75rem] leading-[0.96] tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">
-            {t("mkt.contact.titleA")} <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-rose-200 bg-clip-text text-transparent">{t("mkt.contact.titleAccent")}</span>
+            {t("mkt.contact.titleA")} <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-amber-200 bg-clip-text text-transparent">{t("mkt.contact.titleAccent")}</span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-7 text-white/58 sm:text-lg">
             {t("mkt.contact.body")}

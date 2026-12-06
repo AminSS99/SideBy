@@ -30,10 +30,10 @@ const ProjectsPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".proj-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".proj-form", { x: -20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6")
-      .from(".proj-list", { x: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.8");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".proj-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".proj-form", { x: -14, duration: 0.5, ease: "power3.out" }, "-=0.35")
+      .from(".proj-list", { x: 14, duration: 0.5, ease: "power3.out" }, "-=0.5");
   }, { scope: containerRef });
 
   const handleCreateProject = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -94,7 +94,7 @@ const ProjectsPage = () => {
               </div>
               <div>
                 <h2 className="font-serif text-2xl text-[#fdfbf7]">{t("wsp.projects.createHeading")}</h2>
-                <p className="mt-1 text-xs text-[#fdfbf7]/40">
+                <p className="mt-1 text-xs text-[#fdfbf7]/70">
                   {activeWorkspace
                     ? t("wsp.projects.insideWorkspace", { name: activeWorkspace.name })
                     : t("wsp.projects.loadWorkspaceFirst")}
@@ -170,7 +170,7 @@ const ProjectsPage = () => {
           </div>
 
           {isLoading ? (
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-12 text-center text-sm text-[#fdfbf7]/40 animate-pulse">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-12 text-center text-sm text-[#fdfbf7]/70 animate-pulse">
               {t("wsp.projects.loading")}
             </div>
           ) : projects.length === 0 ? (
@@ -211,14 +211,14 @@ const ProjectsPage = () => {
                           "shrink-0 rounded-sm border px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest",
                           isActive
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                            : "border-[#333] bg-[#111] text-[#fdfbf7]/40",
+                            : "border-[#333] bg-[#111] text-[#fdfbf7]/70",
                         ].join(" ")}
                       >
                         {isActive ? t("wsp.projects.active") : t("wsp.projects.available")}
                       </span>
                     </div>
 
-                    <div className="mt-6 flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30">
+                    <div className="mt-6 flex items-center gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/65">
                       <span>{t("wsp.common.created")}</span>
                       <span className="h-1 w-1 rounded-full bg-[#444]" />
                       <span>{formatDate(project.createdAt, lang)}</span>

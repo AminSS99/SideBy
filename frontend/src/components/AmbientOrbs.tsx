@@ -51,8 +51,8 @@ export const AmbientOrbs = () => {
 
   return (
     <div ref={containerRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      <div className="ambient-orb-1 absolute -left-[28%] -top-[12%] h-[70vw] w-[70vw] max-h-[900px] max-w-[900px] rounded-full bg-[radial-gradient(circle,rgba(249,115,22,.12),rgba(244,63,94,.04)_42%,transparent_70%)] blur-2xl sm:-left-[15%]" />
-      <div className="ambient-orb-2 absolute -right-[35%] top-[32%] h-[75vw] w-[75vw] max-h-[860px] max-w-[860px] rounded-full bg-[radial-gradient(circle,rgba(217,70,239,.08),rgba(56,189,248,.035)_44%,transparent_70%)] blur-3xl sm:-right-[18%]" />
+      <div className="ambient-orb-1 absolute -left-[28%] -top-[12%] h-[70vw] w-[70vw] max-h-[900px] max-w-[900px] rounded-full bg-[radial-gradient(circle,rgba(250,204,21,.12),rgba(245,158,11,.04)_42%,transparent_70%)] blur-2xl sm:-left-[15%]" />
+      <div className="ambient-orb-2 absolute -right-[35%] top-[32%] h-[75vw] w-[75vw] max-h-[860px] max-w-[860px] rounded-full bg-[radial-gradient(circle,rgba(168,162,158,.08),rgba(56,189,248,.035)_44%,transparent_70%)] blur-3xl sm:-right-[18%]" />
     </div>
   );
 };

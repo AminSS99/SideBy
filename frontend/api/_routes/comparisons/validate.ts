@@ -49,7 +49,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (unavailable) response.setHeader("Retry-After", "60");
     return sendJson(response, {
       error: error instanceof z.ZodError
-        ? error.errors[0]?.message || "Invalid request."
+        ? error.issues[0]?.message || "Invalid request."
         : "Comparison checks are temporarily unavailable. Please try again shortly.",
     }, status);
   }

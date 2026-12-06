@@ -132,7 +132,7 @@ const InteractiveConstellation: React.FC = () => {
         // Draw node
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(249, 115, 22, ${p.alpha})`; // Orange/Amber
+        ctx.fillStyle = `rgba(250,204,21, ${p.alpha})`; // Orange/Amber
         ctx.fill();
       });
 
@@ -150,7 +150,7 @@ const InteractiveConstellation: React.FC = () => {
             ctx.beginPath();
             ctx.moveTo(pi.x, pi.y);
             ctx.lineTo(pj.x, pj.y);
-            ctx.strokeStyle = `rgba(249, 115, 22, ${alpha})`;
+            ctx.strokeStyle = `rgba(250,204,21, ${alpha})`;
             ctx.lineWidth = 0.5;
             ctx.stroke();
           }
@@ -167,7 +167,7 @@ const InteractiveConstellation: React.FC = () => {
             ctx.beginPath();
             ctx.moveTo(pi.x, pi.y);
             ctx.lineTo(mouse.x, mouse.y);
-            ctx.strokeStyle = `rgba(244, 63, 94, ${alpha})`; // Rose-colored line to cursor
+            ctx.strokeStyle = `rgba(245,158,11, ${alpha})`; // Rose-colored line to cursor
             ctx.lineWidth = 0.5;
             ctx.stroke();
           }

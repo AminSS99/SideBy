@@ -12,6 +12,8 @@ import {
 
 const COMPARISON_ID = "cmp_e2e_001";
 
+test.use({ serviceWorkers: "block" });
+
 test("export dialog stays in the viewport and supports keyboard dismissal", async ({ page }) => {
   await setupComparison(page);
   await page.goto(`/app/comparisons/${COMPARISON_ID}`);

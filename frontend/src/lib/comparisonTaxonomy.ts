@@ -105,12 +105,15 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
     resultTone: "Technical, source-grounded, and decision-oriented.",
     freshnessClass: "volatile",
     safetyLevel: "standard",
-    keywords: ["software", "framework", "library", "database", "language", "operating system", "os", "sdk", "api"],
+    keywords: ["software", "framework", "frameworks", "library", "libraries", "database", "databases", "language", "programming", "operating system", "os", "sdk", "api", "orm", "bundler", "runtime"],
     entityHints: [
-      "react", "vue", "angular", "svelte", "next.js", "nuxt", "remix", "astro", "tailwind",
-      "typescript", "javascript", "python", "go", "rust", "swift", "kotlin", "java", "php",
-      "postgres", "postgresql", "mysql", "mongodb", "redis", "sqlite", "dynamodb", "linux",
-      "windows", "macos", "ios", "android",
+      "react", "vue", "angular", "svelte", "next.js", "nextjs", "nuxt", "remix", "astro", "solidjs", "qwik",
+      "tailwind", "bootstrap", "django", "fastapi", "flask", "rails", "laravel", "spring boot", "express", "nestjs",
+      "hono", "elysia", "swiftui", "uikit", "flutter", "react native", "expo", "ionic", "electron", "tauri",
+      "typescript", "javascript", "python", "go", "rust", "c++", "swift", "kotlin", "java", "php", "ruby", "elixir",
+      "postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "memcached", "sqlite", "dynamodb",
+      "cassandra", "clickhouse", "duckdb", "pinecone", "pgvector", "prisma", "drizzle", "typeorm", "sequelize",
+      "linux", "windows", "macos", "ios", "android", "ubuntu", "debian", "fedora", "arch linux",
     ],
   },
   developer_tool: {
@@ -133,11 +136,14 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
     resultTone: "Practical for teams choosing a production stack.",
     freshnessClass: "volatile",
     safetyLevel: "standard",
-    keywords: ["hosting", "deploy", "database platform", "backend as a service", "baas", "ci", "cd", "ide", "observability", "devops"],
+    keywords: ["hosting", "deploy", "database platform", "backend as a service", "baas", "ci", "cd", "ide", "observability", "devops", "cloud", "serverless", "container", "kubernetes"],
     entityHints: [
-      "supabase", "firebase", "neon", "vercel", "netlify", "render", "railway", "fly.io",
-      "heroku", "aws", "azure", "gcp", "cloudflare", "digitalocean", "cursor", "windsurf",
-      "copilot", "github actions", "circleci", "sentry", "datadog", "linear", "jira",
+      "supabase", "firebase", "neon", "planetscale", "turso", "convex", "appwrite", "vercel", "netlify",
+      "render", "railway", "fly.io", "heroku", "aws", "azure", "gcp", "google cloud", "cloudflare",
+      "cloudflare workers", "aws lambda", "digitalocean", "hetzner", "docker", "kubernetes", "terraform", "pulumi",
+      "cursor", "windsurf", "copilot", "github", "gitlab", "bitbucket", "github actions", "circleci", "jenkins",
+      "vite", "webpack", "turbopack", "pnpm", "bun", "deno", "node.js", "sentry", "datadog", "grafana",
+      "posthog", "mixpanel", "amplitude", "plausible", "linear", "jira", "warp", "iterm2",
     ],
   },
   ai_tool: {
@@ -155,16 +161,18 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Privacy & Data Controls", "Data retention, training controls, workspace controls, and compliance", 0.95],
       ["Ecosystem", "API, integrations, plugins, SDKs, and workflow compatibility", 0.85],
     ]),
-    sourceRequirements: ["official product docs", "pricing pages", "model cards or system cards", "release notes", "reputable benchmark coverage"],
-    searchAngles: ["official pricing limits", "model card system card", "release notes features", "privacy data controls"],
+    sourceRequirements: ["Artificial Analysis independent evaluations", "Design Arena design preference leaderboard", "Vals AI task benchmarks", "official product docs and pricing", "model cards or system cards"],
+    searchAngles: ["site:artificialanalysis.ai benchmarks", "site:designarena.ai leaderboard", "site:vals.ai benchmarks", "official model card pricing privacy limits"],
     resultTone: "Current, careful, and explicit about fast-moving model changes.",
     disclaimer: "AI product capabilities and pricing change quickly. Verify important limits on official pages before purchase or deployment.",
     freshnessClass: "volatile",
     safetyLevel: "informational",
-    keywords: ["ai", "llm", "model", "chatbot", "assistant", "coding assistant", "agent", "generative"],
+    keywords: ["ai", "llm", "model", "models", "chatbot", "assistant", "coding assistant", "agent", "generative", "embedding", "benchmark"],
     entityHints: [
-      "chatgpt", "claude", "gemini", "openai", "anthropic", "perplexity", "mistral",
-      "llama", "cohere", "deepseek", "grok", "copilot", "cursor", "windsurf",
+      "chatgpt", "gpt-4o", "gpt-5", "claude", "claude sonnet", "claude opus", "claude code", "gemini",
+      "openai", "anthropic", "perplexity", "mistral", "llama", "cohere", "deepseek", "qwen", "grok",
+      "midjourney", "dall-e", "flux", "sora", "runway", "elevenlabs", "copilot", "github copilot",
+      "cursor", "windsurf", "devin", "codex", "notebooklm",
     ],
   },
   product: {
@@ -187,11 +195,15 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
     resultTone: "Buyer-focused, concrete, and clear about tradeoffs.",
     freshnessClass: "medium",
     safetyLevel: "standard",
-    keywords: ["product", "phone", "laptop", "car", "camera", "headphones", "tv", "monitor", "bike", "ev", "electric vehicle"],
+    keywords: ["product", "phone", "smartphone", "laptop", "notebook", "car", "camera", "headphones", "earbuds", "tv", "television", "monitor", "display", "tablet", "watch", "smartwatch", "console", "bike", "ev", "electric vehicle", "oled", "mini-led"],
     entityHints: [
-      "iphone", "pixel", "galaxy", "macbook", "thinkpad", "xps", "surface", "airpods",
-      "sony", "bose", "tesla", "bmw", "mercedes", "toyota", "honda", "hyundai", "kia",
-      "rivian", "lucid", "canon", "nikon", "sony alpha", "steam deck", "playstation", "xbox",
+      "iphone", "pixel", "galaxy", "samsung galaxy", "oneplus", "xiaomi", "macbook", "macbook air", "macbook pro",
+      "thinkpad", "dell xps", "xps", "surface", "asus zenbook", "framework laptop", "ipad", "airpods", "airpods max",
+      "sony wh-1000xm5", "sony wh-1000xm6", "bose quietcomfort", "bose qc", "sonos", "tesla", "model 3", "model y",
+      "bmw", "bmw i4", "mercedes", "toyota", "camry", "honda", "accord", "civic", "hyundai", "ioniq", "kia",
+      "ev6", "rivian", "lucid", "porsche", "canon", "nikon", "fujifilm", "sony alpha", "dji", "gopro",
+      "lg c4", "lg g4", "samsung s90d", "oled", "mini-led", "steam deck", "rog ally", "playstation", "ps5",
+      "xbox", "nintendo switch", "apple watch", "garmin", "kindle", "kobo",
     ],
   },
   company_service: {
@@ -214,11 +226,15 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
     resultTone: "Business-oriented and explicit about use-case fit.",
     freshnessClass: "medium",
     safetyLevel: "standard",
-    keywords: ["company", "service", "saas", "vendor", "payment", "ecommerce", "crm", "marketplace", "subscription"],
+    keywords: ["company", "service", "saas", "vendor", "payment", "ecommerce", "crm", "marketplace", "subscription", "website", "websites", "site", "sites", "platform", "platforms", "community", "forum", "newsletter", "blogging", "cms"],
     entityHints: [
-      "stripe", "adyen", "paddle", "paypal", "shopify", "woocommerce", "notion", "coda",
-      "airtable", "linear", "jira", "salesforce", "hubspot", "slack", "teams", "zoom",
-      "figma", "canva", "webflow", "framer",
+      "stripe", "adyen", "paddle", "lemon squeezy", "gumroad", "paypal", "shopify", "woocommerce", "bigcommerce",
+      "squarespace", "wix", "wordpress", "ghost", "webflow", "framer", "figma", "sketch", "canva", "adobe express",
+      "notion", "coda", "obsidian", "roam research", "logseq", "evernote", "todoist", "ticktick", "things 3",
+      "airtable", "linear", "jira", "asana", "trello", "clickup", "monday.com", "salesforce", "hubspot",
+      "mailchimp", "klaviyo", "convertkit", "beehiiv", "substack", "medium", "slack", "teams", "zoom", "discord",
+      "telegram", "whatsapp", "signal", "reddit", "hacker news", "product hunt", "stack overflow", "quora",
+      "wikipedia", "britannica", "youtube", "twitch", "spotify", "apple music", "netflix", "disney+",
     ],
   },
   place: {
@@ -242,11 +258,16 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
     disclaimer: "Place comparisons are informational. Verify legal, visa, tax, and residency requirements with official sources or a qualified professional.",
     freshnessClass: "stable",
     safetyLevel: "informational",
-    keywords: ["city", "country", "place", "travel", "remote worker", "startup", "relocation", "moving", "study abroad", "visa"],
+    keywords: ["city", "cities", "town", "country", "countries", "place", "places", "destination", "travel", "remote worker", "remote work", "startup", "relocation", "moving", "study abroad", "visa", "living"],
     entityHints: [
       "lisbon", "barcelona", "austin", "denver", "berlin", "munich", "london", "paris",
-      "tokyo", "seoul", "japan", "korea", "singapore", "amsterdam", "new york",
-      "los angeles", "san francisco", "zurich", "dubai", "toronto", "stockholm", "madrid", "rome",
+      "tokyo", "seoul", "japan", "south korea", "korea", "singapore", "amsterdam", "new york", "nyc",
+      "los angeles", "san francisco", "san diego", "chicago", "boston", "seattle", "miami",
+      "zurich", "geneva", "dubai", "abu dhabi", "toronto", "vancouver", "montreal",
+      "stockholm", "copenhagen", "oslo", "helsinki", "madrid", "valencia", "rome", "milan",
+      "vienna", "prague", "warsaw", "budapest", "baku", "tbilisi", "istanbul", "bangkok",
+      "kuala lumpur", "taipei", "hong kong", "sydney", "melbourne", "cape town",
+      "portugal", "spain", "germany", "netherlands", "switzerland", "canada", "australia", "uk", "ireland",
     ],
   },
   education: {
@@ -265,15 +286,19 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Risk & Flexibility", "Admission risk, completion risk, transferability, and fallback options", 0.8],
     ]),
     sourceRequirements: ["official program pages", "tuition pages", "outcome reports", "accreditation or labor-market sources"],
-    searchAngles: ["official curriculum tuition", "career outcomes report", "admission requirements", "accreditation"],
+    searchAngles: ["official curriculum tuition campus city", "career outcomes report", "admission requirements", "accreditation"],
     resultTone: "Advisory, grounded, and focused on the learner's goal.",
     disclaimer: "Education outcomes vary by person, market, institution, and effort. Treat this as planning context, not a guarantee.",
     freshnessClass: "medium",
     safetyLevel: "informational",
-    keywords: ["degree", "major", "university", "college", "course", "bootcamp", "certification", "mba", "masters", "education"],
+    keywords: ["degree", "major", "university", "universities", "college", "colleges", "course", "courses", "bootcamp", "certification", "mba", "masters", "education", "book", "books", "novel", "textbook", "reading", "author"],
     entityHints: [
       "computer science", "data science", "mba", "masters", "bootcamp", "coursera",
-      "udemy", "edx", "khan academy", "harvard", "stanford", "mit", "bachelor",
+      "udemy", "edx", "khan academy", "skillshare", "pluralsight", "codecademy", "harvard", "stanford", "mit",
+      "oxford", "cambridge", "yale", "princeton", "berkeley", "caltech", "carnegie mellon", "georgia tech",
+      "eth zurich", "epfl", "bachelor", "atomic habits", "deep work", "zero to one", "lean startup",
+      "clean code", "clean architecture", "pragmatic programmer", "designing data intensive",
+      "thinking fast and slow", "sapiens", "rich dad poor dad", "system design interview",
     ],
   },
   career: {
@@ -768,14 +793,23 @@ const looksLikeNamedPersonPair = (entityA: string, entityB: string, rawQuery: st
   const rawA = cleanEntity(rawParts[0]);
   const rawB = cleanEntity(rawParts.slice(1).join(" vs ").split(/\s+for\s+/i)[0]);
   const hasCapitalizedPair = (value: string) => /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/.test(value.trim());
+  const normalizedQuery = normalize(rawQuery);
   const normalizedPair = `${normalize(entityA)} ${normalize(entityB)}`;
   const knownNonPersonHints = SUPPORTED_COMPARISON_CATEGORIES
     .flatMap((category) => category.entityHints)
     .map(normalize)
     .filter(Boolean);
+  const nonPersonTopicTerms = [
+    "book", "books", "novel", "novels", "textbook", "website", "websites", "site", "sites",
+    "domain", "platform", "platforms", "forum", "city", "cities", "town", "country", "countries",
+    "framework", "frameworks", "library", "libraries", "database", "databases", "app", "apps",
+    "software", "tool", "tools", "course", "courses", "university", "college", "degree",
+    "product", "products", "game", "games", "film", "movie", "album", "podcast", "newsletter",
+  ];
 
   if (includesWordAny(normalizedPair, wellKnownPeople)) return true;
   if (includesAny(normalizedPair, knownNonPersonHints)) return false;
+  if (includesWordAny(normalizedQuery, nonPersonTopicTerms)) return false;
   return hasCapitalizedPair(rawA) && hasCapitalizedPair(rawB);
 };
 

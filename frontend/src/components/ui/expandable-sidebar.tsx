@@ -83,7 +83,7 @@ export const ExpandableSidebar = ({
           className={cn(
             "absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0b0a09]/95 p-2 backdrop-blur-xl",
             expanded && !pinned
-              ? "shadow-[0_24px_80px_rgba(0,0,0,.6),0_0_0_1px_rgba(251,146,60,.08)]"
+              ? "shadow-[0_24px_80px_rgba(0,0,0,.6),0_0_0_1px_rgba(253,224,71,.08)]"
               : "shadow-[0_24px_80px_rgba(0,0,0,.35)]",
           )}
         >
@@ -184,7 +184,7 @@ export const SidebarNavLink = ({ to, end, label, icon: Icon }: SidebarNavLinkPro
       {({ isActive }) => (
         <>
           {isActive && (
-            <span aria-hidden="true" className="absolute inset-0 rounded-xl border border-orange-400/15 bg-gradient-to-r from-orange-400/[0.12] to-rose-400/[0.06]" />
+            <span aria-hidden="true" className="absolute inset-0 rounded-xl border border-orange-400/15 bg-gradient-to-r from-orange-400/[0.12] to-amber-400/[0.06]" />
           )}
           <span aria-hidden="true" className="absolute inset-0 -translate-x-full bg-white/[0.05] transition-transform duration-300 ease-out group-hover:translate-x-0" />
           <Icon className="relative z-10 h-[18px] w-[18px] shrink-0" />

@@ -2,35 +2,155 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://sideby.ink/</loc>
-    <lastmod>2026-11-18T16:24:47.000Z</lastmod>
+    <lastmod>2026-12-06T07:33:50.396Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore</loc>
+    <lastmod>2026-12-06T07:50:41.091Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/cities</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/countries</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/frameworks</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/languages</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/databases</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/cloud-hosting</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/dev-tools</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/ai-models</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/ai-coding</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/websites</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/productivity</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/design-tools</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/ecommerce</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/crm-analytics</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/books</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/courses</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/universities</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/smartphones</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/laptops</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/tvs-displays</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/headphones-audio</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/cameras</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/cars-evs</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/gaming</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/protocols-security</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/methods</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/careers</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/explore/finance</loc>
+    <lastmod>2026-12-06T07:49:54.659Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/features</loc>
-    <lastmod>2026-11-19T13:58:08.000Z</lastmod>
+    <lastmod>2026-12-06T07:33:33.060Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/pricing</loc>
-    <lastmod>2026-11-19T13:58:08.000Z</lastmod>
+    <lastmod>2026-12-06T07:34:57.687Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/docs</loc>
-    <lastmod>2026-11-13T11:57:50.000Z</lastmod>
+    <lastmod>2026-12-06T07:33:39.539Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/ios</loc>
-    <lastmod>2026-11-19T13:58:08.000Z</lastmod>
+    <lastmod>2026-12-01T19:22:48.369Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/about</loc>
-    <lastmod>2026-11-18T16:51:31.000Z</lastmod>
+    <lastmod>2026-12-01T19:22:48.373Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/blog</loc>
-    <lastmod>2026-11-13T11:57:50.000Z</lastmod>
+    <lastmod>2026-12-01T19:22:48.367Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sideby.ink/changelog</loc>
+    <lastmod>2026-11-19T13:58:08.000Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/contact</loc>
-    <lastmod>2026-11-18T16:51:31.000Z</lastmod>
+    <lastmod>2026-12-01T19:22:48.366Z</lastmod>
   </url>
   <url>
     <loc>https://sideby.ink/legal/privacy</loc>
@@ -50,46 +170,6 @@
   </url>
   <url>
     <loc>https://sideby.ink/legal/security</loc>
-    <lastmod>2026-11-13T11:57:50.000Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/stripe-vs-paddle-mov8pm6i</loc>
-    <lastmod>2026-05-08T08:15:54.183Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/tesla-model-3-vs-bmw-i4</loc>
-    <lastmod>2026-05-04T19:52:16.221Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/berlin-vs-munich</loc>
-    <lastmod>2026-05-04T19:52:15.811Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/macbook-air-vs-thinkpad</loc>
-    <lastmod>2026-05-04T19:52:15.402Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/vercel-vs-netlify</loc>
-    <lastmod>2026-05-04T19:52:14.993Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/neon-vs-supabase</loc>
-    <lastmod>2026-05-04T19:52:14.607Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/supabase-vs-firebase-for-a-saas</loc>
-    <lastmod>2026-05-04T19:52:14.276Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/react-vs-vue-for-a-saas</loc>
-    <lastmod>2026-05-04T19:52:13.882Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/supabase-vs-firebase-2024</loc>
-    <lastmod>2026-05-04T19:22:58.514Z</lastmod>
-  </url>
-  <url>
-    <loc>https://sideby.ink/compare/react-vs-vue-2024</loc>
-    <lastmod>2026-05-04T19:22:58.116Z</lastmod>
+    <lastmod>2026-12-01T19:22:48.391Z</lastmod>
   </url>
 </urlset>

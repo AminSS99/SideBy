@@ -1,5 +1,7 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import InkOrbitFeatures from "@/components/ui/ink-orbit-features";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { brand } from "@/config/brand";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -22,6 +24,7 @@ import { BentoSpotlight } from "@/components/kokonutui/bento-spotlight";
 import { CardFlip } from "@/components/kokonutui/card-flip";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useT, type MessageKey } from "@/i18n";
+import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 
 const FEATURES = [
   { id: "research", icon: FileSearch, eyebrow: "mkt.features.f1.eyebrow", title: "mkt.features.f1.title", description: "mkt.features.f1.desc", proof: "mkt.features.f1.proof" },
@@ -43,6 +46,41 @@ const Features = () => {
   usePageTitle(t("mkt.features.pageTitle"));
   const pageRef = useRef<HTMLDivElement>(null);
 
+  const featuresSchema = useMemo(
+    () => ({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": `${brand.url}/features`,
+          url: `${brand.url}/features`,
+          name: t("mkt.features.pageTitle"),
+          description: t("mkt.features.body"),
+          isPartOf: { "@id": `${brand.url}/#website` },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${brand.url}/` },
+            { "@type": "ListItem", position: 2, name: "Features", item: `${brand.url}/features` },
+          ],
+        },
+        {
+          "@type": "ItemList",
+          name: t("mkt.features.sectionTitle"),
+          numberOfItems: FEATURES.length,
+          itemListElement: FEATURES.map((feature, idx) => ({
+            "@type": "ListItem",
+            position: idx + 1,
+            name: t(feature.title),
+            description: t(feature.description),
+          })),
+        },
+      ],
+    }),
+    [t],
+  );
+
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     gsap.timeline()
@@ -53,6 +91,7 @@ const Features = () => {
 
   return (
     <div ref={pageRef} className="relative min-h-screen overflow-hidden bg-[#070605] text-[#fdfbf7] selection:bg-orange-500/30">
+      <JsonLd id="jsonld-features" data={featuresSchema} />
       <div className="pointer-events-none fixed inset-0 opacity-[0.035] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
       <div className="pointer-events-none absolute -left-40 top-40 h-[440px] w-[440px] rounded-full bg-orange-500/10 blur-[130px]" />
       <div className="pointer-events-none absolute -right-48 top-[52rem] h-[500px] w-[500px] rounded-full bg-fuchsia-500/[0.07] blur-[150px]" />
@@ -62,13 +101,13 @@ const Features = () => {
         <header className="feat-header mx-auto max-w-5xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-orange-300/20 bg-orange-400/[0.08] px-3.5 py-2 text-[9px] font-bold uppercase tracking-[0.18em] text-orange-200"><Sparkles className="h-3.5 w-3.5" /> {t("mkt.features.badge")}</div>
           <h1 className="mt-6 font-serif text-5xl leading-[0.94] tracking-[-0.04em] text-[#fffaf1] sm:text-7xl">
-            {t("mkt.features.titleA")}{" "}<span className="bg-gradient-to-r from-orange-300 via-rose-300 to-fuchsia-300 bg-clip-text italic text-transparent">{t("mkt.features.titleAccent")}</span>
+            {t("mkt.features.titleA")}{" "}<span className="bg-gradient-to-r from-orange-300 via-amber-300 to-fuchsia-300 bg-clip-text italic text-transparent">{t("mkt.features.titleAccent")}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-7 text-white/50 sm:text-lg">
             {t("mkt.features.body")}
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link to="/" className="group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:brightness-110">{t("mkt.features.ctaTry")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+            <LiquidMetalButton to="/" size="lg" tone="gold" className="font-semibold">{t("mkt.features.ctaTry")} <ArrowRight className="transition-transform group-hover:translate-x-1" /></LiquidMetalButton>
             <Link to="/pricing" className="inline-flex min-h-[52px] items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-white/65 transition-colors hover:bg-white/[0.07] hover:text-white">{t("mkt.features.ctaPricing")}</Link>
           </div>
         </header>
@@ -121,7 +160,7 @@ const Features = () => {
                   </BentoSpotlight>
                 }
                 back={
-                  <article className="flex h-full flex-col justify-between rounded-[28px] border border-orange-300/25 bg-[radial-gradient(circle_at_15%_0%,rgba(249,115,22,.18),transparent_48%),radial-gradient(circle_at_90%_100%,rgba(244,63,94,.12),transparent_48%),#0c0b0a] p-5 sm:p-7">
+                  <article className="flex h-full flex-col justify-between rounded-[28px] border border-orange-300/25 bg-[radial-gradient(circle_at_15%_0%,rgba(250,204,21,.18),transparent_48%),radial-gradient(circle_at_90%_100%,rgba(245,158,11,.12),transparent_48%),#0c0b0a] p-5 sm:p-7">
                     <div>
                       <div className="flex items-center justify-between gap-3">
                         <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-500/10 px-3 py-1 text-[8px] font-bold uppercase tracking-[0.18em] text-orange-200">
@@ -154,11 +193,11 @@ const Features = () => {
           </div>
         </section>
 
-        <section className="relative mt-16 overflow-hidden rounded-[32px] border border-orange-300/15 bg-[radial-gradient(circle_at_15%_15%,rgba(249,115,22,.18),transparent_36%),radial-gradient(circle_at_90%_85%,rgba(217,70,239,.12),transparent_42%),#100c0a] p-6 text-center shadow-[0_35px_100px_-50px_rgba(249,115,22,.7)] sm:mt-24 sm:p-12">
+        <section className="relative mt-16 overflow-hidden rounded-[32px] border border-orange-300/15 bg-[radial-gradient(circle_at_15%_15%,rgba(250,204,21,.18),transparent_36%),radial-gradient(circle_at_90%_85%,rgba(168,162,158,.12),transparent_42%),#100c0a] p-6 text-center shadow-[0_35px_100px_-50px_rgba(250,204,21,.7)] sm:mt-24 sm:p-12">
           <GitCompareArrows className="mx-auto h-7 w-7 text-orange-300" />
           <h2 className="mx-auto mt-5 max-w-3xl font-serif text-4xl leading-tight text-white sm:text-6xl">{t("mkt.features.ctaFinalTitle")}</h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-white/50 sm:text-base">{t("mkt.features.ctaFinalBody")}</p>
-          <Link to="/auth/sign-up" className="group mt-7 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-white px-6 text-[10px] font-bold uppercase tracking-[0.16em] text-black transition hover:brightness-105">{t("mkt.features.ctaStart")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></Link>
+          <LiquidMetalButton to="/auth/sign-up" size="lg" className="mt-7 font-semibold">{t("mkt.features.ctaStart")} <ArrowRight className="transition-transform group-hover:translate-x-1" /></LiquidMetalButton>
         </section>
 
         <section className="mx-auto mt-12 grid max-w-4xl grid-cols-3 gap-2 sm:gap-4">

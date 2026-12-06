@@ -12,6 +12,9 @@ export default defineConfig({
     },
   },
   test: {
+    // Bound parallel transforms so local/CI checks do not exhaust memory or
+    // time out module imports while a production build is also running.
+    maxWorkers: process.env.CI ? 2 : 4,
     exclude: ["e2e/**", "node_modules/**"],
   },
 });

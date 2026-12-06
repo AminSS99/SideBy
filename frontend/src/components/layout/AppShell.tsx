@@ -1,14 +1,15 @@
 import React, { useRef, useState, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { motion } from "framer-motion";
+import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
+import { ResearchIsland } from "@/components/layout/ResearchIsland";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   GitCompareArrows, Layers3, FolderKanban, Settings,
-  LogOut, MessageSquare, Microscope, Database, Activity, CreditCard,
-  Search, Terminal, Users, Menu, X, ChevronDown, Clock3, Orbit
+  LogOut, Microscope, Database, Activity, CreditCard,
+  Search, Terminal, Users, Menu, X, ChevronDown, Clock3, Orbit,
+  Bell, FolderOpen, Gauge, Layers, BookOpen, SlidersHorizontal
 } from "@/components/icons";
+import { NotificationBell } from "@/components/Studio/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { brand } from "@/config/brand";
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,8 +39,13 @@ const primaryNavItems: NavItem[] = [
 ];
 
 const advancedNavItems: NavItem[] = [
+  { to: "/app/library", label: "st.nav.library", icon: BookOpen },
+  { to: "/app/collections", label: "st.nav.collections", icon: FolderOpen },
+  { to: "/app/templates", label: "st.nav.templates", icon: Layers },
+  { to: "/app/alerts", label: "st.nav.alerts", icon: Bell },
+  { to: "/app/preferences", label: "st.nav.preferences", icon: SlidersHorizontal },
+  { to: "/app/credits", label: "st.nav.credits", icon: Gauge },
   { to: "/app/ecosystem", label: "app.nav.ecosystem", icon: Orbit },
-  { to: "/app/chat", label: "app.nav.chat", icon: MessageSquare },
   { to: "/app/research", label: "app.nav.research", icon: Microscope },
   { to: "/app/prompts", label: "app.nav.prompts", icon: Terminal },
   { to: "/app/analytics", label: "app.nav.analytics", icon: Activity },
@@ -102,34 +108,6 @@ const AppShell = () => {
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
-
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out", clearProps: "transform" } });
-
-      tl.from(".shell-header", {
-        y: -12,
-        duration: 0.5,
-      })
-      .from(".shell-sidebar", {
-        x: -14,
-        duration: 0.55,
-      }, "-=0.4")
-      .from(".shell-main", {
-        y: 14,
-        duration: 0.55,
-      }, "-=0.45")
-      .from(".shell-bottom-nav", {
-        y: 24,
-        duration: 0.55,
-        ease: "power3.out",
-      }, "-=0.45");
-    });
-
-    return () => mm.revert();
-  }, { scope: shellRef });
-
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -145,8 +123,8 @@ const AppShell = () => {
   }
 
   return (
-    <div ref={shellRef} className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#070605] text-white selection:bg-orange-500/30">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_10%_5%,rgba(249,115,22,.10),transparent_28%),radial-gradient(circle_at_90%_85%,rgba(217,70,239,.055),transparent_32%)]" />
+    <div ref={shellRef} className="relative flex min-h-screen flex-col overflow-x-clip bg-[#070605] text-white selection:bg-orange-500/30">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_10%_5%,rgba(250,204,21,.10),transparent_28%),radial-gradient(circle_at_90%_85%,rgba(168,162,158,.055),transparent_32%)]" />
       <CommandMenu open={commandOpen} setOpen={setCommandOpen} />
 
       <Dialog.Root open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
@@ -273,6 +251,7 @@ const AppShell = () => {
 
             <div className="flex items-center gap-3">
               <LanguageSwitcher className="hidden sm:block" />
+              <NotificationBell />
               <button
                 onClick={() => setCommandOpen(true)}
                 aria-label={t("app.nav.openSearch")}
@@ -344,114 +323,25 @@ const AppShell = () => {
         </main>
       </div>
 
-      {/* Floating PWA Mobile Bottom Navigation */}
-      <nav aria-label={t("app.nav.appNav")} className="shell-bottom-nav fixed bottom-[max(.75rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex h-[68px] w-[calc(100%-1.5rem)] max-w-[430px] -translate-x-1/2 items-center justify-around rounded-2xl border border-white/[0.12] bg-[#0a0908]/95 px-1.5 shadow-[0_18px_55px_rgba(0,0,0,.7)] backdrop-blur-2xl lg:hidden">
-        <NavLink
-          to="/app/comparisons"
-          className={({ isActive }) =>
-            `relative flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-              isActive ? "text-orange-300" : "text-white/60 hover:text-white"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <motion.div
-                  layoutId="mobile-bottom-nav-active"
-                  className="absolute inset-0.5 -z-10 rounded-xl border border-orange-400/25 bg-gradient-to-b from-orange-400/[0.14] to-rose-400/[0.05] shadow-[0_2px_12px_rgba(249,115,22,.18)]"
-                  initial={false}
-                  transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                />
-              )}
-              <GitCompareArrows className="h-5 w-5" />
-              <span>{t("app.nav.compare")}</span>
-            </>
-          )}
-        </NavLink>
+      <ResearchIsland />
 
-        <NavLink
-          to="/app"
-          end
-          className={({ isActive }) =>
-            `relative flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-              isActive ? "text-orange-300" : "text-white/60 hover:text-white"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <motion.div
-                  layoutId="mobile-bottom-nav-active"
-                  className="absolute inset-0.5 -z-10 rounded-xl border border-orange-400/25 bg-gradient-to-b from-orange-400/[0.14] to-rose-400/[0.05] shadow-[0_2px_12px_rgba(249,115,22,.18)]"
-                  initial={false}
-                  transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                />
-              )}
-              <Clock3 className="h-5 w-5" />
-              <span>{t("app.nav.history")}</span>
-            </>
-          )}
-        </NavLink>
-
-        <NavLink
-          to="/app/uploads"
-          className={({ isActive }) =>
-            `relative flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-              isActive ? "text-orange-300" : "text-white/60 hover:text-white"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <motion.div
-                  layoutId="mobile-bottom-nav-active"
-                  className="absolute inset-0.5 -z-10 rounded-xl border border-orange-400/25 bg-gradient-to-b from-orange-400/[0.14] to-rose-400/[0.05] shadow-[0_2px_12px_rgba(249,115,22,.18)]"
-                  initial={false}
-                  transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                />
-              )}
-              <Database className="h-5 w-5" />
-              <span>{t("app.nav.sources")}</span>
-            </>
-          )}
-        </NavLink>
-
-        <NavLink
-          to="/app/team"
-          className={({ isActive }) =>
-            `relative flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
-              isActive ? "text-orange-300" : "text-white/60 hover:text-white"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              {isActive && (
-                <motion.div
-                  layoutId="mobile-bottom-nav-active"
-                  className="absolute inset-0.5 -z-10 rounded-xl border border-orange-400/25 bg-gradient-to-b from-orange-400/[0.14] to-rose-400/[0.05] shadow-[0_2px_12px_rgba(249,115,22,.18)]"
-                  initial={false}
-                  transition={{ type: "spring", stiffness: 380, damping: 28 }}
-                />
-              )}
-              <Users className="h-5 w-5" />
-              <span>{t("app.nav.team")}</span>
-            </>
-          )}
-        </NavLink>
-
-        <button
-          onClick={() => setMobileMenuOpen(true)}
-          aria-label={t("app.nav.moreAria")}
-          className="flex min-h-12 min-w-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-white/60 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 active:scale-95"
-        >
-          <Menu className="h-5 w-5" />
-          <span>{t("app.nav.more")}</span>
-        </button>
-      </nav>
+      <BottomNavBar
+        stickyBottom
+        ariaLabel={t("app.nav.appNav")}
+        className="shell-bottom-nav lg:hidden"
+        activeIndex={(() => {
+          const index = primaryNavItems.slice(0, 4).findIndex((item) =>
+            item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
+          );
+          return index < 0 ? 4 : index;
+        })()}
+        items={[
+          ...primaryNavItems.slice(0, 4).map((item) => ({
+            label: t(item.label), icon: item.icon, to: item.to,
+          })),
+          { label: t("app.nav.more"), ariaLabel: t("app.nav.moreAria"), icon: Menu, onClick: () => setMobileMenuOpen(true) },
+        ]}
+      />
     </div>
   );
 };

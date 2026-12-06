@@ -142,7 +142,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid search query."
+          ? error.issues[0]?.message || "Invalid search query."
           : error instanceof Error ? error.message : "Unable to search comparisons.",
       },
       status,

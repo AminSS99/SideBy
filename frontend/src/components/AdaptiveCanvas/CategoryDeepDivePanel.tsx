@@ -164,7 +164,7 @@ export const CategoryDeepDivePanel: React.FC<CategoryDeepDivePanelProps> = ({
                       <div className="flex items-center gap-2 border-b border-white/10 pb-2">
                         <div
                           className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white"
-                          style={{ backgroundColor: entities.a.hex || "#ea580c" }}
+                          style={{ backgroundColor: entities.a.hex || "#ca8a04" }}
                         >
                           {entities.a.mark}
                         </div>

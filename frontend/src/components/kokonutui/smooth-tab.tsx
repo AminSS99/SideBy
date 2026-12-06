@@ -164,7 +164,7 @@ export function SmoothTab<T extends string>({
                   layoutId={pillLayoutId}
                   transition={SPRING_TRANSITION}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-orange-300/25 bg-gradient-to-r from-orange-500 to-rose-500 shadow-[0_10px_24px_rgba(249,115,22,.22)]"
+                  className="pointer-events-none absolute inset-0 rounded-xl border border-orange-300/25 bg-gradient-to-r from-orange-500 to-amber-500 shadow-[0_10px_24px_rgba(250,204,21,.22)]"
                 />
               )}
 
@@ -173,7 +173,7 @@ export function SmoothTab<T extends string>({
                   layoutId={pillLayoutId}
                   transition={SPRING_TRANSITION}
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-orange-300/25 bg-gradient-to-r from-orange-500/20 via-rose-500/15 to-amber-400/10 shadow-[inset_0_1px_0_rgba(255,250,241,.1)]"
+                  className="pointer-events-none absolute inset-0 rounded-xl border border-orange-300/25 bg-gradient-to-r from-orange-500/20 via-amber-500/15 to-amber-400/10 shadow-[inset_0_1px_0_rgba(255,250,241,.1)]"
                 />
               )}
 
@@ -189,7 +189,7 @@ export function SmoothTab<T extends string>({
                     layoutId={pillLayoutId}
                     transition={SPRING_TRANSITION}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-orange-400 via-amber-300 to-rose-400"
+                    className="pointer-events-none absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-gradient-to-r from-orange-400 via-amber-300 to-amber-400"
                   />
                 </>
               )}

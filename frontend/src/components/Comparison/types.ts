@@ -77,6 +77,7 @@ export type FollowUpEvidence = {
 };
 
 export type ComparisonData = {
+  benchmarks?: import("@/lib/ai-benchmarks").ComparisonBenchmarks;
   provenance?: "researched" | "illustrative";
   slug: string;
   query: string;

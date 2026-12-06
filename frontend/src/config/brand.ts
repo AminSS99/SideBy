@@ -14,11 +14,11 @@ export const brand = {
 } as const;
 
 export const colors = {
-  primary: "#ea580c",
-  primaryHex: "#ea580c",
+  primary: "#ca8a04",
+  primaryHex: "#ca8a04",
   secondary: "#0891b2",
   secondaryHex: "#0891b2",
-  entityA: "#ea580c",
+  entityA: "#ca8a04",
   entityAGradient: "from-orange-500 to-red-700",
   entityB: "#0891b2",
   entityBGradient: "from-cyan-500 to-blue-700",

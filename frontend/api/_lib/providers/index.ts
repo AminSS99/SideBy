@@ -2,6 +2,7 @@
  * AI Provider Registry
  * Supports DeepSeek, Azure OpenAI / Azure AI Foundry, and OpenRouter with automatic failover.
  */
+import { JobBudgetExceededError } from "../job-limits.js";
 import { z } from "zod";
 import { AzureOpenAIAdapter, isAzureOpenAIConfigured } from "./azure.js";
 import { DeepSeekAdapter } from "./deepseek.js";
@@ -68,6 +69,7 @@ export class FailoverAIProvider implements AIProvider {
       try {
         return await candidate.generateObject(messages, schema, options);
       } catch (error) {
+        if (error instanceof JobBudgetExceededError) throw error;
         lastError = error;
         if (i + 1 < this.providers.length) {
           logger.warn("Primary AI provider failed during generateObject; failing over", {
@@ -91,6 +93,7 @@ export class FailoverAIProvider implements AIProvider {
       try {
         return await candidate.generateText(messages, options);
       } catch (error) {
+        if (error instanceof JobBudgetExceededError) throw error;
         lastError = error;
         if (i + 1 < this.providers.length) {
           logger.warn("Primary AI provider failed during generateText; failing over", {

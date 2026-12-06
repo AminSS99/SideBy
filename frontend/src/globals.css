@@ -26,8 +26,8 @@
     --popover-foreground: 40 20% 95%;
     
     /* Copper/Amber primary */
-    --primary: 25 95% 45%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 48 96% 53%;
+    --primary-foreground: 40 10% 6%;
     
     /* Cyan/Teal secondary */
     --secondary: 190 90% 40%;
@@ -45,7 +45,7 @@
     /* Sharp, crisp borders */
     --border: 30 5% 15%;
     --input: 30 5% 15%;
-    --ring: 25 95% 45%;
+    --ring: 48 96% 53%;
     
     --radius: 0.875rem;
 
@@ -66,8 +66,8 @@
     --card-foreground: 40 20% 95%;
     --popover: 30 10% 6%;
     --popover-foreground: 40 20% 95%;
-    --primary: 25 95% 45%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 48 96% 53%;
+    --primary-foreground: 40 10% 6%;
     --secondary: 190 90% 40%;
     --secondary-foreground: 0 0% 100%;
     --muted: 30 10% 12%;
@@ -78,7 +78,7 @@
     --destructive-foreground: 40 20% 95%;
     --border: 30 5% 15%;
     --input: 30 5% 15%;
-    --ring: 25 95% 45%;
+    --ring: 48 96% 53%;
   }
 }
 
@@ -167,8 +167,8 @@
     transition: all 0.2s ease-in-out !important;
   }
   .clerk-input:focus {
-    border-color: rgba(249, 115, 22, 0.5) !important;
-    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.15) !important;
+    border-color: rgba(250,204,21, 0.5) !important;
+    box-shadow: 0 0 0 2px rgba(250,204,21, 0.15) !important;
     background-color: #09090b !important;
   }
   .clerk-auth-scope .cl-rootBox,
@@ -254,8 +254,8 @@
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.38),
       inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-      inset 0 -8px 20px rgba(249, 115, 22, 0.055),
-      0 14px 34px -16px rgba(249, 115, 22, 0.45),
+      inset 0 -8px 20px rgba(250,204,21, 0.055),
+      0 14px 34px -16px rgba(250,204,21, 0.45),
       0 1px 0 rgba(255, 255, 255, 0.1) !important;
     opacity: 1 !important;
   }
@@ -271,12 +271,12 @@
       0 4px 12px -8px rgba(0, 0, 0, 0.9) !important;
   }
   .clerk-primary-btn:focus-visible {
-    outline: 2px solid rgba(251, 146, 60, 0.78) !important;
+    outline: 2px solid rgba(253,224,71, 0.78) !important;
     outline-offset: 4px !important;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.3),
-      0 0 0 4px rgba(249, 115, 22, 0.14),
-      0 12px 30px -16px rgba(249, 115, 22, 0.5) !important;
+      0 0 0 4px rgba(250,204,21, 0.14),
+      0 12px 30px -16px rgba(250,204,21, 0.5) !important;
   }
   .clerk-primary-btn:disabled {
     cursor: not-allowed !important;
@@ -307,8 +307,63 @@
 /* Mobile & PWA Custom Enhancements */
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-height) + var(--sat) + 1.5rem);
   -webkit-tap-highlight-color: transparent;
   color-scheme: dark;
+}
+@media (max-width: 1023px) {
+  html {
+    scroll-padding-bottom: calc(var(--bottom-overlay-clearance) + 1rem);
+  }
+}
+
+/* Anchor search before focusing the input. A centered, scaling dialog moves
+   abruptly when the mobile keyboard reduces the available viewport. */
+.sideby-command-dialog {
+  top: max(1rem, env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+}
+.sideby-command-dialog[data-state="open"] {
+  animation: sideby-search-enter 160ms ease-out;
+}
+@media (max-width: 767px) {
+  body:has(.sideby-bottom-nav) .sideby-bottom-notices {
+    bottom: var(--bottom-overlay-clearance);
+    max-height: calc(100dvh - var(--bottom-overlay-clearance) - 2rem);
+  }
+}
+.sideby-command-dialog[data-state="closed"] {
+  animation: sideby-search-exit 120ms ease-in;
+}
+.sideby-command-dialog > button {
+  top: .375rem;
+  right: .375rem;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.sideby-command-dialog [cmdk-input]:focus-visible {
+  outline: none;
+}
+.sideby-command-dialog [cmdk-input-wrapper]:focus-within {
+  box-shadow: inset 0 -2px rgb(251 146 60 / .65);
+}
+@media (min-width: 640px) {
+  .sideby-command-dialog { top: min(14vh, 7rem); }
+}
+@keyframes sideby-search-enter {
+  from { opacity: 0; translate: 0 -4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes sideby-search-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sideby-command-dialog,
+  .sideby-command-dialog[data-state="open"],
+  .sideby-command-dialog[data-state="closed"] { animation: none; }
 }
 
 button,
@@ -361,7 +416,7 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid rgba(251, 146, 60, 0.9);
+  outline: 2px solid rgba(253,224,71, 0.9);
   outline-offset: 3px;
 }
 
@@ -584,3 +639,51 @@ select {
   bottom: auto !important;
   transform: translateY(-50%) !important;
 }
+
+/* ===== Liquid metal button (components/ui/liquid-metal-button.tsx) ===== */
+/* Chrome rim shown before / without WebGL; the shader canvas paints over it. */
+.liquid-metal__rim {
+  background:
+    conic-gradient(from 210deg at 50% 50%, #3a3a3a, #f4f4f2 12%, #6b6b6b 24%, #1c1c1c 36%, #d9d9d6 50%, #4a4a4a 62%, #f7f7f5 76%, #2a2a2a 88%, #3a3a3a);
+}
+.liquid-metal[data-tone="gold"] .liquid-metal__rim {
+  background:
+    conic-gradient(from 210deg at 50% 50%, #3b2f07, #fff3b0 12%, #a37f12 24%, #241c04 36%, #fde047 50%, #5c4708 62%, #fff7c7 76%, #2e2405 88%, #3b2f07);
+}
+.liquid-metal__ripple {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 70%);
+  animation: liquid-metal-ripple 0.6s ease-out forwards;
+}
+@keyframes liquid-metal-ripple {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.6; }
+  100% { transform: translate(-50%, -50%) scale(4); opacity: 0; }
+}
+
+/* Hero wordmark: Bodoni Moda italic 500 (SIL OFL), subset to the letters of "SideBy" (~2 KB). */
+@font-face {
+  font-family: "SideBy Wordmark";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-sideby.woff2") format("woff2");
+  unicode-range: U+42, U+53, U+64-65, U+69, U+79;
+}
+
+/* Hero live comparison (components/landing/HeroLiveComparison.tsx) */
+.live-swap { animation: live-fade 0.45s ease-out both; }
+.live-bar {
+  transform-origin: var(--live-origin, left);
+  animation: live-grow 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) var(--live-delay, 0ms) both;
+}
+.live-score { animation: live-fade 0.4s ease-out var(--live-delay, 0ms) both; }
+.live-verdict { animation: live-fade 0.5s ease-out 0.75s both; }
+@keyframes live-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes live-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .live-swap, .live-bar, .live-score, .live-verdict { animation: none; }
+}
+
+/* Word-by-word text reveal (components/ui/reveal-text.tsx) */
+.reveal-word { display: inline; animation: reveal-word 0.45s ease-out both; }
+@keyframes reveal-word { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
+@media (prefers-reduced-motion: reduce) { .reveal-word { animation: none; } }

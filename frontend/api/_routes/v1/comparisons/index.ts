@@ -84,7 +84,7 @@ export default async function handler(
     if (error instanceof z.ZodError) {
       return sendJson(
         response,
-        { error: error.errors[0]?.message || "Invalid request body." },
+        { error: error.issues[0]?.message || "Invalid request body." },
         400,
       );
     }

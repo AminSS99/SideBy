@@ -17,7 +17,7 @@ const ReverseProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#050505] text-white">
         <div className="text-center">
-          <p className="text-sm uppercase tracking-[0.3em] text-white/40">
+          <p className="text-sm uppercase tracking-[0.3em] text-white/70">
             {brand.productName}
           </p>
           <p className="mt-3 text-lg text-white/70">Checking your session...</p>

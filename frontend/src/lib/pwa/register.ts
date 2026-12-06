@@ -181,6 +181,7 @@ export class PwaUpdateStore {
   updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null;
   private dirtyCheckers = new Set<() => boolean>();
   private draftSavers = new Set<DraftSaver>();
+  private updateInFlight: Promise<boolean> | null = null;
 
   onNeedRefresh(listener: PwaListener): () => void {
     this.needRefreshListeners.add(listener);
@@ -408,20 +409,33 @@ export class PwaUpdateStore {
    * controller handoff first keeps the update deterministic; on timeout the
    * reload still proceeds so the UI is never stuck on a spinner.
    */
-  private async activateAndReload(): Promise<boolean> {
+  private activateAndReload(): Promise<boolean> {
+    if (this.updateInFlight) return this.updateInFlight;
+    this.updateInFlight = this.performUpdate().finally(() => {
+      this.updateInFlight = null;
+    });
+    return this.updateInFlight;
+  }
+
+  private async performUpdate(): Promise<boolean> {
+    // Subscribe before posting SKIP_WAITING: a fast worker may take control
+    // before the activation promise resolves. Abort removes this listener
+    // and its timer if activation fails, so a later retry starts cleanly.
+    const handoff = new AbortController();
+    const controllerReady = waitForNewController(30_000, handoff.signal).catch((error: unknown) => {
+      console.warn("Update handoff timed out; reloading anyway.", error);
+    });
     try {
       await this.updateServiceWorker!(true);
+      await controllerReady;
+      reloadPage();
+      return true;
     } catch (error) {
       console.error("Failed to apply service worker update:", error);
       return false;
+    } finally {
+      handoff.abort();
     }
-    try {
-      await waitForNewController(30_000);
-    } catch (error) {
-      console.warn("Update handoff timed out; reloading anyway.", error);
-    }
-    reloadPage();
-    return true;
   }
 
   /**
@@ -430,6 +444,7 @@ export class PwaUpdateStore {
    * explicit discard instead of silently losing work.
    */
   async applyUpdate(): Promise<boolean> {
+    if (this.updateInFlight) return this.updateInFlight;
     const saveResult = this.saveAllDrafts();
     if (!saveResult.ok && this.isDirty()) {
       console.warn("Update deferred: draft preservation failed.", saveResult.failed);

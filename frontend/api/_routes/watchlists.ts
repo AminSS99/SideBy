@@ -28,7 +28,7 @@ const WatchlistSchema = z.object({
   query: z.string().trim().min(1).max(800),
   cadence: z.enum(["daily", "weekly", "monthly"]).default("weekly"),
   alertThreshold: z.number().min(0.01).max(1).default(0.1),
-  channels: z.record(z.unknown()).default({}),
+  channels: z.record(z.string(), z.unknown()).default({}),
 });
 
 const UpdateWatchlistSchema = z.object({
@@ -168,7 +168,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to manage watchlists.",
       },
       status,

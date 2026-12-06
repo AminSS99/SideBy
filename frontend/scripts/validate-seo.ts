@@ -8,12 +8,18 @@ const read = (relativePath: string) =>
   readFile(path.join(projectRoot, relativePath), "utf8");
 
 const sitemap = await read("public/sitemap.xml");
+const robotsTxt = await read("public/robots.txt");
+const llmsTxt = await read("public/llms.txt");
 const indexHtml = await read("index.html");
 const manifest = sideByManifest;
 const vercel = JSON.parse(await read("vercel.json")) as {
   headers?: Array<{
     source?: string;
     headers?: Array<{ key?: string; value?: string }>;
+  }>;
+  rewrites?: Array<{
+    source?: string;
+    destination?: string;
   }>;
 };
 
@@ -78,6 +84,26 @@ if (!sitemapMime?.startsWith("application/xml")) {
   fail(`sitemap.xml MIME type is ${sitemapMime ?? "not configured"}`);
 }
 
+if (!robotsTxt.includes("Sitemap: https://sideby.ink/sitemap.xml")) {
+  fail("robots.txt is missing the canonical Sitemap directive");
+}
+if (!robotsTxt.includes("Disallow: /app/") || !robotsTxt.includes("Disallow: /api/")) {
+  fail("robots.txt must disallow private /app/ and /api/ routes");
+}
+if (llmsTxt.trim().length < 200 || !llmsTxt.includes("https://sideby.ink/")) {
+  fail("public/llms.txt is missing or incomplete");
+}
+
+const llmsHeaders = vercel.headers?.find((rule) => rule.source === "/llms.txt")?.headers;
+const llmsMime = llmsHeaders?.find((header) => header.key?.toLowerCase() === "content-type")?.value;
+if (!llmsMime?.startsWith("text/plain")) {
+  fail(`llms.txt MIME type is ${llmsMime ?? "not configured"}`);
+}
+const spaCatchAll = vercel.rewrites?.find((rule) => rule.destination === "/spa-shell.html")?.source ?? "";
+if (!spaCatchAll.includes("llms\\.txt")) {
+  fail("vercel.json SPA catch-all must exclude llms.txt");
+}
+
 console.log(
-  `SEO validation passed: ${urls.length} sitemap URLs, favicon and generated manifest assets, and MIME headers.`,
+  `SEO validation passed: ${urls.length} sitemap URLs, llms.txt, robots.txt, favicon and generated manifest assets, and MIME headers.`,
 );

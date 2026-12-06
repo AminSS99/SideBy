@@ -18,8 +18,6 @@ import {
   SlidersHorizontal,
   Webhook
 } from "@/components/icons";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import type { WorkspaceRecord } from "@/contexts/WorkspaceContext";
@@ -91,14 +89,6 @@ const SettingsPage = () => {
     }
   }, [activeTab, searchParams, setSearchParams]);
 
-  useGSAP(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".set-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".set-nav", { x: -20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6")
-      .from(".set-content", { y: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6");
-  }, { scope: containerRef });
-
   return (
     <div ref={containerRef} className="space-y-8 max-w-6xl">
       <div className="set-header">
@@ -125,7 +115,7 @@ const SettingsPage = () => {
               className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-bold uppercase tracking-widest rounded-sm transition-all ${
                 activeTab === tab.id
                   ? "bg-orange-500/10 text-orange-400 border border-orange-500/20"
-                  : "text-[#fdfbf7]/50 hover:bg-[#111] hover:text-[#fdfbf7] border border-transparent"
+                  : "text-[#fdfbf7]/60 hover:bg-[#111] hover:text-[#fdfbf7] border border-transparent"
               }`}
             >
               <tab.icon className="h-4 w-4" />
@@ -145,7 +135,7 @@ const SettingsPage = () => {
         </div>
       </div>
 
-      <div className="mt-12 pt-6 border-t border-[#1f1f1f] text-center text-xs text-[#fdfbf7]/30">
+      <div className="mt-12 pt-6 border-t border-[#1f1f1f] text-center text-xs text-[#fdfbf7]/60">
         <a href="https://sideby.ink" target="_blank" rel="noopener noreferrer" className="hover:text-orange-400 transition-colors">
           {t("settings.footer.madeBy")}
         </a>
@@ -183,11 +173,11 @@ const GeneralSettings = ({ workspace }: { workspace: WorkspaceRecord | null }) =
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-8">
       <GlowCard className="p-8">
         <div className="mb-5">
           <h2 className="font-serif text-2xl text-[#fdfbf7]">{t("settings.language.title")}</h2>
-          <p className="mt-1 text-sm text-[#fdfbf7]/50">{t("settings.language.description")}</p>
+          <p className="mt-1 text-sm text-[#fdfbf7]/60">{t("settings.language.description")}</p>
         </div>
         <LanguageSwitcher variant="list" />
       </GlowCard>
@@ -197,21 +187,23 @@ const GeneralSettings = ({ workspace }: { workspace: WorkspaceRecord | null }) =
           {t("settings.general.profileTitle")}
         </h2>
         <div className="space-y-6 max-w-xl">
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("settings.general.workspaceName")}</label>
+          <div className="space-y-2 scroll-mt-28">
+            <label htmlFor="settings-workspace-name" className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("settings.general.workspaceName")}</label>
             <input 
+              id="settings-workspace-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
               className="w-full rounded-sm border border-[#333] bg-[#0c0b0a] px-4 py-3 text-sm text-[#fdfbf7] outline-none transition-colors focus:border-orange-500 focus:ring-1 focus:ring-orange-500/50"
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("settings.general.urlSlug")}</label>
+          <div className="space-y-2 scroll-mt-28">
+            <label htmlFor="settings-workspace-slug" className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">{t("settings.general.urlSlug")}</label>
             <div className="flex rounded-sm border border-[#333] bg-[#0c0b0a] overflow-hidden focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500/50 transition-all">
-              <span className="flex items-center px-4 bg-[#111] border-r border-[#333] text-sm text-[#fdfbf7]/40">
+              <span className="flex items-center px-4 bg-[#111] border-r border-[#333] text-sm text-[#fdfbf7]/60">
                 sideby.ink/
               </span>
               <input 
+                id="settings-workspace-slug"
                 value={slug}
                 onChange={(event) => setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
                 className="w-full bg-transparent px-4 py-3 text-sm text-[#fdfbf7] outline-none"
@@ -235,14 +227,14 @@ const GeneralSettings = ({ workspace }: { workspace: WorkspaceRecord | null }) =
           <AlertTriangle className="h-5 w-5" />
           {t("settings.general.dangerTitle")}
         </h2>
-        <p className="text-sm text-red-400/70 mb-6 leading-relaxed max-w-2xl">
+        <p className="text-sm text-red-300 mb-6 leading-relaxed max-w-2xl">
           {t("settings.general.dangerDesc")}
         </p>
         <button
           onClick={() => toast.warning(t("settings.general.deleteLocked"), {
             description: t("settings.general.deleteLockedDesc"),
           })}
-          className="flex items-center gap-2 rounded-sm border border-red-500/40 bg-red-500/10 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-red-400 transition-colors hover:bg-red-500/20"
+          className="flex items-center gap-2 rounded-sm border border-red-500/40 bg-red-500/10 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-red-300 transition-colors hover:bg-red-500/20"
         >
           <Trash2 className="h-3.5 w-3.5" />
           {t("settings.general.deleteWorkspace")}
@@ -340,7 +332,7 @@ const PreferenceSettings = ({ workspaceId }: { workspaceId?: string }) => {
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       <GlowCard className="p-8">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">
           <Bell className="h-5 w-5 text-orange-400" />
@@ -358,7 +350,7 @@ const PreferenceSettings = ({ workspaceId }: { workspaceId?: string }) => {
             >
               <span>
                 <span className="block text-sm font-bold text-[#fdfbf7]">{title}</span>
-                <span className="mt-1 block text-xs text-[#fdfbf7]/45">{desc}</span>
+                <span className="mt-1 block text-xs text-[#fdfbf7]/60">{desc}</span>
               </span>
               <span className={`relative h-6 w-11 rounded-full border transition-colors ${preferences[key] ? "border-emerald-500/40 bg-emerald-500/20" : "border-[#444] bg-[#111]"}`}>
                 <span className={`absolute top-1 h-4 w-4 rounded-full bg-[#fdfbf7] transition-transform ${preferences[key] ? "translate-x-5" : "translate-x-1"}`} />
@@ -378,6 +370,7 @@ const PreferenceSettings = ({ workspaceId }: { workspaceId?: string }) => {
             <button
               key={visibility}
               type="button"
+              aria-pressed={preferences.defaultVisibility === visibility}
               onClick={() => {
                 update({ ...preferences, defaultVisibility: visibility });
                 toast.success(t(visibility === "private" ? "settings.preferences.privateSelected" : "settings.preferences.publicSelected"));
@@ -391,7 +384,7 @@ const PreferenceSettings = ({ workspaceId }: { workspaceId?: string }) => {
               <p className="text-sm font-bold capitalize text-[#fdfbf7]">
                 {t(visibility === "private" ? "settings.preferences.visibility.private.title" : "settings.preferences.visibility.public.title")}
               </p>
-              <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/45">
+              <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">
                 {t(visibility === "private" ? "settings.preferences.visibility.private.desc" : "settings.preferences.visibility.public.desc")}
               </p>
             </button>
@@ -421,15 +414,15 @@ const ProviderSettings = () => {
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-8">
         <h2 className="font-serif text-2xl text-[#fdfbf7] mb-2">
           {t("settings.providers.title")}
         </h2>
-        <p className="text-sm text-[#fdfbf7]/50 mb-4 max-w-2xl leading-relaxed">
+        <p className="text-sm text-[#fdfbf7]/60 mb-4 max-w-2xl leading-relaxed">
           {t("settings.providers.subtitle")}
         </p>
-        <div role="note" className="mb-8 flex items-start gap-3 rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4 text-xs leading-relaxed text-[#fdfbf7]/55">
+        <div role="note" className="mb-8 flex items-start gap-3 rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4 text-xs leading-relaxed text-[#fdfbf7]/60">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>{t("settings.providers.sessionNote")}</p>
         </div>
@@ -444,11 +437,11 @@ const ProviderSettings = () => {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-serif text-lg text-[#fdfbf7]">{p.name}</h3>
-                    <span className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-mono text-[#fdfbf7]/40 border border-[#333]">
+                    <span className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[9px] font-mono text-[#fdfbf7]/60 border border-[#333]">
                       {p.model}
                     </span>
                   </div>
-                  <p className="text-xs text-[#fdfbf7]/40 mt-1">{t(p.descKey)}</p>
+                  <p className="text-xs text-[#fdfbf7]/60 mt-1">{t(p.descKey)}</p>
                 </div>
               </div>
 
@@ -458,7 +451,7 @@ const ProviderSettings = () => {
                     <Check className="h-3 w-3" aria-hidden="true" /> {t("settings.providers.connected")}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#161616] px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+                  <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#161616] px-3 py-1.5 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                     {t("dash.stat.missing")} · <code className="font-mono normal-case text-[#fdfbf7]/70">{p.envVar}</code>
                   </span>
                 )}
@@ -466,7 +459,7 @@ const ProviderSettings = () => {
                   type="button"
                   aria-label={t("settings.providers.routingToastTitle", { provider: p.name })}
                   onClick={() => toast.info(t("settings.providers.routingToastTitle", { provider: p.name }), { description: t("settings.providers.routingToastDesc", { model: p.model }) })}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/30 hover:text-[#fdfbf7] transition-colors rounded-sm border border-transparent hover:border-[#333] hover:bg-[#1a1a1a]"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/60 hover:text-[#fdfbf7] transition-colors rounded-sm border border-transparent hover:border-[#333] hover:bg-[#1a1a1a]"
                 >
                   <Settings2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -536,12 +529,12 @@ const ApiKeysSettings = ({ workspaceId }: { workspaceId?: string }) => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6">
       <GlowCard className="p-8" glowColor="rgba(8, 145, 178, 0.15)">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2a2a2a] pb-6 mb-6">
           <div>
             <h2 className="font-serif text-2xl text-[#fdfbf7] mb-1">{t("settings.apiKeys.title")}</h2>
-            <p className="text-sm text-[#fdfbf7]/50">{t("settings.apiKeys.subtitle")}</p>
+            <p className="text-sm text-[#fdfbf7]/60">{t("settings.apiKeys.subtitle")}</p>
           </div>
           <button
             type="button"
@@ -586,14 +579,14 @@ const ApiKeysSettings = ({ workspaceId }: { workspaceId?: string }) => {
                   <code className="text-xs font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
                     {key.prefix}
                   </code>
-                  <span className="text-[10px] text-[#fdfbf7]/30 uppercase tracking-widest">
+                  <span className="text-[10px] text-[#fdfbf7]/60 uppercase tracking-widest">
                     {t("settings.common.createdAt", { date: formatDate(key.createdAt, lang) })}
                   </span>
                 </div>
               </div>
               <div className="flex items-center gap-6">
                 <div className="text-right hidden sm:block">
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mb-0.5">{t("settings.apiKeys.lastUsed")}</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mb-0.5">{t("settings.apiKeys.lastUsed")}</p>
                   <p className="text-xs text-[#fdfbf7]/60">{key.lastUsedAt ? formatDateTime(key.lastUsedAt, lang) : t("settings.apiKeys.never")}</p>
                 </div>
                 <div className="flex gap-2">
@@ -604,7 +597,7 @@ const ApiKeysSettings = ({ workspaceId }: { workspaceId?: string }) => {
                       const ok = await copyText(key.prefix);
                       toast[ok ? "success" : "error"](ok ? t("settings.apiKeys.prefixCopied") : t("settings.common.clipboardBlocked"));
                     }}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/40 hover:text-cyan-400 transition-colors rounded-sm hover:bg-cyan-500/10"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[#fdfbf7]/60 hover:text-cyan-400 transition-colors rounded-sm hover:bg-cyan-500/10"
                   >
                     <Copy className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -783,12 +776,12 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <GlowCard className="p-8" glowColor="rgba(249, 115, 22, 0.15)">
+    <div className="space-y-6">
+      <GlowCard className="p-8" glowColor="rgba(250,204,21, 0.15)">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2a2a2a] pb-6 mb-6">
           <div>
             <h2 className="font-serif text-2xl text-[#fdfbf7] mb-1">{t("settings.webhooks.title")}</h2>
-            <p className="text-sm text-[#fdfbf7]/50">{t("settings.webhooks.subtitle")}</p>
+            <p className="text-sm text-[#fdfbf7]/60">{t("settings.webhooks.subtitle")}</p>
           </div>
           <button
             onClick={openCreateForm}
@@ -800,7 +793,7 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
         </div>
 
         {isCreating && (
-          <form onSubmit={createSub} noValidate className="mb-8 rounded-sm border border-[#333] bg-[#0c0b0a] p-6 space-y-4 animate-in fade-in duration-300">
+          <form onSubmit={createSub} noValidate className="mb-8 rounded-sm border border-[#333] bg-[#0c0b0a] p-6 space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-widest text-orange-400">{t("settings.webhooks.newTitle")}</h3>
 
             <div className="space-y-2">
@@ -851,7 +844,7 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
               </div>
             </div>
 
-            <button type="submit" className="flex items-center gap-2 rounded-sm bg-orange-600 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-700">
+            <button type="submit" className="flex items-center gap-2 rounded-sm bg-orange-700 px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-800">
               <Save className="h-3.5 w-3.5" />
               {t("settings.webhooks.saveEndpoint")}
             </button>
@@ -860,7 +853,7 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
 
         <div className="space-y-4">
           {subs.length === 0 ? (
-            <p className="text-sm text-[#fdfbf7]/30 text-center py-6">{t("settings.webhooks.empty")}</p>
+            <p className="text-sm text-[#fdfbf7]/60 text-center py-6">{t("settings.webhooks.empty")}</p>
           ) : (
             subs.map((sub) => (
               <div key={sub.id} className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-sm border border-[#333] bg-[#0c0b0a] p-5">
@@ -884,13 +877,13 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
                         {et}
                       </span>
                     ))}
-                    <span className="text-[10px] text-[#fdfbf7]/30 uppercase tracking-widest">
+                    <span className="text-[10px] text-[#fdfbf7]/60 uppercase tracking-widest">
                       {t("settings.common.createdAt", { date: formatDate(sub.createdAt, lang) })}
                     </span>
                   </div>
                   
                   <div className="flex items-center gap-2 pt-1">
-                    <span className="text-[10px] text-[#fdfbf7]/40 uppercase tracking-widest">{t("settings.webhooks.secretLabel")}</span>
+                    <span className="text-[10px] text-[#fdfbf7]/60 uppercase tracking-widest">{t("settings.webhooks.secretLabel")}</span>
                     {sub.secret ? (
                       <>
                         <code className="text-xs font-mono text-cyan-400 bg-cyan-500/5 px-2 py-0.5 rounded">
@@ -903,14 +896,14 @@ const WebhooksSettings = ({ workspaceId }: { workspaceId?: string }) => {
                             toast[ok ? "success" : "error"](ok ? t("settings.common.secretCopied") : t("settings.common.clipboardBlocked"));
                           }}
                           aria-label={t("settings.webhooks.copySecretTitle")}
-                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#fdfbf7]/40 hover:text-cyan-400 transition-colors p-1"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[#fdfbf7]/60 hover:text-cyan-400 transition-colors p-1"
                           title={t("settings.webhooks.copySecretTitle")}
                         >
                           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </>
                     ) : (
-                      <span className="text-xs text-[#fdfbf7]/30">
+                      <span className="text-xs text-[#fdfbf7]/60">
                         {t("settings.webhooks.hiddenAfterCreation")}
                       </span>
                     )}

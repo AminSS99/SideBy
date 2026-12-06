@@ -58,7 +58,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid checkout request."
+          ? error.issues[0]?.message || "Invalid checkout request."
           : status < 500 && error instanceof Error ? error.message : "Unable to create checkout.",
       },
       status,

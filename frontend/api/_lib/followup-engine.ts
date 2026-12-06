@@ -263,10 +263,25 @@ Return valid JSON only with this structure:
     temperature: 0.2,
   });
 
+  // Citation identifiers must refer to supplied facts with actual sources.
+  const inlineCitations = [...result.data.answer.matchAll(/\[(\d+)\]/g)].map(match => match[1]);
+  const isValidCitation = (citation: string) => {
+    if (!/^[1-9]\d*$/.test(citation)) return false;
+    const fact = topFacts[Number(citation) - 1]?.fact;
+    return Boolean(fact?.sourceId && sourceMap.has(fact.sourceId));
+  };
+  const citations = [...new Set([...result.data.citations, ...inlineCitations])];
+  if (citations.some(citation => !isValidCitation(citation)) ||
+      (result.data.type === "grounded" && citations.length === 0)) {
+    result.data = { answer: "I don't have enough supported evidence to answer this question.", citations: [], confidence: 0, type: "insufficient" };
+  } else {
+    result.data.citations = citations;
+  }
+
   // Step 6: Store in comparison_questions only for the comparison's own tenant
   // (never attach an unrelated user's question onto someone else's public record).
   const isPublicByAnotherUser =
-    comp[0].visibility === "public" && Boolean(comp[0].clerkUserId) && comp[0].clerkUserId !== userId;
+    comp[0].visibility === "public" && (!comp[0].clerkUserId || comp[0].clerkUserId !== userId);
   if (!isPublicByAnotherUser) {
     await db.insert(comparisonQuestions).values({
       comparisonId,
@@ -292,7 +307,7 @@ Return valid JSON only with this structure:
   );
   const evidenceFacts = topFacts
     .filter((_, index) =>
-      citedFactIndexes.size > 0 ? citedFactIndexes.has(index) : index < 5,
+      citedFactIndexes.has(index),
     )
     .slice(0, 6);
 

@@ -147,7 +147,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
               <Clock className="h-5 w-5 text-orange-500/80" />
               {t("dw.ver.title")}
             </h2>
-            <p className="text-xs text-white/45 mt-1">
+            <p className="text-xs text-white/60 mt-1">
               {t("dw.ver.subtitle")}
             </p>
           </div>
@@ -155,7 +155,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
             type="button"
             aria-label={t("dw.ver.closeAria")}
             onClick={onClose}
-            className="rounded-full border border-white/10 p-2 text-white/50 hover:bg-white/5 hover:text-white transition-all"
+            className="rounded-full border border-white/10 p-2 text-white/60 hover:bg-white/5 hover:text-white transition-all"
           >
             <X className="h-4 w-4" />
           </button>
@@ -164,7 +164,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
         {/* Content Area */}
         <div className="flex-1 py-6">
           {versionsQuery.isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 text-white/45">
+            <div className="flex flex-col items-center justify-center py-20 text-white/60">
               <svg className="animate-spin h-6 w-6 text-orange-500 mb-3" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -172,7 +172,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
               <p className="text-xs">{t("dw.ver.scanning")}</p>
             </div>
           ) : versions.length === 0 ? (
-            <div className="text-center py-12 text-white/40">
+            <div className="text-center py-12 text-white/60">
               <Clock className="mx-auto h-8 w-8 mb-3 opacity-30" />
               <p className="text-sm">{t("dw.ver.emptyTitle")}</p>
               <p className="text-xs mt-1">{t("dw.ver.emptyDesc")}</p>
@@ -180,7 +180,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
           ) : !isDiffMode ? (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-widest text-white/45">
+                <span className="text-xs font-bold uppercase tracking-widest text-white/60">
                   {t("dw.ver.timeline", { count: versions.length })}
                 </span>
                 {versions.length >= 2 && (
@@ -205,7 +205,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                       key={ver.id}
                       className={`relative rounded-2xl border p-4 transition-all duration-200 cursor-pointer ${
                         isCurrent
-                          ? "border-orange-500 bg-orange-500/5 shadow-[0_0_15px_rgba(249,115,22,0.1)]"
+                          ? "border-orange-500 bg-orange-500/5 shadow-[0_0_15px_rgba(250,204,21,0.1)]"
                           : "border-white/10 bg-white/5 hover:border-white/20 hover:bg-white/10"
                       }`}
                       onClick={() => handleSelectSnapshot(ver)}
@@ -227,7 +227,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                             {ver.result?.query || t("dw.ver.entityComparison")}
                           </p>
                         </div>
-                        <span className="text-[10px] text-white/40 font-mono">
+                        <span className="text-[10px] text-white/60 font-mono">
                           {new Intl.DateTimeFormat(locale, {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -235,7 +235,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                         </span>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[10px] text-white/45">
+                      <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[10px] text-white/60">
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
                           {formatDate(ver.createdAt, lang)}
@@ -265,7 +265,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDiffMode(false)}
-                  className="text-xs font-bold uppercase tracking-wider text-white/55 hover:text-white transition-colors"
+                  className="text-xs font-bold uppercase tracking-wider text-white/60 hover:text-white transition-colors"
                 >
                   {t("dw.ver.backToTimeline")}
                 </button>
@@ -277,7 +277,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
               {/* Version Select Dropdowns */}
               <div className="grid grid-cols-2 gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/45 mb-1.5">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/60 mb-1.5">
                     {t("dw.ver.baseSnapshot")}
                   </label>
                   <select
@@ -293,7 +293,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/45 mb-1.5">
+                  <label className="block text-[10px] font-black uppercase tracking-wider text-white/60 mb-1.5">
                     {t("dw.ver.targetSnapshot")}
                   </label>
                   <select
@@ -311,7 +311,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
               </div>
 
               {diffQuery.isLoading ? (
-                <div className="flex flex-col items-center justify-center py-16 text-white/45">
+                <div className="flex flex-col items-center justify-center py-16 text-white/60">
                   <svg className="animate-spin h-5 w-5 text-orange-500 mb-2" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
@@ -322,12 +322,12 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                 <div className="space-y-6">
                   {/* Score Drift */}
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/45 mb-3 flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/60 mb-3 flex items-center gap-1.5">
                       <TrendingUp className="h-3.5 w-3.5 text-orange-400" />
                       {t("dw.ver.scoreDrift")}
                     </h3>
                     {(!diffQuery.data.diff?.scores || diffQuery.data.diff.scores.length === 0) ? (
-                      <div className="rounded-xl border border-white/5 bg-white/5 p-4 text-center text-xs text-white/40">
+                      <div className="rounded-xl border border-white/5 bg-white/5 p-4 text-center text-xs text-white/60">
                         {t("dw.ver.noScoreDrift")}
                       </div>
                     ) : (
@@ -341,7 +341,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                             <div className="mt-3 grid grid-cols-2 gap-4 text-xs">
                               {/* Entity A */}
                               <div className="border-r border-white/10 pr-2">
-                                <span className="text-[10px] text-white/45 font-semibold uppercase">{t("dw.ver.entityA")}</span>
+                                <span className="text-[10px] text-white/60 font-semibold uppercase">{t("dw.ver.entityA")}</span>
                                 <div className="flex items-center justify-between mt-1">
                                   <span className="text-white/60">{score.oldA} → {score.newA}</span>
                                   <span
@@ -350,7 +350,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                                         ? "text-emerald-400"
                                         : score.deltaA < 0
                                         ? "text-red-400"
-                                        : "text-white/40"
+                                        : "text-white/60"
                                     }`}
                                   >
                                     {score.deltaA > 0 ? `+${score.deltaA}` : score.deltaA}
@@ -359,7 +359,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                               </div>
                               {/* Entity B */}
                               <div>
-                                <span className="text-[10px] text-white/45 font-semibold uppercase">{t("dw.ver.entityB")}</span>
+                                <span className="text-[10px] text-white/60 font-semibold uppercase">{t("dw.ver.entityB")}</span>
                                 <div className="flex items-center justify-between mt-1">
                                   <span className="text-white/60">{score.oldB} → {score.newB}</span>
                                   <span
@@ -368,7 +368,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                                         ? "text-emerald-400"
                                         : score.deltaB < 0
                                         ? "text-red-400"
-                                        : "text-white/40"
+                                        : "text-white/60"
                                     }`}
                                   >
                                     {score.deltaB > 0 ? `+${score.deltaB}` : score.deltaB}
@@ -384,7 +384,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
 
                   {/* Fact Deltas */}
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/45 mb-3 flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-white/60 mb-3 flex items-center gap-1.5">
                       <GitCompare className="h-3.5 w-3.5 text-orange-400" />
                       {t("dw.ver.factVariations")}
                     </h3>
@@ -396,7 +396,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                           {t("dw.ver.addedFacts", { count: diffQuery.data.diff?.facts?.added?.length || 0 })}
                         </span>
                         {!diffQuery.data.diff?.facts?.added || diffQuery.data.diff.facts.added.length === 0 ? (
-                          <p className="text-[11px] text-white/30 italic pl-4">{t("dw.ver.noAddedFacts")}</p>
+                          <p className="text-[11px] text-white/60 italic pl-4">{t("dw.ver.noAddedFacts")}</p>
                         ) : (
                           <ul className="space-y-2 pl-2">
                             {diffQuery.data.diff.facts.added.map((f, i) => (
@@ -405,7 +405,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                                     {f.entity === "a" ? t("dw.ver.entityA") : t("dw.ver.entityB")} • {f.dimension}
                                   </span>
-                                  <span className="text-[9px] text-white/30 truncate max-w-[200px]">{f.source}</span>
+                                  <span className="text-[9px] text-white/60 truncate max-w-[200px]">{f.source}</span>
                                 </div>
                                 <p className="leading-relaxed">{f.value}</p>
                               </li>
@@ -421,7 +421,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                           {t("dw.ver.removedFacts", { count: diffQuery.data.diff?.facts?.removed?.length || 0 })}
                         </span>
                         {!diffQuery.data.diff?.facts?.removed || diffQuery.data.diff.facts.removed.length === 0 ? (
-                          <p className="text-[11px] text-white/30 italic pl-4">{t("dw.ver.noRemovedFacts")}</p>
+                          <p className="text-[11px] text-white/60 italic pl-4">{t("dw.ver.noRemovedFacts")}</p>
                         ) : (
                           <ul className="space-y-2 pl-2">
                             {diffQuery.data.diff.facts.removed.map((f, i) => (
@@ -430,7 +430,7 @@ export const VersionHistoryUI: React.FC<VersionHistoryUIProps> = ({
                                   <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
                                     {f.entity === "a" ? t("dw.ver.entityA") : t("dw.ver.entityB")} • {f.dimension}
                                   </span>
-                                  <span className="text-[9px] text-white/30 truncate max-w-[200px]">{f.source}</span>
+                                  <span className="text-[9px] text-white/60 truncate max-w-[200px]">{f.source}</span>
                                 </div>
                                 <p className="leading-relaxed">{f.value}</p>
                               </li>

@@ -1,6 +1,7 @@
 import React, { useCallback, useState, useEffect } from "react";
 import { Eye, EyeOff, Calendar, AlertTriangle, Play, Pause, Trash2, Sparkles, Lock } from "@/components/icons";
 import { cn } from "@/lib/utils";
+import { FuseButton } from "@/components/reactbits/fuse-button";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { toast } from "sonner";
@@ -165,16 +166,16 @@ export const WatchlistPanel = ({
       {/* Header */}
       <div className="p-6 md:p-8 border-b border-[#2a2a2a] flex items-center justify-between gap-4 bg-[#111]">
         <div className="flex items-center gap-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/50">
+          <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/60">
             {activeWatchlist ? (
               <Eye className="h-5 w-5 text-cyan-400" />
             ) : (
-              <EyeOff className="h-5 w-5 text-[#fdfbf7]/30" />
+              <EyeOff className="h-5 w-5 text-[#fdfbf7]/60" />
             )}
           </div>
           <div>
             <h3 className="font-serif text-2xl text-[#fdfbf7] tracking-tight">{t("dw.watch.title")}</h3>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mt-1">{t("dw.watch.subtitle")}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mt-1">{t("dw.watch.subtitle")}</p>
           </div>
         </div>
         <span className="hidden sm:inline-flex h-7 items-center rounded-sm border border-cyan-500/20 bg-cyan-500/10 px-3 text-[9px] font-bold uppercase tracking-widest text-cyan-300">
@@ -184,7 +185,7 @@ export const WatchlistPanel = ({
 
       <div className="p-6 md:p-8 space-y-6">
         {isLoading ? (
-          <div className="text-sm text-[#fdfbf7]/40 py-4 italic">{t("dw.watch.loading")}</div>
+          <div className="text-sm text-[#fdfbf7]/60 py-4 italic">{t("dw.watch.loading")}</div>
         ) : activeWatchlist ? (
           // Active Watchlist Details
           <div className="space-y-6">
@@ -225,30 +226,41 @@ export const WatchlistPanel = ({
                       </>
                     )}
                   </button>
-                  <button
-                    onClick={handleUnsubscribe}
+                  {/* Removal waits for the fuse: Undo (or Escape) keeps the monitor. */}
+                  <FuseButton
+                    size="sm"
+                    radius={2}
+                    fuse="bottom"
+                    commitOn="fuseEnd"
+                    undoWindow={4000}
+                    label={t("dw.watch.remove")}
+                    undoLabel={t("dw.watch.undo")}
+                    doneLabel={t("dw.watch.removing")}
+                    icon={<Trash2 className="h-3 w-3" />}
+                    color="#f87171"
+                    background="rgba(239, 68, 68, 0.06)"
+                    fuseColor="#f87171"
                     disabled={isSubmitting}
-                    className="flex h-8 items-center gap-1.5 rounded-sm border border-red-500/20 bg-red-500/5 px-3 text-[9px] font-bold uppercase tracking-widest text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3 w-3" /> {t("dw.watch.remove")}
-                  </button>
+                    className="fuse-button--caps border border-red-500/20"
+                    onCommit={() => void handleUnsubscribe()}
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4 border-t border-[#1f1f1f] pt-4">
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dw.watch.cadence")}</span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dw.watch.cadence")}</span>
                   <span className="text-xs font-semibold text-[#fdfbf7] mt-1 block capitalize">{t(CADENCE_KEYS[activeWatchlist.cadence])}</span>
                 </div>
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dw.watch.threshold")}</span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dw.watch.threshold")}</span>
                   <span className="text-xs font-semibold text-[#fdfbf7] mt-1 block">
                     {t("dw.watch.scoreChange", { percent: (Number(activeWatchlist.alertThreshold) * 100).toFixed(0) })}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 border-t border-[#1f1f1f] pt-4 text-[10px] text-[#fdfbf7]/40">
+              <div className="grid grid-cols-2 gap-4 border-t border-[#1f1f1f] pt-4 text-[10px] text-[#fdfbf7]/60">
                 <div>
                   <span>{t("dw.watch.lastEvaluated")} </span>
                   <span className="font-semibold text-[#fdfbf7]/60 block mt-0.5">
@@ -264,7 +276,7 @@ export const WatchlistPanel = ({
               </div>
             </div>
 
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4 text-[10px] text-[#fdfbf7]/40 flex items-start gap-2.5">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4 text-[10px] text-[#fdfbf7]/60 flex items-start gap-2.5">
               <Calendar className="h-4 w-4 text-cyan-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold text-[#fdfbf7]/60 uppercase tracking-widest block mb-0.5">{t("dw.watch.autoAgent")}</span>
@@ -282,7 +294,7 @@ export const WatchlistPanel = ({
                 <div key={signal.titleKey} className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4">
                   <signal.icon className="mb-3 h-4 w-4 text-cyan-400" />
                   <div className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">{t(signal.titleKey)}</div>
-                  <p className="mt-2 text-[10px] leading-relaxed text-[#fdfbf7]/45">{t(signal.textKey)}</p>
+                  <p className="mt-2 text-[10px] leading-relaxed text-[#fdfbf7]/60">{t(signal.textKey)}</p>
                 </div>
               ))}
             </div>
@@ -290,13 +302,13 @@ export const WatchlistPanel = ({
               <Lock className="h-8 w-8 text-cyan-400 mx-auto" />
               <div>
                 <h5 className="font-serif text-base text-[#fdfbf7]">{t("dw.watch.guestCtaTitle")}</h5>
-                <p className="text-[10px] text-[#fdfbf7]/50 mt-1 max-w-xs mx-auto">
+                <p className="text-[10px] text-[#fdfbf7]/60 mt-1 max-w-xs mx-auto">
                   {t("dw.watch.guestCtaDesc")}
                 </p>
               </div>
               <a
                 href="/auth/sign-up"
-                className="inline-flex h-10 items-center justify-center w-full rounded-sm bg-cyan-600 text-[10px] font-bold uppercase tracking-widest text-white hover:bg-cyan-700 transition-colors"
+                className="inline-flex h-10 items-center justify-center w-full rounded-sm bg-cyan-700 text-[10px] font-bold uppercase tracking-widest text-white hover:bg-cyan-800 transition-colors"
               >
                 {t("dw.watch.signUpFree")}
               </a>
@@ -314,7 +326,7 @@ export const WatchlistPanel = ({
                 <div key={signal.titleKey} className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4">
                   <signal.icon className="mb-3 h-4 w-4 text-cyan-400" />
                   <div className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">{t(signal.titleKey)}</div>
-                  <p className="mt-2 text-[10px] leading-relaxed text-[#fdfbf7]/45">{t(signal.textKey)}</p>
+                  <p className="mt-2 text-[10px] leading-relaxed text-[#fdfbf7]/60">{t(signal.textKey)}</p>
                 </div>
               ))}
             </div>
@@ -322,7 +334,7 @@ export const WatchlistPanel = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Cadence Selection */}
               <div className="space-y-2">
-                <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dw.watch.trackingCadence")}</label>
+                <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dw.watch.trackingCadence")}</label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["daily", "weekly", "monthly"] as const).map((opt) => (
                     <button
@@ -345,15 +357,16 @@ export const WatchlistPanel = ({
               {/* Alert Threshold Slider */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dw.watch.threshold")}</label>
+                  <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dw.watch.threshold")}</label>
                   <span className="text-xs font-mono font-bold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
                     {t("dw.watch.percentChange", { percent: (alertThreshold * 100).toFixed(0) })}
                   </span>
                 </div>
                 <div className="flex items-center gap-4 pt-2">
-                  <span className="text-[9px] font-bold text-[#fdfbf7]/30 uppercase tracking-widest shrink-0">1%</span>
+                  <span className="text-[9px] font-bold text-[#fdfbf7]/60 uppercase tracking-widest shrink-0">1%</span>
                   <input
                     type="range"
+                    aria-label={t("dw.watch.threshold")}
                     min="0.01"
                     max="0.5"
                     step="0.01"
@@ -361,7 +374,7 @@ export const WatchlistPanel = ({
                     onChange={(e) => setAlertThreshold(parseFloat(e.target.value))}
                     className="w-full h-1 bg-[#1f1f1f] rounded-lg appearance-none cursor-pointer accent-cyan-500"
                   />
-                  <span className="text-[9px] font-bold text-[#fdfbf7]/30 uppercase tracking-widest shrink-0">50%</span>
+                  <span className="text-[9px] font-bold text-[#fdfbf7]/60 uppercase tracking-widest shrink-0">50%</span>
                 </div>
               </div>
             </div>
@@ -369,7 +382,7 @@ export const WatchlistPanel = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 flex items-center justify-center gap-2 rounded-sm bg-cyan-600 text-xs font-bold uppercase tracking-widest text-white hover:bg-cyan-700 transition-colors disabled:opacity-50"
+              className="w-full h-11 flex items-center justify-center gap-2 rounded-sm bg-cyan-700 text-xs font-bold uppercase tracking-widest text-white hover:bg-cyan-800 transition-colors disabled:opacity-50"
             >
               <Eye className="h-4 w-4" />
               {isSubmitting ? t("dw.watch.starting") : t("dw.watch.start")}

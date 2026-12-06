@@ -2,7 +2,8 @@ import crypto from "crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createDbClient } from "../../src/db/index.js";
-import { apiKeys } from "../../src/db/schema.js";
+import { apiKeys, memberships } from "../../src/db/schema.js";
+import { canAccessWorkspace } from "./db-auth.js";
 import { getClientIp } from "./route-guard.js";
 import { checkRateLimit } from "./rate-limit.js";
 
@@ -76,6 +77,36 @@ export async function requireApiKey(request: VercelRequest, response?: VercelRes
       );
     }
     throw Object.assign(new Error("Invalid API key."), { statusCode: 401 });
+  }
+
+  if (row.organizationId && row.userId) {
+    const [mem] = await db
+      .select()
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.userId, row.userId),
+          eq(memberships.organizationId, row.organizationId),
+        ),
+      )
+      .limit(1);
+
+    if (!mem) {
+      throw Object.assign(
+        new Error("API key creator no longer belongs to this organization."),
+        { statusCode: 403 },
+      );
+    }
+  }
+
+  if (row.workspaceId && row.userId) {
+    const hasWorkspaceAccess = await canAccessWorkspace(db, row.userId, row.workspaceId);
+    if (!hasWorkspaceAccess) {
+      throw Object.assign(
+        new Error("API key no longer has access to its workspace."),
+        { statusCode: 403 },
+      );
+    }
   }
 
   await db

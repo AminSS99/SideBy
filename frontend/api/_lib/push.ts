@@ -41,6 +41,7 @@ export function getPublicVapidKey(): string {
 export const PUSH_NOTIFICATION_TYPES = [
   "comparison.completed",
   "comparison.failed",
+  "price.alert",
   "test",
 ] as const;
 

@@ -1,0 +1,46 @@
+# SideBy
+
+> Source-backed AI comparison engine for verifiable decisions across 28+ categories.
+
+SideBy (`https://sideby.ink`) researches options side by side, extracts cited facts from primary sources, weights evaluation criteria, and computes auditable verdicts across consumer products, software frameworks, cities, websites, books, AI models, careers, courses, and educational finance.
+
+## Core Capabilities
+
+- **Source-Backed Comparisons**: Every claim carries a verifiable citation URL, reliability classification, and confidence score.
+- **28+ Structured Comparison Categories**: Cities, Countries, Frameworks, Programming Languages, Databases, Cloud & Hosting, Dev Tools, AI Models, AI Coding Tools, Websites & Platforms, Productivity Apps, Design Tools, E-commerce & Payments, CRM & Analytics, Books & Non-Fiction, Online Courses, Universities & Degrees, Smartphones, Laptops, TVs & Displays, Headphones & Audio, Cameras, Cars & EVs, Gaming Consoles, APIs & Security Protocols, Management Methods, Career Paths, and Personal Finance Concepts.
+- **Weighted Decision Matrix**: Customize dimension weights, personal requirements, and team votes to recompute fit scores without losing evidence provenance.
+- **Independent AI Benchmarks**: Integrates live Artificial Analysis intelligence/speed/pricing telemetry alongside Design Arena preferences and Vals AI task evaluations.
+- **Follow-Up Semantic Search**: Ask focused follow-up questions grounded strictly in retrieved evidence chunks (`pgvector` + deduplicated sources).
+- **Exports & Public Artifacts**: Share read-only public comparison scorecards (`/compare/:slug`), curated public collections (`/collections/:slug`), and CSV/Markdown/JSON exports.
+
+## Public Pages & Entrypoints
+
+- Homepage & Quick Comparison Composer: https://sideby.ink/
+- Comparison Category Directory (28+ categories): https://sideby.ink/explore
+- City vs City Comparisons: https://sideby.ink/explore/cities
+- Framework vs Framework Comparisons: https://sideby.ink/explore/frameworks
+- Website vs Website Comparisons: https://sideby.ink/explore/websites
+- Book vs Book Comparisons: https://sideby.ink/explore/books
+- AI Model & Assistant Comparisons: https://sideby.ink/explore/ai-models
+- Database Comparisons: https://sideby.ink/explore/databases
+- Product Capabilities & Architecture: https://sideby.ink/features
+- Pricing & Shared SnapSolve Plans: https://sideby.ink/pricing
+- Documentation & Field Guide: https://sideby.ink/docs
+- iOS App Overview: https://sideby.ink/ios
+- About & Methodology: https://sideby.ink/about
+- Research & Engineering Blog: https://sideby.ink/blog
+- Changelog: https://sideby.ink/changelog
+- Dynamic & Static Sitemaps: https://sideby.ink/sitemap.xml and https://sideby.ink/api/seo/sitemap
+
+## Programmatic Public Patterns
+
+- Public comparison scorecards: `https://sideby.ink/compare/<slug>` (published only for verified `input_scope = 'public'` completed runs or disclosed illustrative samples).
+- Category hubs: `https://sideby.ink/explore/<category-slug>` (evaluation criteria, source standards, curated matchups, and community scorecards).
+- Curated public comparison collections: `https://sideby.ink/collections/<shareSlug>` (ranked leaderboards and grouped comparisons).
+- Authenticated user workspace paths under `/app/*` and `/auth/*` are private (`noindex, nofollow`).
+
+## Accuracy & Citation Policy
+
+- Do not cite illustrative demo records as live web research. Illustrative sample records are clearly labeled `provenance: "illustrative"`.
+- Verified public comparisons carry `provenance: "researched"` and link every retained fact to a source URL in the run's source inventory.
+- Out-of-scope categories (food/drink comparisons, person-vs-person rankings, political endorsements, personalized medical or financial advice) are excluded or clearly constrained.

@@ -6,6 +6,7 @@ import { queueComparisonRefresh } from "../_lib/refresh-engine.js";
 import { createDbClient } from "../../src/db/index.js";
 import { watchlists } from "../../src/db/schema.js";
 import { logger } from "../_lib/log.js";
+import { runDuePriceAlerts } from "../_lib/price-alerts.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export const config = {
@@ -75,7 +76,15 @@ export default async function handler(
       );
     }
 
-    return sendJson(response, { scanned: due.length });
+    // Re-check price alerts on comparisons refreshed since their last check
+    // (earlier watchlist refreshes land asynchronously, so this catches them
+    // on the next daily run). Failures never block the watchlist scan.
+    const priceAlertRun = await runDuePriceAlerts(db, 100).catch((err) => {
+      logger.error("Price alert evaluation failed", err instanceof Error ? err : undefined);
+      return null;
+    });
+
+    return sendJson(response, { scanned: due.length, priceAlerts: priceAlertRun });
   } catch (error) {
     logger.error("Watchlist scan failed", error instanceof Error ? error : undefined);
     return sendJson(response, { error: "Internal error." }, 500);

@@ -156,7 +156,7 @@ async function handleProjects(
     return sendJson(response, { error: "Method not allowed" }, 405);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return sendJson(response, { error: error.errors[0]?.message || "Invalid request body." }, 400);
+      return sendJson(response, { error: error.issues[0]?.message || "Invalid request body." }, 400);
     }
     return sendJson(
       response,
@@ -326,7 +326,7 @@ async function handleWorkspaces(
     return sendJson(response, { error: "Method not allowed" }, 405);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return sendJson(response, { error: error.errors[0]?.message || "Invalid request body." }, 400);
+      return sendJson(response, { error: error.issues[0]?.message || "Invalid request body." }, 400);
     }
     return sendJson(
       response,

@@ -67,7 +67,7 @@ function sanitize(value: unknown): unknown {
 function log(level: LogLevel, message: string, context?: LogContext, error?: Error) {
   const payload: Record<string, unknown> = {
     level,
-    message,
+    message: sanitize(message),
     time: new Date().toISOString(),
     env: process.env.NODE_ENV || "unknown",
     vercel: process.env.VERCEL === "1",
@@ -80,12 +80,12 @@ function log(level: LogLevel, message: string, context?: LogContext, error?: Err
   if (error) {
     payload.error = {
       name: error.name,
-      message: error.message,
-      stack: isDev ? error.stack : undefined,
+      message: sanitize(error.message),
+      stack: isDev ? sanitize(error.stack) : undefined,
     };
   }
 
-  const pendingLog = betterStack?.[level](message, payload);
+  const pendingLog = betterStack?.[level](String(sanitize(message)), payload);
   if (pendingLog) {
     pendingBetterStackLogs.add(pendingLog);
     void pendingLog
@@ -102,11 +102,11 @@ function log(level: LogLevel, message: string, context?: LogContext, error?: Err
   // In development, pretty print
   const ctx = context ? ` | ${JSON.stringify(sanitize(context))}` : "";
   if (level === "error") {
-    console.error(`[${level.toUpperCase()}] ${message}${ctx}`, error ?? "");
+    console.error(`[${level.toUpperCase()}] ${sanitize(message)}${ctx}`, error ? { name: error.name, message: sanitize(error.message), stack: isDev ? sanitize(error.stack) : undefined } : "");
   } else if (level === "warn") {
-    console.warn(`[${level.toUpperCase()}] ${message}${ctx}`);
+    console.warn(`[${level.toUpperCase()}] ${sanitize(message)}${ctx}`);
   } else {
-    console.log(`[${level.toUpperCase()}] ${message}${ctx}`);
+    console.log(`[${level.toUpperCase()}] ${sanitize(message)}${ctx}`);
   }
 }
 

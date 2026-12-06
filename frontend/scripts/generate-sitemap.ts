@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { createDbClient } from "../src/db/index.js";
-import { comparisons } from "../src/db/schema.js";
+import { collections, comparisons } from "../src/db/schema.js";
+import { COMPARISON_DIRECTORY } from "../src/lib/comparisonDirectory.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outputPath = path.join(projectRoot, "public", "sitemap.xml");
@@ -23,12 +24,18 @@ type StaticPage = {
 
 const staticPages: StaticPage[] = [
   { path: "/", source: "src/pages/Index.tsx" },
+  { path: "/explore", source: "src/pages/Explore.tsx" },
+  ...COMPARISON_DIRECTORY.map((category) => ({
+    path: `/explore/${category.slug}`,
+    source: "src/lib/comparisonDirectory.ts",
+  })),
   { path: "/features", source: "src/pages/Features.tsx" },
   { path: "/pricing", source: "src/pages/Pricing.tsx" },
   { path: "/docs", source: "src/pages/Docs.tsx" },
   { path: "/ios", source: "src/pages/IosApp.tsx" },
   { path: "/about", source: "src/pages/About.tsx" },
   { path: "/blog", source: "src/pages/Blog.tsx" },
+  { path: "/changelog", source: "src/pages/Changelog.tsx" },
   { path: "/contact", source: "src/pages/Contact.tsx" },
   { path: "/legal/privacy", source: "src/pages/legal/PrivacyPolicy.tsx" },
   { path: "/legal/terms", source: "src/pages/legal/TermsOfService.tsx" },
@@ -86,25 +93,52 @@ const comparisonUrls = async () => {
 
   try {
     const db = createDbClient();
-    const rows = await db
-      .select({
-        slug: comparisons.slug,
-        updatedAt: comparisons.updatedAt,
-      })
-      .from(comparisons)
-      .where(
-        and(
-          eq(comparisons.visibility, "public"),
-          eq(comparisons.status, "completed"),
-        ),
-      )
-      .orderBy(desc(comparisons.updatedAt))
-      .limit(49_000);
+    const [comparisonRows, collectionRows] = await Promise.all([
+      db
+        .select({
+          slug: comparisons.slug,
+          updatedAt: comparisons.updatedAt,
+        })
+        .from(comparisons)
+        .where(
+          and(
+            eq(comparisons.visibility, "public"),
+            eq(comparisons.status, "completed"),
+            sql`${comparisons.inputScope} = 'public'`,
+          ),
+        )
+        .orderBy(desc(comparisons.updatedAt))
+        .limit(45_000),
+      db
+        .select({
+          shareSlug: collections.shareSlug,
+          updatedAt: collections.updatedAt,
+        })
+        .from(collections)
+        .where(
+          and(
+            eq(collections.isPublic, true),
+            isNotNull(collections.shareSlug),
+          ),
+        )
+        .orderBy(desc(collections.updatedAt))
+        .limit(4_000),
+    ]);
 
-    return rows.map((row) => ({
-      loc: `${baseUrl}/compare/${encodeURIComponent(row.slug)}`,
-      lastmod: new Date(row.updatedAt).toISOString(),
-    }));
+    return [
+      ...comparisonRows
+        .filter((row) => Boolean(row.slug))
+        .map((row) => ({
+          loc: `${baseUrl}/compare/${encodeURIComponent(row.slug)}`,
+          lastmod: new Date(row.updatedAt).toISOString(),
+        })),
+      ...collectionRows
+        .filter((row): row is { shareSlug: string; updatedAt: Date } => Boolean(row.shareSlug))
+        .map((row) => ({
+          loc: `${baseUrl}/collections/${encodeURIComponent(row.shareSlug)}`,
+          lastmod: new Date(row.updatedAt).toISOString(),
+        })),
+    ];
   } catch (error) {
     if (process.env.VERCEL === "1" || process.env.CI === "true") {
       throw error;

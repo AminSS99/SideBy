@@ -1,13 +1,9 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Trophy } from "@/components/icons";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useGSAP } from "@gsap/react";
 import { FactCard } from './FactCard';
 import type { Category, Entity, ComparisonFact } from './types';
 import { useT } from "@/i18n";
 
-gsap.registerPlugin(ScrollTrigger);
 
 interface CategorySectionProps {
   category: Category;
@@ -17,61 +13,6 @@ interface CategorySectionProps {
 
 export const CategorySection = ({ category, entities, index }: CategorySectionProps) => {
   const t = useT();
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useGSAP(() => {
-    if (!containerRef.current) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const el = containerRef.current;
-
-    // The entire category block slides up and fades in once smoothly
-    gsap.from(el, {
-      scrollTrigger: {
-        trigger: el,
-        start: "top 88%",
-        once: true,
-      },
-      y: 35,
-      opacity: 0,
-      duration: 0.8,
-      ease: "power3.out",
-      clearProps: "transform,opacity",
-    });
-
-    // Animate the header elements
-    gsap.from(el.querySelectorAll('.cat-header-item'), {
-      scrollTrigger: {
-        trigger: el,
-        start: "top 84%",
-        once: true,
-      },
-      y: 16,
-      opacity: 0,
-      stagger: 0.08,
-      duration: 0.7,
-      ease: "power3.out",
-      clearProps: "transform,opacity",
-    });
-
-    // Takeaway block sweep in
-    const takeaway = el.querySelector('.cat-takeaway');
-    if (takeaway) {
-      gsap.from(takeaway, {
-        scrollTrigger: {
-          trigger: takeaway,
-          start: "top 92%",
-          once: true,
-        },
-        x: -24,
-        opacity: 0,
-        duration: 0.7,
-        ease: "power3.out",
-        clearProps: "transform,opacity",
-      });
-    }
-
-  }, { scope: containerRef });
-
   const { factsA, factsB } = useMemo(() => {
     const a: ComparisonFact[] = [];
     const b: ComparisonFact[] = [];
@@ -92,7 +33,7 @@ export const CategorySection = ({ category, entities, index }: CategorySectionPr
                      : null;
 
   return (
-    <div id={`category-${index}`} ref={containerRef} className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-8 sm:p-10 relative overflow-hidden break-inside-avoid scroll-mt-28">
+    <div id={`category-${index}`} className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-8 sm:p-10 relative overflow-hidden break-inside-avoid scroll-mt-28">
       {/* Subtle background number watermark */}
       <div className="absolute -right-8 -top-12 z-0 font-serif text-[200px] font-black italic leading-none text-[#ffffff03] select-none pointer-events-none">
         {index + 1}
@@ -100,7 +41,7 @@ export const CategorySection = ({ category, entities, index }: CategorySectionPr
 
       <div className="relative z-10 mb-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 border-b border-[#2a2a2a] pb-8">
         <h3 className="cat-header-item font-serif text-3xl text-[#fdfbf7] flex items-center gap-4">
-          <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] text-sm font-bold text-[#fdfbf7]/50 font-sans">
+          <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] text-sm font-bold text-[#fdfbf7]/60 font-sans">
             0{index + 1}
           </span>
           {category.name}

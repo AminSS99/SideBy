@@ -159,7 +159,7 @@ export const CanvasHeroHeader: React.FC<CanvasHeroHeaderProps> = ({
             <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 flex items-center gap-3">
               <div
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white shadow"
-                style={{ backgroundColor: entities.a.hex || "#ea580c" }}
+                style={{ backgroundColor: entities.a.hex || "#ca8a04" }}
               >
                 {entities.a.mark}
               </div>

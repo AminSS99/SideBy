@@ -70,6 +70,14 @@ const requiredTables = [
   "knowledge_chunks",
   "audit_logs",
   "snapsolve_outbox",
+  "collections",
+  "collection_items",
+  "priority_profiles",
+  "comparison_templates",
+  "comparison_votes",
+  "fact_flags",
+  "price_alerts",
+  "notifications",
 ] as const;
 
 const requiredIndexes = [

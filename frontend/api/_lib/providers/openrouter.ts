@@ -32,7 +32,12 @@ export class OpenRouterAdapter implements AIProvider {
       responseFormat: "json",
     });
 
-    const data = await validateWithRepair(textResult.raw, schema, this, options?.model);
+    const data = await validateWithRepair(textResult.raw, schema, this, options?.model, options, repair => {
+      textResult.inputTokens += repair.inputTokens;
+      textResult.outputTokens += repair.outputTokens;
+      textResult.estimatedCost += repair.estimatedCost;
+      textResult.latencyMs += repair.latencyMs;
+    });
 
     return {
       ...textResult,
@@ -57,6 +62,7 @@ export class OpenRouterAdapter implements AIProvider {
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
+      await options?.beforeRequest?.();
       const response = await fetch(OPENROUTER_API_URL, {
         method: "POST",
         headers: {
@@ -85,7 +91,7 @@ export class OpenRouterAdapter implements AIProvider {
 
       const data = (await response.json()) as {
         choices: Array<{ message: { content: string } }>;
-        usage?: { prompt_tokens: number; completion_tokens: number };
+        usage?: { prompt_tokens: number; completion_tokens: number; cost?: number };
         model?: string;
       };
 
@@ -94,7 +100,7 @@ export class OpenRouterAdapter implements AIProvider {
       const outputTokens = data.usage?.completion_tokens || estimateTokens(raw);
       const actualInputTokens = data.usage?.prompt_tokens || inputTokens;
 
-      return {
+      const result: GenerateResult<string> = {
         data: raw,
         raw,
         model: data.model || model,
@@ -102,8 +108,12 @@ export class OpenRouterAdapter implements AIProvider {
         inputTokens: actualInputTokens,
         outputTokens,
         latencyMs,
-        estimatedCost: estimateCost(actualInputTokens, outputTokens, model),
+        estimatedCost: typeof data.usage?.cost === "number" && Number.isFinite(data.usage.cost) && data.usage.cost >= 0
+          ? data.usage.cost
+          : estimateCost(actualInputTokens, outputTokens, data.model || model),
       };
+      await options?.onResponse?.(result);
+      return result;
     } catch (error) {
       clearTimeout(timeoutId);
       throw error;

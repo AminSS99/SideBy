@@ -68,3 +68,24 @@
 @media (prefers-reduced-motion: reduce) {
   .sideby-bottom-notices > * { animation: none; }
 }
+
+/* Background-research status island: centred, above the mobile bottom nav and
+   any notice stack (it rides the same measured offset the toasts use). */
+.sideby-research-island {
+  position: fixed;
+  z-index: 55;
+  left: 50%;
+  bottom: var(--sideby-toast-offset, calc(env(safe-area-inset-bottom, 0px) + 1rem));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sideby-research-island > * {
+  pointer-events: auto;
+}
+
+@media (min-width: 1024px) {
+  .sideby-research-island {
+    bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
+}

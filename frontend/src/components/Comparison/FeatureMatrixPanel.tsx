@@ -141,19 +141,19 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
           </div>
           <div>
             <h3 className="font-serif text-2xl tracking-tight text-[#fffaf1]">{t("res.toc.matrix")}</h3>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mt-1">{t("dm.feature.subtitle")}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mt-1">{t("dm.feature.subtitle")}</p>
           </div>
         </div>
         
         <div className="relative w-full md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#fdfbf7]/30" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#fdfbf7]/60" />
           <input
             type="text"
             aria-label={t("dm.feature.filterAria")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t("dm.feature.filterPlaceholder")}
-            className="h-11 w-full rounded-xl border border-white/10 bg-black/30 pl-9 pr-3 text-xs text-[#fdfbf7] outline-none transition-colors placeholder:text-white/25 focus:border-orange-400/40"
+            className="h-11 w-full rounded-xl border border-white/10 bg-black/30 pl-9 pr-3 text-xs text-[#fdfbf7] outline-none transition-colors placeholder:text-white/60 focus:border-orange-400/40"
           />
         </div>
       </div>
@@ -163,22 +163,28 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
         <div className="min-w-[640px]">
           {/* Sticky Header */}
           <div className="grid grid-cols-[minmax(140px,0.75fr)_minmax(0,1fr)_minmax(0,1fr)] bg-[#0c0b0a] border-b border-[#2a2a2a] sticky top-0 z-30">
-            <div className="p-5 font-bold uppercase tracking-widest text-[10px] text-[#fdfbf7]/40 self-end bg-[#0c0b0a] border-r border-[#2a2a2a]">
+            <div className="p-5 font-bold uppercase tracking-widest text-[10px] text-[#fdfbf7]/60 self-end bg-[#0c0b0a] border-r border-[#2a2a2a]">
               {t("dm.feature.criteria")}
             </div>
             <div className="min-w-0 p-5 border-l border-[#2a2a2a] bg-[#111]/50 backdrop-blur-md">
-              <span className="text-[10px] font-bold uppercase tracking-widest block mb-1 opacity-50" style={{ color: result.entities.a.hex }}>{t("dm.feature.entityA")}</span>
+              <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/75">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: result.entities.a.hex }} aria-hidden="true" />
+                {t("dm.feature.entityA")}
+              </span>
               <span className="font-serif text-xl text-[#fdfbf7] break-words">{result.entities.a.name}</span>
             </div>
             <div className="min-w-0 p-5 border-l border-[#2a2a2a] bg-[#111]/50 backdrop-blur-md">
-              <span className="text-[10px] font-bold uppercase tracking-widest block mb-1 opacity-50" style={{ color: result.entities.b.hex }}>{t("dm.feature.entityB")}</span>
+              <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/75">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: result.entities.b.hex }} aria-hidden="true" />
+                {t("dm.feature.entityB")}
+              </span>
               <span className="font-serif text-xl text-[#fdfbf7] break-words">{result.entities.b.name}</span>
             </div>
           </div>
 
           {/* Matrix Body */}
           {matrixData.length === 0 ? (
-            <div className="p-12 text-center text-sm text-[#fdfbf7]/40 font-serif italic">
+            <div className="p-12 text-center text-sm text-[#fdfbf7]/60 font-serif italic">
               {t("dm.feature.noMatch", { filter })}
             </div>
           ) : (
@@ -223,13 +229,13 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
                         "min-w-0 break-words p-5 border-l border-[#2a2a2a] text-sm text-[#fdfbf7]/65 group-hover:text-[#fdfbf7]/90 transition-colors leading-relaxed relative",
                         isAWinner && "bg-white/[0.02]"
                       )}>
-                        {row.factA?.value || <span className="text-[#fdfbf7]/20 italic">{t("dm.feature.notSpecified")}</span>}
+                        {row.factA?.value || <span className="text-[#fdfbf7]/60 italic">{t("dm.feature.notSpecified")}</span>}
                       </div>
                       <div className={cn(
                         "min-w-0 break-words p-5 border-l border-[#2a2a2a] text-sm text-[#fdfbf7]/65 group-hover:text-[#fdfbf7]/90 transition-colors leading-relaxed relative",
                         isBWinner && "bg-white/[0.02]"
                       )}>
-                        {row.factB?.value || <span className="text-[#fdfbf7]/20 italic">{t("dm.feature.notSpecified")}</span>}
+                        {row.factB?.value || <span className="text-[#fdfbf7]/60 italic">{t("dm.feature.notSpecified")}</span>}
                       </div>
                     </div>
                   );
@@ -243,7 +249,7 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
       {/* Mobile Card View */}
       <div className="md:hidden">
         {matrixData.length === 0 ? (
-          <div className="p-8 text-center text-sm text-[#fdfbf7]/40 font-serif italic">
+          <div className="p-8 text-center text-sm text-[#fdfbf7]/60 font-serif italic">
             {t("dm.feature.noMatch", { filter })}
           </div>
         ) : (
@@ -282,11 +288,11 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
                       <div className="grid gap-2.5">
                         <div className="rounded-lg border border-white/[0.06] bg-white/[0.025] p-3">
                           <p className="mb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: result.entities.a.hex }}>{result.entities.a.name}</p>
-                          <p className="text-xs leading-5 text-[#fdfbf7]/65">{row.factA?.value || <span className="text-[#fdfbf7]/20 italic">{t("dm.feature.notSpecified")}</span>}</p>
+                          <p className="text-xs leading-5 text-[#fdfbf7]/65">{row.factA?.value || <span className="text-[#fdfbf7]/60 italic">{t("dm.feature.notSpecified")}</span>}</p>
                         </div>
                         <div className="rounded-lg border border-white/[0.06] bg-white/[0.025] p-3">
                           <p className="mb-1 text-[9px] font-bold uppercase tracking-widest" style={{ color: result.entities.b.hex }}>{result.entities.b.name}</p>
-                          <p className="text-xs leading-5 text-[#fdfbf7]/65">{row.factB?.value || <span className="text-[#fdfbf7]/20 italic">{t("dm.feature.notSpecified")}</span>}</p>
+                          <p className="text-xs leading-5 text-[#fdfbf7]/65">{row.factB?.value || <span className="text-[#fdfbf7]/60 italic">{t("dm.feature.notSpecified")}</span>}</p>
                         </div>
                       </div>
                     </div>

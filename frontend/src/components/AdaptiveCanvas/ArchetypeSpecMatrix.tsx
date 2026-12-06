@@ -90,7 +90,7 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
                     <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
                       <span
                         className="flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white"
-                        style={{ backgroundColor: entities.a.hex || "#ea580c" }}
+                        style={{ backgroundColor: entities.a.hex || "#ca8a04" }}
                       >
                         {entities.a.mark}
                       </span>

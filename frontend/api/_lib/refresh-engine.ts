@@ -2,7 +2,7 @@
  * Comparison Refresh Engine
  * Queues comparison re-runs in the background.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, notInArray } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import { comparisons } from "../../src/db/schema.js";
 import { canMutateComparison } from "./db-auth.js";
@@ -28,16 +28,22 @@ export async function queueComparisonRefresh(
     throw Object.assign(new Error("Comparison not found."), { statusCode: 404 });
   }
 
-  await db
+  const refreshed = await db
     .update(comparisons)
     .set({
       status: "queued",
       progress: 0,
       activeStep: 0,
       errorMessage: null,
+      retryCount: 0,
       updatedAt: new Date(),
     })
-    .where(eq(comparisons.id, comparisonId));
+    .where(and(eq(comparisons.id, comparisonId), notInArray(comparisons.status, ["queued", "running"])))
+    .returning({ id: comparisons.id });
+
+  if (!refreshed.length) {
+    throw Object.assign(new Error("This comparison is already queued or running."), { statusCode: 409 });
+  }
 
   return {
     comparisonId,

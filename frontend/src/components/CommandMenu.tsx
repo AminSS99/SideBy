@@ -4,7 +4,6 @@ import {
   CreditCard,
   Settings,
   GitCompareArrows,
-  MessageSquare,
   Microscope,
   Database,
   Clock3,
@@ -47,12 +46,12 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
-      <div className="bg-[#0c0b0a]/90 backdrop-blur-2xl border border-[#333] rounded-xl overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)]">
+      <div className="flex min-h-0 flex-col overflow-hidden">
         <CommandInput
           placeholder={t("cmd.placeholder")}
-          className="h-14 border-b border-[#2a2a2a] text-[#fdfbf7] font-serif text-lg bg-transparent px-4"
+          className="h-14 pr-10 text-[#fdfbf7] text-base bg-transparent"
         />
-        <CommandList className="max-h-[400px] overflow-y-auto no-scrollbar p-2">
+        <CommandList className="max-h-[min(400px,calc(100dvh-9rem))] min-h-0 overflow-y-auto overscroll-contain p-2">
           <CommandEmpty className="py-10 text-center text-sm text-[#fdfbf7]/40 font-serif italic">{t("cmd.empty")}</CommandEmpty>
 
           <CommandGroup heading={t("cmd.suggestions")} className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 px-2 py-3">
@@ -114,14 +113,6 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
           <CommandSeparator className="bg-[#2a2a2a] mx-2" />
 
           <CommandGroup heading={t("app.nav.advanced")} className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 px-2 py-3">
-            <CommandItem
-              onSelect={() => runCommand(() => navigate("/app/chat"))}
-              className="text-[#fdfbf7]/60 aria-selected:bg-white/5 aria-selected:text-white cursor-pointer rounded-sm mb-1 group relative overflow-hidden"
-            >
-              <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-white opacity-0 group-aria-selected:opacity-100 transition-opacity" />
-              <MessageSquare className="mr-3 h-4 w-4 text-white/30 group-aria-selected:text-white transition-colors" />
-              <span>{t("app.nav.chat")}</span>
-            </CommandItem>
             <CommandItem
               onSelect={() => runCommand(() => navigate("/app/research"))}
               className="text-[#fdfbf7]/60 aria-selected:bg-white/5 aria-selected:text-white cursor-pointer rounded-sm mb-1 group relative overflow-hidden"

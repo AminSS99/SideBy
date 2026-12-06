@@ -27,9 +27,7 @@ export const config = {
 
 const PublicSnapshotBodySchema = z.object({
   confirmed: z.literal(true, {
-    errorMap: () => ({
-      message: "Explicit approval of the exact option names is required before generating a public snapshot.",
-    }),
+    error: "Explicit approval of the exact option names is required before generating a public snapshot.",
   }),
 });
 
@@ -65,7 +63,7 @@ export default async function handler(
     if (error instanceof z.ZodError) {
       return sendJson(
         response,
-        { error: error.errors[0]?.message || "Invalid public snapshot request." },
+        { error: error.issues[0]?.message || "Invalid public snapshot request." },
         400,
       );
     }

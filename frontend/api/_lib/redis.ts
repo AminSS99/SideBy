@@ -40,18 +40,36 @@ function getPgSql() {
   return pgSql;
 }
 
+export const MAX_CACHED_VALUE_BYTES = 256 * 1024;
+export const MAX_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
+const INCREMENT_WITH_TTL_SCRIPT = `
+  local v = redis.call("incrby", KEYS[1], ARGV[1])
+  if tonumber(ARGV[2]) > 0 and redis.call("ttl", KEYS[1]) < 0 then
+    redis.call("expire", KEYS[1], ARGV[2])
+  end
+  return v
+`;
+
 async function ensurePgStore() {
   const sql = getPgSql();
   if (!sql) return false;
 
-  pgStoreReady ??= sql`
-    create table if not exists sideby_runtime_kv (
-      key text primary key,
-      value jsonb not null,
-      expires_at timestamptz,
-      updated_at timestamptz not null default now()
-    )
-  `.then(() => undefined);
+  if (!pgStoreReady) {
+    pgStoreReady = sql`
+      create table if not exists sideby_runtime_kv (
+        key text primary key,
+        value jsonb not null,
+        expires_at timestamptz,
+        updated_at timestamptz not null default now()
+      )
+    `
+      .then(() => undefined)
+      .catch((error) => {
+        pgStoreReady = null;
+        throw error;
+      });
+  }
 
   await pgStoreReady;
   return true;
@@ -127,6 +145,13 @@ export async function redisSet<T>(
   value: T,
   ttlSeconds = 3600,
 ): Promise<void> {
+  const effectiveTtl = Math.max(1, Math.min(Math.floor(ttlSeconds), MAX_CACHE_TTL_SECONDS));
+  const serialized = JSON.stringify(value ?? null) ?? "null";
+  if (Buffer.byteLength(serialized, "utf8") > MAX_CACHED_VALUE_BYTES) {
+    console.warn(`Skipping oversized cache write for key ${key}`);
+    return;
+  }
+
   const redis = getRedis();
   if (!redis) {
     if (!(await ensurePgStore())) return;
@@ -134,13 +159,13 @@ export async function redisSet<T>(
     if (!sql) return;
     await sql`
       insert into sideby_runtime_kv (key, value, expires_at, updated_at)
-      values (${key}, ${JSON.stringify(value)}::jsonb, now() + (${ttlSeconds} * interval '1 second'), now())
+      values (${key}, ${serialized}::jsonb, now() + (${effectiveTtl} * interval '1 second'), now())
       on conflict (key)
       do update set value = excluded.value, expires_at = excluded.expires_at, updated_at = now()
     `;
     return;
   }
-  await redis.set(key, value, { ex: ttlSeconds });
+  await redis.set(key, value, { ex: effectiveTtl });
 }
 
 export async function redisDel(key: string): Promise<void> {
@@ -329,6 +354,7 @@ export async function redisIncrement(
           on conflict (key)
           do update set
             value = to_jsonb(coalesce((sideby_runtime_kv.value #>> '{}')::integer, 0) + ${amount}),
+            expires_at = coalesce(sideby_runtime_kv.expires_at, excluded.expires_at),
             updated_at = now()
           returning (value #>> '{}')::integer as value
         `
@@ -344,9 +370,9 @@ export async function redisIncrement(
     const typedRows = rows as Array<{ value: number | string }>;
     return Number(typedRows[0]?.value ?? amount);
   }
-  const value = await redis.incrby(key, amount);
-  if (ttlSeconds) {
-    await redis.expire(key, ttlSeconds);
+  if (ttlSeconds && ttlSeconds > 0) {
+    const result = await redis.eval(INCREMENT_WITH_TTL_SCRIPT, [key], [amount, Math.floor(ttlSeconds)]);
+    return Number(result ?? amount);
   }
-  return value;
+  return await redis.incrby(key, amount);
 }

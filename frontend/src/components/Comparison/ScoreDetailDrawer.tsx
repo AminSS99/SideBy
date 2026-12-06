@@ -78,7 +78,7 @@ export function ScoreDetailDrawer({
   const renderFactsSection = (facts: ComparisonFact[], entityName: string, hexColor: string) => {
     if (facts.length === 0) {
       return (
-        <div className="text-sm text-[#fdfbf7]/30 italic p-4 rounded-sm border border-[#2a2a2a] bg-black/20">
+        <div className="text-sm text-[#fdfbf7]/60 italic p-4 rounded-sm border border-[#2a2a2a] bg-black/20">
           {t("dm.drawer.noFacts", { entity: entityName })}
         </div>
       );
@@ -97,7 +97,7 @@ export function ScoreDetailDrawer({
             <div className="flex items-start justify-between gap-3 border-b border-white/5 pb-2.5 mb-2.5">
               <span className="text-xs font-semibold text-[#fdfbf7]">{fact.label}</span>
               <div className="flex items-center gap-1.5 shrink-0 select-none">
-                <span className="text-[9px] font-bold text-[#fdfbf7]/40 uppercase tracking-widest">
+                <span className="text-[9px] font-bold text-[#fdfbf7]/60 uppercase tracking-widest">
                   {t("res.fact.conf", { percent: Math.round(fact.confidence * 100) })}
                 </span>
                 <span className={cn(
@@ -121,19 +121,19 @@ export function ScoreDetailDrawer({
                   href={safeHref(fact.sourceUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 border border-[#2a2a2a] bg-black px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 hover:text-orange-400 hover:border-orange-500/20 transition-all"
+                  className="inline-flex items-center gap-1 border border-[#2a2a2a] bg-black px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 hover:text-orange-400 hover:border-orange-500/20 transition-all"
                   title={fact.sourceTitle || fact.source}
                 >
                   <Globe className="h-2.5 w-2.5" />
                   {fact.source}
                 </a>
               ) : (
-                <span className="inline-flex items-center gap-1 border border-[#2a2a2a] bg-black px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+                <span className="inline-flex items-center gap-1 border border-[#2a2a2a] bg-black px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                   <Globe className="h-2.5 w-2.5" />
                   {fact.source}
                 </span>
               )}
-              <Badge className="bg-[#111] hover:bg-[#111] border border-white/5 text-[#fdfbf7]/40 rounded-sm text-[8px] uppercase tracking-widest px-1.5 py-0">
+              <Badge className="bg-[#111] hover:bg-[#111] border border-white/5 text-[#fdfbf7]/60 rounded-sm text-[8px] uppercase tracking-widest px-1.5 py-0">
                 {fact.freshness}
               </Badge>
             </div>
@@ -175,7 +175,7 @@ export function ScoreDetailDrawer({
       {(scoreA !== null || scoreB !== null) && (
         <div className="grid grid-cols-2 gap-4">
           <div className="rounded-sm border border-[#1f1f1f] bg-black/30 p-4 text-center">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1.5">
+            <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1.5">
               {t("dm.drawer.entityScore", { name: result.entities.a.name })}
             </span>
             <span className="text-3xl font-serif font-black text-[#fdfbf7]">
@@ -183,7 +183,7 @@ export function ScoreDetailDrawer({
             </span>
           </div>
           <div className="rounded-sm border border-[#1f1f1f] bg-black/30 p-4 text-center">
-            <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1.5">
+            <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1.5">
               {t("dm.drawer.entityScore", { name: result.entities.b.name })}
             </span>
             <span className="text-3xl font-serif font-black text-[#fdfbf7]">
@@ -247,7 +247,7 @@ export function ScoreDetailDrawer({
             <DrawerTitle className="font-serif text-2xl tracking-tight text-[#fdfbf7]">
               {category.name}
             </DrawerTitle>
-            <DrawerDescription className="text-xs text-[#fdfbf7]/40 uppercase tracking-widest mt-1">
+            <DrawerDescription className="text-xs text-[#fdfbf7]/60 uppercase tracking-widest mt-1">
               {t("dm.drawer.subtitle")}
             </DrawerDescription>
           </DrawerHeader>
@@ -274,7 +274,7 @@ export function ScoreDetailDrawer({
           <DialogTitle className="font-serif text-3xl tracking-tight text-[#fdfbf7]">
             {category.name}
           </DialogTitle>
-          <DialogDescription className="text-xs text-[#fdfbf7]/40 uppercase tracking-widest mt-1">
+          <DialogDescription className="text-xs text-[#fdfbf7]/60 uppercase tracking-widest mt-1">
             {t("dm.drawer.subtitle")}
           </DialogDescription>
         </DialogHeader>

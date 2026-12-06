@@ -1,4 +1,4 @@
-import { BellToggle } from "@/components/ui/bell-toggle";
+import { BellToggle } from "@/components/reactbits/bell-toggle";
 import { Bell, BellOff, CheckCircle2, LoaderCircle, Send, ShieldAlert, Smartphone, XCircle } from "@/components/icons";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,7 +40,7 @@ export function NotificationsSettings() {
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <GlowCard className="p-8" glowColor="rgba(249, 115, 22, 0.15)">
+      <GlowCard className="p-8" glowColor="rgba(250,204,21, 0.15)">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">
           <Bell className="h-5 w-5 text-orange-400" />
           <h2 className="font-serif text-2xl text-[#fdfbf7]">Push Notifications</h2>
@@ -93,9 +93,20 @@ export function NotificationsSettings() {
 
         <div className="mt-6 flex flex-wrap gap-3">
           {(isEnabled || (permission !== "denied" && permission !== "unsupported")) && (
-            <BellToggle pressed={isEnabled} busy={isWorking}
-              offLabel="Enable Notifications" onLabel="Notifications on · Disable"
-              onChange={(enabled) => { void (enabled ? enableNotifications() : disableThisDevice()); }} />
+            <BellToggle
+              pressed={isEnabled}
+              busy={isWorking}
+              label="Push notifications on this device"
+              offLabel="Enable Notifications"
+              onLabel="Notifications on · Disable"
+              className="bell-toggle--caps"
+              radius={2}
+              color="#ffffff"
+              background="#a16207"
+              onColor="#fdba74"
+              onBackground="#2a160b"
+              onChange={(enabled) => { void (enabled ? enableNotifications() : disableThisDevice()); }}
+            />
           )}
 
           {isEnabled && (

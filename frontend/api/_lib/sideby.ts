@@ -137,6 +137,7 @@ export type ComparisonActivityStep = {
 };
 
 export type ComparisonResult = {
+  benchmarks?: import("../../src/lib/ai-benchmarks.js").ComparisonBenchmarks;
   slug: string;
   query: string;
   context: string;
@@ -526,7 +527,7 @@ export const createComparisonJob = async (
     if (input.workspaceId && !(await canAccessWorkspace(accessDb, input.userId, input.workspaceId))) {
       throw Object.assign(new Error("Workspace not found."), { statusCode: 404 });
     }
-    if (input.projectId && !(await canAccessProject(accessDb, input.userId, input.projectId))) {
+    if (input.projectId && !(await canAccessProject(accessDb, input.userId, input.projectId, input.workspaceId))) {
       throw Object.assign(new Error("Project not found."), { statusCode: 404 });
     }
   }

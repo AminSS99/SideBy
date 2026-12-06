@@ -64,23 +64,23 @@ export const TeamNotesPanel = ({ comparisonId }: { comparisonId: string }) => {
     <div className="border-b border-[#2a2a2a] p-6">
       <div className="flex items-center gap-3">
         <MessageSquarePlus className="h-5 w-5 text-orange-400" />
-        <div><h3 className="font-serif text-xl text-white">{t("dw.notes.title")}</h3><p className="mt-1 text-xs text-white/50">{t("dw.notes.subtitle")}</p></div>
+        <div><h3 className="font-serif text-xl text-white">{t("dw.notes.title")}</h3><p className="mt-1 text-xs text-white/60">{t("dw.notes.subtitle")}</p></div>
       </div>
     </div>
     <div className="space-y-3 p-6">
       {notes.map((note) => <article key={note.id} className={`rounded-sm border p-3 ${note.kind === "decision" ? "border-orange-500/30 bg-orange-500/5" : "border-[#2a2a2a] bg-[#0c0b0a]"}`}>
-        <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-widest text-white/40">
+        <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-widest text-white/60">
           <span className="flex items-center gap-1.5">{note.kind === "decision" && <Scale className="h-3 w-3 text-orange-400" />}{note.kind === "decision" ? t("dw.notes.kind.decision") : t("dw.notes.kind.comment")} · {note.authorName || t("dw.notes.teammate")}</span>
-          <button type="button" aria-label={t("dw.notes.removeAria")} onClick={() => void remove(note.id)} className="text-white/30 hover:text-red-300"><Trash2 className="h-3.5 w-3.5" /></button>
+          <button type="button" aria-label={t("dw.notes.removeAria")} onClick={() => void remove(note.id)} className="text-white/60 hover:text-red-300"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-white/75">{note.body}</p>
       </article>)}
       <div className="rounded-sm border border-[#333] bg-[#0c0b0a] p-3">
         <div className="mb-2 flex gap-2">
-          {(["comment", "decision"] as const).map((option) => <button key={option} type="button" onClick={() => setKind(option)} className={`rounded-sm px-2 py-1 text-[9px] font-bold uppercase tracking-widest ${kind === option ? "bg-orange-500 text-white" : "text-white/45 hover:text-white"}`}>{option === "decision" ? t("dw.notes.kind.decision") : t("dw.notes.kind.comment")}</button>)}
+          {(["comment", "decision"] as const).map((option) => <button key={option} type="button" onClick={() => setKind(option)} className={`rounded-sm px-2 py-1 text-[9px] font-bold uppercase tracking-widest ${kind === option ? "bg-orange-500 text-[#0b0a09] hover:bg-orange-400" : "text-white/60 hover:text-white"}`}>{option === "decision" ? t("dw.notes.kind.decision") : t("dw.notes.kind.comment")}</button>)}
         </div>
-        <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} placeholder={kind === "decision" ? t("dw.notes.placeholderDecision") : t("dw.notes.placeholderComment")} className="min-h-20 w-full resize-y bg-transparent text-sm text-white outline-none placeholder:text-white/30" />
-        <button type="button" onClick={() => void save()} disabled={!body.trim() || isSaving} className="mt-2 inline-flex items-center gap-2 rounded-sm bg-orange-500 px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-white disabled:opacity-50"><Send className="h-3 w-3" />{isSaving ? t("dw.notes.saving") : t("dw.notes.addNote")}</button>
+        <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} placeholder={kind === "decision" ? t("dw.notes.placeholderDecision") : t("dw.notes.placeholderComment")} className="min-h-20 w-full resize-y bg-transparent text-sm text-white outline-none placeholder:text-white/60" />
+        <button type="button" onClick={() => void save()} disabled={!body.trim() || isSaving} className="mt-2 inline-flex items-center gap-2 rounded-sm bg-orange-500 px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#0b0a09] hover:bg-orange-400 disabled:opacity-50"><Send className="h-3 w-3" />{isSaving ? t("dw.notes.saving") : t("dw.notes.addNote")}</button>
       </div>
     </div>
   </section>;

@@ -8,9 +8,11 @@ import * as workspaces from "./workspaces";
 import * as insight from "./insight";
 import * as marketing from "./marketing";
 import * as serverAndMobile from "./serverAndMobile";
+import * as studio from "./studio";
+import * as benchmarks from "./benchmarks";
 
-export const extraScopes = { billing, settings, share, decisionIntel, decisionMatrix, decisionWatch, workspaces, insight, marketing, serverAndMobile } as const;
+export const extraScopes = { billing, settings, share, decisionIntel, decisionMatrix, decisionWatch, workspaces, insight, marketing, serverAndMobile, studio, benchmarks } as const;
 
-export const enExtra = { ...billing.en, ...settings.en, ...share.en, ...decisionIntel.en, ...decisionMatrix.en, ...decisionWatch.en, ...workspaces.en, ...insight.en, ...marketing.en, ...serverAndMobile.en } as const;
-export const azExtra: Record<string, string> = { ...billing.az, ...settings.az, ...share.az, ...decisionIntel.az, ...decisionMatrix.az, ...decisionWatch.az, ...workspaces.az, ...insight.az, ...marketing.az, ...serverAndMobile.az };
-export const ruExtra: Record<string, string> = { ...billing.ru, ...settings.ru, ...share.ru, ...decisionIntel.ru, ...decisionMatrix.ru, ...decisionWatch.ru, ...workspaces.ru, ...insight.ru, ...marketing.ru, ...serverAndMobile.ru };
+export const enExtra = { ...billing.en, ...settings.en, ...share.en, ...decisionIntel.en, ...decisionMatrix.en, ...decisionWatch.en, ...workspaces.en, ...insight.en, ...marketing.en, ...serverAndMobile.en, ...studio.en, ...benchmarks.en } as const;
+export const azExtra: Record<string, string> = { ...billing.az, ...settings.az, ...share.az, ...decisionIntel.az, ...decisionMatrix.az, ...decisionWatch.az, ...workspaces.az, ...insight.az, ...marketing.az, ...serverAndMobile.az, ...studio.az, ...benchmarks.az };
+export const ruExtra: Record<string, string> = { ...billing.ru, ...settings.ru, ...share.ru, ...decisionIntel.ru, ...decisionMatrix.ru, ...decisionWatch.ru, ...workspaces.ru, ...insight.ru, ...marketing.ru, ...serverAndMobile.ru, ...studio.ru, ...benchmarks.ru };

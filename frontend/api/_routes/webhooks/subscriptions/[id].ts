@@ -4,7 +4,7 @@ import { requireAuth } from "../../../_lib/auth.js";
 import { sendJson } from "../../../_lib/sideby.js";
 import { assertSafeWebhookUrl } from "../../../_lib/webhook-url.js";
 import { createDbClient } from "../../../../src/db/index.js";
-import { webhookSubscriptions } from "../../../../src/db/schema.js";
+import { memberships, webhookSubscriptions } from "../../../../src/db/schema.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export const config = {
@@ -70,6 +70,19 @@ export default async function handler(
       return sendJson(response, { error: "Only the creator or an organization admin can modify this webhook subscription." }, 403);
     }
 
+    // Creating an organization webhook does not grant permanent control after
+    // leaving the organization: the destination may receive future team data.
+    if (sub.organizationId && sub.userId === auth.userId) {
+      const [membership] = await db
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.userId, auth.userId), eq(memberships.organizationId, sub.organizationId)))
+        .limit(1);
+      if (!membership) {
+        return sendJson(response, { error: "Organization membership is required to modify this webhook subscription." }, 403);
+      }
+    }
+
     if (request.method === "DELETE") {
       await db
         .delete(webhookSubscriptions)
@@ -121,7 +134,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to manage subscription.",
       },
       status,

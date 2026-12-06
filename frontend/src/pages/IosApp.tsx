@@ -158,7 +158,7 @@ export default function IosApp() {
         {/* Warm editorial ambient glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(249,115,22,0.16)_0%,rgba(244,63,94,0.08)_42%,transparent_72%)] blur-3xl"
+          className="pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(250,204,21,0.16)_0%,rgba(245,158,11,0.08)_42%,transparent_72%)] blur-3xl"
         />
 
         <section className="relative mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20">
@@ -172,7 +172,7 @@ export default function IosApp() {
 
               <h1 className="ios-hero-stagger mt-6 font-serif text-4xl leading-[1.06] tracking-[-0.03em] text-[#fffaf1] sm:text-6xl">
                 {t("mkt.ios.heroTitle")}{" "}
-                <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-rose-300 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-orange-300 via-amber-200 to-amber-300 bg-clip-text text-transparent">
                   {t("mkt.ios.heroAccent")}
                 </span>
               </h1>
@@ -212,7 +212,7 @@ export default function IosApp() {
                     />
                     <button
                       type="submit"
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-5 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(249,115,22,0.28)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 text-sm font-semibold text-black shadow-[0_8px_24px_rgba(250,204,21,0.28)] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
                     >
                       <span>{t("mkt.ios.notify")}</span>
                       <ArrowRight className="h-4 w-4" />
@@ -235,7 +235,7 @@ export default function IosApp() {
 
             {/* Right column: crafted iPhone mockup */}
             <div className="ios-phone-frame flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-[330px] rounded-[46px] border-[6px] border-white/[0.14] bg-[#0e0c0a] p-3 shadow-[0_32px_90px_rgba(0,0,0,0.75),0_0_50px_rgba(249,115,22,0.12)]">
+              <div className="relative w-full max-w-[330px] rounded-[46px] border-[6px] border-white/[0.14] bg-[#0e0c0a] p-3 shadow-[0_32px_90px_rgba(0,0,0,0.75),0_0_50px_rgba(250,204,21,0.12)]">
                 {/* Side highlights */}
                 <div
                   aria-hidden="true"
@@ -302,7 +302,7 @@ export default function IosApp() {
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-orange-400 to-rose-400 transition-[width] duration-300"
+                            className="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400 transition-[width] duration-300"
                             style={{ width: `${row.a}%` }}
                           />
                         </div>

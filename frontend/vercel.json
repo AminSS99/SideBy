@@ -111,6 +111,37 @@
       ]
     },
     {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, stale-while-revalidate=600"
+        }
+      ]
+    },
+    {
+      "source": "/app/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/auth/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         {
@@ -146,11 +177,38 @@
   ],
   "rewrites": [
     {
+      "source": "/ingest/eu/static/:path*",
+      "destination": "https://eu-assets.i.posthog.com/static/:path*"
+    },
+    {
+      "source": "/ingest/eu/:path*",
+      "destination": "https://eu.i.posthog.com/:path*"
+    },
+    {
+      "source": "/ingest/static/:path*",
+      "destination": "https://us-assets.i.posthog.com/static/:path*"
+    },
+    {
+      "source": "/ingest/:path*",
+      "destination": "https://us.i.posthog.com/:path*"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/[...path]"
     },
     {
-      "source": "/((?!api(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@fs(?:/|$)|@react-refresh|assets(?:/|$)|favicon\\.ico$|favicon-48x48\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-192\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$|manifest\\.json$|manifest\\.webmanifest$|sideby\\.ico$|sw\\.js$|registerSW\\.js$|workbox-.*\\.js$|robots\\.txt$|sitemap\\.xml$).+)",
+      "source": "/((?:explore|explore/.*|compare/.*|collections/.*|features|pricing|docs|ios|about|blog|changelog|contact|legal/.*))",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|bingbot|Applebot|DuckDuckBot|YandexBot|Slurp|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Bytespider|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot).*"
+        }
+      ],
+      "destination": "/api/seo/page?path=/$1"
+    },
+    {
+      "source": "/((?!api(?:/|$)|ingest(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@fs(?:/|$)|@react-refresh|assets(?:/|$)|favicon\\.ico$|favicon-48x48\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-192\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$|manifest\\.json$|manifest\\.webmanifest$|sideby\\.ico$|sw\\.js$|registerSW\\.js$|workbox-.*\\.js$|robots\\.txt$|llms\\.txt$|sitemap\\.xml$).+)",
       "destination": "/spa-shell.html"
     }
   ]
