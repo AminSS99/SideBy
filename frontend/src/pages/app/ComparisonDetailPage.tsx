@@ -118,6 +118,10 @@ const ComparisonDetailPage = () => {
   const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
   const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
   const [isDecisionBarDismissed, setIsDecisionBarDismissed] = useState(false);
+  const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
+  const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
+  const activeRecordKey = `${id}:${viewedHistoricalVersionNumber ?? "live"}`;
+  const prevActiveRecordKeyRef = useRef(activeRecordKey);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -246,6 +250,7 @@ const ComparisonDetailPage = () => {
 
     for (const category of result.categories) {
       for (const fact of category.facts) {
+        if (isMissingEvidenceStatement(fact.value)) continue;
         const enhancedFact = { ...fact, category: category.name };
         if (fact.entity === "a") {
           a.push(enhancedFact);

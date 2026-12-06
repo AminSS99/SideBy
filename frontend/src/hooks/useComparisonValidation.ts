@@ -29,7 +29,7 @@ export function useComparisonValidation({
 }: UseComparisonValidationProps = {}) {
   const [entityA, setEntityA] = useState(initialEntityA);
   const [entityB, setEntityB] = useState(initialEntityB);
-  const [context, setContext] = useState(initialContext);
+  const [context, setContext] = useState(() => initialContext.replace(/^for\s+/i, "").trim());
 
   const [isValidating, setIsValidating] = useState(false);
   const [validatedQuery, setValidatedQuery] = useState("");
@@ -41,7 +41,7 @@ export function useComparisonValidation({
   const serializedQuery = useMemo(() => {
     const a = entityA.trim();
     const b = entityB.trim();
-    const c = context.trim();
+    const c = context.trim().replace(/^for\s+/i, "").trim();
 
     if (!a && !b) return "";
     let base = "";
@@ -163,7 +163,7 @@ export function useComparisonValidation({
 
     // Extract context: look for "for " pattern
     const match = fullQuery.match(/\s+for\s+(.+)$/i);
-    setContext(match ? match[1].trim() : "");
+    setContext(match ? match[1].replace(/^for\s+/i, "").trim() : "");
   };
 
   const isBlocked = queryIntent.canStart === false && serializedQuery.trim().length > 0;

@@ -284,9 +284,9 @@ export const DecisionMatrixPanel = ({
                   key={dim.subject}
                   className="space-y-3 rounded-xl border border-white/[0.07] bg-black/20 p-4 transition-all hover:border-orange-500/25 hover:bg-orange-500/[0.035]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#fdfbf7]">{dim.subject}</span>
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-[#fdfbf7] min-w-0 break-words">{dim.subject}</span>
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -326,8 +326,8 @@ export const DecisionMatrixPanel = ({
         </div>
 
         {/* Dynamic Matrix Outputs */}
-        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 md:p-8 lg:col-span-5">
-          <div className="space-y-6">
+        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 lg:col-span-6 xl:col-span-5">
+          <div className="space-y-5">
             <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
               <Activity className="h-3.5 w-3.5 text-cyan-400" /> {t("dm.matrixTitle")}
             </h4>
@@ -360,12 +360,12 @@ export const DecisionMatrixPanel = ({
             </div>
 
             {/* Winner Overview Panel */}
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-6 relative overflow-hidden">
-              <div className="flex items-center gap-4">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-4 sm:p-5 relative overflow-hidden">
+              <div className="flex items-start gap-3.5">
                 {scores.winner !== "tie" ? (
                   <>
-                    <div className="winner-trophy flex h-12 w-12 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0">
-                      <Trophy className="h-6 w-6" />
+                    <div className="winner-trophy flex h-10 w-10 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0 mt-0.5">
+                      <Trophy className="h-5 w-5" />
                     </div>
                     <div>
                       <span className="text-[9px] font-bold uppercase tracking-widest text-orange-400 block">{t("dm.verdict")}</span>

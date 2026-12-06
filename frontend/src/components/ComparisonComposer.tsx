@@ -7,7 +7,6 @@ import {
   Loader2,
   Plus,
   ShieldAlert,
-  Sparkles,
   X,
 } from "@/components/icons";
 import { Input } from "@/components/ui/input";
@@ -223,7 +222,15 @@ export function ComparisonComposer({
   } = useComparisonValidation({
     initialEntityA: initialQuery ? initialQuery.split(/\s+vs\.?\s+/i)[0]?.trim() : "",
     initialEntityB: initialQuery ? initialQuery.split(/\s+vs\.?\s+/i)[1]?.split(/\s+for\s+/i)[0]?.trim() : "",
-    initialContext: initialQuery ? initialQuery.split(/\s+for\s+/i)[1]?.trim() : "",
+    initialContext: initialQuery
+      ? initialQuery
+          .split(/\s+vs\.?\s+/i)[1]
+          ?.split(/\s+for\s+/i)
+          .slice(1)
+          .join(" for ")
+          .replace(/^for\s+/i, "")
+          .trim() || ""
+      : "",
   });
 
   const [showContextInput, setShowContextInput] = useState(Boolean(context));
@@ -373,7 +380,7 @@ export function ComparisonComposer({
     <div className={cn("relative w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-white/[0.12] bg-[#0d0b0a]/92 p-4 shadow-[0_30px_100px_rgba(0,0,0,.55),0_0_80px_rgba(250,204,21,.08)] backdrop-blur-2xl sm:p-6", className)}>
       <SvgBorderBeam size={150} duration={12} colorFrom="#facc15" colorTo="#f59e0b" />
       <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-orange-500/[0.12] blur-[90px]" />
-      <div className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-fuchsia-500/[0.07] blur-[100px]" />
+{/* single warm accent only */}
       <div className="relative mb-5 flex items-center justify-between gap-4 px-1">
         <div className="min-w-0 text-left">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">{t("composer.title")}</p>

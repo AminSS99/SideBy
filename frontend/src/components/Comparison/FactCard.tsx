@@ -22,6 +22,12 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
   const cardRef = useRef<HTMLDivElement>(null);
   const gaugeRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const hasValidCitation = isValidHttpUrl(fact.sourceUrl);
+  const sourceDisplayLabel = hasValidCitation
+    ? fact.source && fact.source !== "#"
+      ? fact.source
+      : fact.sourceTitle || fact.sourceUrl
+    : NO_CITATION_LABEL;
 
   useGSAP(() => {
     if (!cardRef.current) return;
@@ -103,7 +109,7 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
           <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: entity.hex }}>
             {entity.name}
           </p>
-          <p className="text-base font-serif text-[#fdfbf7] mt-1">{fact.label}</p>
+          <p className="text-base font-serif text-[#fdfbf7] mt-1 break-words">{fact.label}</p>
         </div>
         
         <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -117,6 +123,17 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
               style={{ width: `${Math.round(fact.confidence * 100)}%`, backgroundColor: entity.hex }}
             />
           </div>
+
+          {/* Copy Button */}
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            title="Copy Fact"
+            aria-label={`Copy ${fact.label} fact for ${entity.name}`}
+            className="p-1.5 rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/50 opacity-70 group-hover:opacity-100 transition-opacity hover:text-[#fdfbf7] shrink-0"
+          >
+            {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          </button>
         </div>
       </div>
 
@@ -138,8 +155,8 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
             className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 hover:text-orange-400 hover:border-orange-500/30 transition-colors"
             title={fact.sourceTitle || fact.source}
           >
-            <SourcePin className="h-2.5 w-2.5" />
-            {fact.source}
+            <SourcePin className="h-2.5 w-2.5 shrink-0" />
+            <span className="truncate max-w-[220px]">{sourceDisplayLabel}</span>
           </a>
         ) : (
           <span className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">

@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { copyText } from "@/lib/clipboard";
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import { panelClass } from "./constants";
 import type {
   Category,
@@ -121,6 +122,7 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
   const all: FactWithCategory[] = [];
   for (const category of result.categories) {
     for (const fact of category.facts) {
+      if (isMissingEvidenceStatement(fact.value)) continue;
       all.push({ ...fact, category: category.name });
     }
   }
@@ -130,6 +132,8 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
 };
 
 const categoryScore = (category: Category, entity: EntityKey) => {
+  const status = getCategoryEvidenceStatus(category.facts);
+  if (!status.isSufficient) return 68;
   if (category.winner === "tie") return 68;
   if (category.winner === entity) return 82;
   return 54;
@@ -362,7 +366,14 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
                   <p className="truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                     {category.name}
                   </p>
-                  <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-orange-300">
+                  <span
+                    className={cn(
+                      "rounded-sm border px-2 py-1 text-[9px] font-bold uppercase tracking-widest",
+                      !evidenceStatus.isSufficient
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        : "border-[#333] bg-[#0c0b0a] text-orange-300",
+                    )}
+                  >
                     {winner}
                   </span>
                 </div>
@@ -509,6 +520,15 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
             {t("di.weights.winner")}
           </p>
           <p className="mt-3 font-serif text-4xl text-[#fdfbf7]">{winnerName}</p>
+          <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">
+            The overall verdict (<strong className="text-[#fdfbf7]/85">{result.verdict.bestOverall || "Balanced"}</strong>) reflects trade-offs across different scenarios. Under your current priority weights,{" "}
+            <strong className="text-[#fdfbf7]/85">
+              {weighted.winner === "tie"
+                ? `${result.entities.a.name} and ${result.entities.b.name} are tied`
+                : `${winnerName} leads (${weighted.a.toFixed(1)} vs ${weighted.b.toFixed(1)})`}
+            </strong>
+            .
+          </p>
           <div className="mt-6 space-y-4">
             <ScoreBar label={result.entities.a.name} score={weighted.a} color={result.entities.a.hex} />
             <ScoreBar label={result.entities.b.name} score={weighted.b} color={result.entities.b.hex} />
@@ -676,6 +696,7 @@ const ConfidenceHeatmapPanel = ({ result }: { result: ComparisonData }) => {
           let bSum = 0;
 
           for (const fact of category.facts) {
+            if (isMissingEvidenceStatement(fact.value)) continue;
             if (fact.entity === "a") {
               aCount++;
               aSum += fact.confidence;

@@ -8,6 +8,7 @@ import { brand, buildShareUrl } from "@/config/brand";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { buildApiUrl } from "@/config/env";
 import { apiFetch } from "@/lib/api";
+import { isMissingEvidenceStatement, normalizeComparisonResultData } from "@/lib/evidenceUtils";
 
 import {
   type ComparisonData,
@@ -72,6 +73,7 @@ const Compare = () => {
 
     for (const c of result.categories) {
       for (const f of c.facts) {
+        if (isMissingEvidenceStatement(f.value)) continue;
         const enhancedFact = { ...f, category: c.name };
         if (f.entity === "a") {
           a.push(enhancedFact);

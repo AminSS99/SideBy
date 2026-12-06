@@ -6,6 +6,7 @@ import { useGSAP } from "@gsap/react";
 import type { ComparisonData } from './types';
 import { panelClass } from './constants';
 import { cn } from '@/lib/utils';
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from '@/lib/evidenceUtils';
 import { ScoreDetailDrawer } from "./ScoreDetailDrawer";
 import type { ComparisonFact } from './types';
 import { useT } from '@/i18n';
@@ -15,6 +16,7 @@ gsap.registerPlugin(ScrollTrigger);
 type ProcessedCategory = {
   category: string;
   winner: "a" | "b" | "tie" | null;
+  isSufficient: boolean;
   allRows: Array<{
     label: string;
     searchString: string;
@@ -35,8 +37,10 @@ const getProcessedCategories = (categories: ComparisonData["categories"]): Proce
     const factsB = new Map<string, ComparisonFact>();
     const labels: string[] = [];
     const catNameLower = cat.name.toLowerCase();
+    const evidenceStatus = getCategoryEvidenceStatus(cat.facts);
 
     cat.facts.forEach(f => {
+      if (isMissingEvidenceStatement(f.value)) return;
       if (f.entity === 'a' && !factsA.has(f.label)) {
         if (!factsB.has(f.label)) {
           labels.push(f.label);
@@ -63,7 +67,8 @@ const getProcessedCategories = (categories: ComparisonData["categories"]): Proce
 
     return {
       category: cat.name,
-      winner: cat.winner,
+      winner: evidenceStatus.isSufficient ? cat.winner : "tie",
+      isSufficient: evidenceStatus.isSufficient,
       allRows,
     };
   });
@@ -88,6 +93,7 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
       return processedCategories.map(cat => ({
         category: cat.category,
         winner: cat.winner,
+        isSufficient: cat.isSufficient,
         rows: cat.allRows,
       })).filter(cat => cat.rows.length > 0);
     }
@@ -104,6 +110,7 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
         acc.push({
           category: cat.category,
           winner: cat.winner,
+          isSufficient: cat.isSufficient,
           rows
         });
       }
@@ -192,12 +199,16 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
               <React.Fragment key={cat.category}>
                 <div className="bg-[#1a1a1a] border-b border-[#2a2a2a] p-4 pl-6 flex items-center justify-between sticky top-[97px] z-20 shadow-sm">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/80 sticky left-6 z-30">{cat.category}</span>
-                  {cat.winner !== 'tie' && (
+                  {!cat.isSufficient ? (
+                    <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-amber-300 border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 rounded-sm">
+                      Insufficient evidence
+                    </span>
+                  ) : cat.winner !== 'tie' ? (
                     <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-orange-400 border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 rounded-sm">
                       <Trophy className="h-3 w-3" />
                       {t("res.cat.winner", { name: cat.winner === 'a' ? result.entities.a.name : result.entities.b.name })}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 
                 {cat.rows.map((row) => {
@@ -258,12 +269,16 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
               <section key={cat.category} className="p-4 sm:p-5">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/80">{cat.category}</span>
-                  {cat.winner !== 'tie' && (
+                  {!cat.isSufficient ? (
+                    <span className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-amber-300">
+                      Insufficient evidence
+                    </span>
+                  ) : cat.winner !== 'tie' ? (
                     <span className="flex items-center gap-1 rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-orange-300">
                       <Trophy className="h-2.5 w-2.5" />
                       {cat.winner === 'a' ? result.entities.a.name : result.entities.b.name}
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <div className="space-y-3">
                   {cat.rows.map((row) => (

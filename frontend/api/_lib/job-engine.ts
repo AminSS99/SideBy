@@ -46,6 +46,12 @@ import {
   summarizeComparisonTaxonomy,
   type ComparisonIntent,
 } from "../../src/lib/comparisonTaxonomy.js";
+import {
+  NO_CITATION_LABEL,
+  isMissingEvidenceStatement,
+  normalizeComparisonResultData,
+  resolveFactSourceAttribution,
+} from "../../src/lib/evidenceUtils.js";
 import { triggerWebhooks } from "./webhook-notifier.js";
 import { queueSnapSolveEvent } from "./snapsolve-core.js";
 import {
@@ -1642,6 +1648,7 @@ async function runFactStep(
     const uniqueFacts: Array<ExtractedFact & { _hash: string }> = [];
 
     for (const fact of coveredFacts) {
+      if (isMissingEvidenceStatement(fact.value)) continue;
       const normalized = `${fact.entity}:${fact.dimension}:${fact.value.toLowerCase().trim().replace(/\s+/g, " ")}`;
       const hash = crypto.createHash("sha256").update(normalized).digest("hex");
       if (!seenHashes.has(hash)) {
@@ -1712,7 +1719,7 @@ async function runFactStep(
         comparisonId: ctx.comparisonId,
         entityId: entityRow.id,
         categoryId: dimensionRow?.id || null,
-        sourceId: sourceRow?.id || null,
+        sourceId: attribution.sourceId,
         entity: entityName,
         category: dimensionName,
         label: fact.label?.trim() || dimensionName,
@@ -1722,7 +1729,7 @@ async function runFactStep(
         confidence: String(fact.confidence),
         freshnessClass: "product",
         embedding: factEmbeddings[index],
-        metadata: { factHash: fact._hash, citation },
+        metadata: { factHash: fact._hash, citation: attribution.sourceUrl || citation },
       });
     }
 
@@ -2315,6 +2322,7 @@ export function buildResultJson(
   // Pre-compute facts by dimension
   const factsByDim = new Map<string, typeof facts>();
   for (const f of facts) {
+    if (isMissingEvidenceStatement(f.value)) continue;
     if (!factsByDim.has(f.dimension)) factsByDim.set(f.dimension, []);
     factsByDim.get(f.dimension)!.push(f);
   }
@@ -2406,6 +2414,8 @@ export function buildResultJson(
       summary: s.content.slice(0, 300),
     })),
   };
+
+  return normalizeComparisonResultData(rawResult);
 }
 
 // Type helpers for schema references
@@ -2467,6 +2477,7 @@ export async function buildPartialResult(
     // Group facts by dimension for categories
     const factsByDim = new Map<string, typeof facts>();
     for (const f of facts) {
+      if (isMissingEvidenceStatement(f.value)) continue;
       const dimName = f.category || "General";
       if (!factsByDim.has(dimName)) factsByDim.set(dimName, []);
       factsByDim.get(dimName)!.push(f);
@@ -2493,19 +2504,30 @@ export async function buildPartialResult(
       const bScore = dimScoresMap.get(entityB.id) ?? 50;
       return {
         name,
-        winner: aScore > bScore ? "a" : bScore > aScore ? "b" : "tie",
+        winner: (aScore > bScore ? "a" : bScore > aScore ? "b" : "tie") as "a" | "b" | "tie",
         verdict: `Partial data available (${dimFacts.length} facts)`,
-        facts: dimFacts.map((f) => ({
-          entity: f.entityId === entityA.id ? "a" : "b",
-          label: f.label || "Fact",
-          value: f.value || "No value extracted",
-          source: f.sourceTitle || "Web sources",
-          sourceUrl: f.sourceUrl || "#",
-          sourceTitle: f.sourceTitle || "Source",
-          confidence: Number(f.confidence ?? 0.5),
-          freshness: "Fresh" as const,
-          changed: false,
-        })),
+        facts: dimFacts.map((f) => {
+          const isEntityA = f.entityId === entityA.id;
+          const attribution = resolveFactSourceAttribution({
+            rawCitation: f.sourceUrl,
+            rawSourceUrl: f.sourceUrl,
+            rawSourceTitle: f.sourceTitle,
+            entityName: isEntityA ? entityA.normalizedName : entityB.normalizedName,
+            otherEntityName: isEntityA ? entityB.normalizedName : entityA.normalizedName,
+            sources: sources.map((s) => ({ id: s.id, url: s.url, title: s.title })),
+          });
+          return {
+            entity: (isEntityA ? "a" : "b") as "a" | "b",
+            label: f.label || "Fact",
+            value: f.value || "No value extracted",
+            source: attribution.sourceLabel,
+            sourceUrl: attribution.sourceUrl,
+            sourceTitle: attribution.sourceTitle || NO_CITATION_LABEL,
+            confidence: Number(f.confidence ?? 0.5),
+            freshness: "Fresh" as const,
+            changed: false,
+          };
+        }),
       };
     });
 
@@ -2517,7 +2539,7 @@ export async function buildPartialResult(
       }
     }
 
-    return {
+    const partialResult = {
       slug: comp.slug,
       query: comp.query,
       context: "Partial result — research did not complete",
@@ -2575,6 +2597,8 @@ export async function buildPartialResult(
       completeness: "partial",
       confidence: 0.3,
     };
+
+    return normalizeComparisonResultData(partialResult);
   } catch (e) {
     logger.warn("Failed to build partial result", { comparisonId, error: e instanceof Error ? e.message : "unknown" });
     return null;
