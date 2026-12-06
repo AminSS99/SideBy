@@ -76,6 +76,8 @@ frontend/src/components/ui/*
 !frontend/src/components/ui/liquid-metal-button.tsx
 !frontend/src/components/ui/tasks-events-timeline.tsx
 !frontend/src/components/ui/reveal-text.tsx
+!frontend/src/components/ui/corbel-motion.tsx
+!frontend/src/components/ui/liquid-metal-registry.ts
 
 # Local, unused hook experiments. Application hooks must be committed.
 frontend/src/hooks/useComparisonEngine.ts

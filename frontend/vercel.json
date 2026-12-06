@@ -14,6 +14,15 @@
   ],
   "headers": [
     {
+      "source": "/:section(app|auth|onboarding)/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
       "source": "/",
       "headers": [
         {
@@ -124,16 +133,7 @@
       ]
     },
     {
-      "source": "/app/(.*)",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow, noarchive"
-        }
-      ]
-    },
-    {
-      "source": "/auth/(.*)",
+      "source": "/:section(app|auth|onboarding)/:path*",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -197,7 +197,20 @@
       "destination": "/api/[...path]"
     },
     {
-      "source": "/((?:explore|explore/.*|compare/.*|collections/.*|features|pricing|docs|ios|about|blog|changelog|contact|legal/.*))",
+    {
+      "source": "/:page(explore|features|pricing|docs|ios|about|blog|contact|changelog)",
+      "destination": "/public-pages/:page/index.html"
+    },
+    {
+      "source": "/explore/:category",
+      "destination": "/public-pages/explore/:category/index.html"
+    },
+    {
+      "source": "/legal/:page(privacy|terms|cookies|refund|security)",
+      "destination": "/public-pages/legal/:page/index.html"
+    },
+    {
+      "source": "/((?:compare|collections)/.*)",
       "has": [
         {
           "type": "header",
@@ -208,7 +221,7 @@
       "destination": "/api/seo/page?path=/$1"
     },
     {
-      "source": "/((?!api(?:/|$)|ingest(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@fs(?:/|$)|@react-refresh|assets(?:/|$)|favicon\\.ico$|favicon-48x48\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-192\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$|manifest\\.json$|manifest\\.webmanifest$|sideby\\.ico$|sw\\.js$|registerSW\\.js$|workbox-.*\\.js$|robots\\.txt$|llms\\.txt$|sitemap\\.xml$).+)",
+      "source": "/((?!api(?:/|$)|ingest(?:/|$)|src(?:/|$)|node_modules(?:/|$)|@vite(?:/|$)|@fs(?:/|$)|@react-refresh|assets(?:/|$)|public-pages(?:/|$)|favicon\\.ico$|favicon-48x48\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-maskable-192\\.png$|icon-maskable-512\\.png$|apple-touch-icon\\.png$|manifest\\.json$|manifest\\.webmanifest$|sideby\\.ico$|sw\\.js$|registerSW\\.js$|workbox-.*\\.js$|robots\\.txt$|llms\\.txt$|sitemap\\.xml$).+)",
       "destination": "/spa-shell.html"
     }
   ]

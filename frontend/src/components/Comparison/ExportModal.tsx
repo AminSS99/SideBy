@@ -1,7 +1,22 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Download, FileSpreadsheet, FileText, Code, FileJson, CheckCircle2 } from "@/components/icons";
+import {
+  Check,
+  CheckCircle2,
+  Code,
+  Copy,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  FileText,
+} from "@/components/icons";
 import type { ComparisonData } from "./types";
+import { copyText } from "@/lib/clipboard";
+import {
+  formatClientMarkdownReport,
+  formatClientMarkdownTable,
+  resolveComparisonSlug,
+} from "@/lib/markdownExport";
 import { useT } from "@/i18n";
 
 interface ExportModalProps {
@@ -17,12 +32,15 @@ interface ExportOptionProps {
   badge?: string;
   onClick: () => void;
   isDownloading: boolean;
+  completed?: boolean;
+  trailingIcon?: React.ComponentType<{ className?: string }>;
 }
 
 export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
   const t = useT();
   const [downloading, setDownloading] = useState<string | null>(null);
-  const filenameSlug = result.slug || "sideby-comparison";
+  const [copiedTable, setCopiedTable] = useState(false);
+  const filenameSlug = resolveComparisonSlug(result);
 
   const downloadFile = (content: string, filename: string, type: string) => {
     const blob = new Blob([content], { type });
@@ -36,13 +54,22 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyMarkdownTable = async () => {
+    const tableMarkdown = formatClientMarkdownTable(result);
+    const ok = await copyText(tableMarkdown);
+    if (ok) {
+      setCopiedTable(true);
+      window.setTimeout(() => setCopiedTable(false), 2000);
+    }
+  };
+
   const handleExportJSON = () => {
     setDownloading("json");
     setTimeout(() => {
       downloadFile(
         JSON.stringify(result, null, 2),
         `${filenameSlug}.json`,
-        "application/json"
+        "application/json",
       );
       setDownloading(null);
     }, 600);
@@ -51,35 +78,7 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
   const handleExportMarkdown = () => {
     setDownloading("markdown");
     setTimeout(() => {
-      let md = `# ${result.entities.a.name} vs ${result.entities.b.name}\n\n`;
-      md += `> ${result.verdict.summary}\n\n`;
-      
-      md += `## Verdicts\n`;
-      md += `- **Best Overall**: ${result.verdict.bestOverall}\n`;
-      md += `- **Best Value**: ${result.verdict.bestValue}\n`;
-      md += `- **For Developers**: ${result.verdict.developers}\n`;
-      md += `- **For Teams**: ${result.verdict.teams}\n\n`;
-
-      md += `## Feature Matrix\n\n`;
-      md += `| Criteria | ${result.entities.a.name} | ${result.entities.b.name} |\n`;
-      md += `|---|---|---|\n`;
-      
-      result.categories.forEach(cat => {
-        const factsA = new Map();
-        const factsB = new Map();
-        cat.facts.forEach(f => {
-          if (f.entity === "a" && !factsA.has(f.label)) factsA.set(f.label, f.value);
-          if (f.entity === "b" && !factsB.has(f.label)) factsB.set(f.label, f.value);
-        });
-
-        const labels = Array.from(new Set(cat.facts.map(f => f.label)));
-        labels.forEach(label => {
-          const fa = factsA.get(label) || "N/A";
-          const fb = factsB.get(label) || "N/A";
-          md += `| **${label}** | ${fa.replace(/\n/g, " ")} | ${fb.replace(/\n/g, " ")} |\n`;
-        });
-      });
-
+      const md = formatClientMarkdownReport(result);
       downloadFile(md, `${filenameSlug}.md`, "text/markdown");
       setDownloading(null);
     }, 600);
@@ -97,7 +96,8 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
   const handleExportCsv = () => {
     setDownloading("csv");
     window.setTimeout(() => {
-      const escape = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+      const escape = (value: unknown) =>
+        `"${String(value ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
       const rows = [["Category", "Criterion", result.entities.a.name, result.entities.b.name, "Sources"]];
       result.categories.forEach((category) => {
         const a = new Map<string, string>();
@@ -108,78 +108,119 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
           if (fact.entity === "b") b.set(fact.label, fact.value);
           if (fact.source) sources.set(fact.label, fact.source);
         });
-        new Set(category.facts.map((fact) => fact.label)).forEach((label) => rows.push([
-          category.name, label, a.get(label) || "N/A", b.get(label) || "N/A", sources.get(label) || "",
-        ]));
+        new Set(category.facts.map((fact) => fact.label)).forEach((label) =>
+          rows.push([
+            category.name,
+            label,
+            a.get(label) || "N/A",
+            b.get(label) || "N/A",
+            sources.get(label) || "",
+          ]),
+        );
       });
-      downloadFile(rows.map((row) => row.map(escape).join(",")).join("\n"), `${filenameSlug}.csv`, "text/csv;charset=utf-8");
+      downloadFile(
+        rows.map((row) => row.map(escape).join(",")).join("\n"),
+        `${filenameSlug}.csv`,
+        "text/csv;charset=utf-8",
+      );
       setDownloading(null);
     }, 300);
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="print-hidden w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border-white/[0.08] bg-[#0d0d0d] p-6 text-white motion-reduce:animate-none">
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <DialogTitle className="font-serif text-xl text-white">{t("exp.title")}</DialogTitle>
-                <DialogDescription className="text-[10px] font-bold uppercase tracking-widest text-white/60 mt-1">
-                  {result.entities.a.name} vs {result.entities.b.name}
-                </DialogDescription>
-              </div>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="print-hidden max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border-white/[0.08] bg-[#0d0d0d] p-6 text-white motion-reduce:animate-none">
+        <div className="mb-6 flex items-center justify-between">
+          <div>
+            <DialogTitle className="font-serif text-xl text-white">{t("exp.title")}</DialogTitle>
+            <DialogDescription className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/60">
+              {result.entities.a.name} vs {result.entities.b.name}
+            </DialogDescription>
+          </div>
+        </div>
 
-            </div>
-
-            <div className="space-y-3">
-              <ExportOption
-                icon={FileSpreadsheet}
-                title={t("exp.csv")}
-                description={t("exp.csvDesc")}
-                onClick={handleExportCsv}
-                isDownloading={downloading === "csv"}
-              />
-              <ExportOption 
-                icon={FileText}
-                title={t("exp.pdf")}
-                description={t("exp.pdfDesc")}
-                onClick={handleExportPDF}
-                isDownloading={downloading === "pdf"}
-              />
-              <ExportOption 
-                icon={Code}
-                title={t("exp.md")}
-                description={t("exp.mdDesc")}
-                onClick={handleExportMarkdown}
-                isDownloading={downloading === "markdown"}
-                badge={t("exp.pro")}
-              />
-              <ExportOption 
-                icon={FileJson}
-                title={t("exp.json")}
-                description={t("exp.jsonDesc")}
-                onClick={handleExportJSON}
-                isDownloading={downloading === "json"}
-                badge={t("exp.pro")}
-              />
-            </div>
+        <div className="space-y-3">
+          <ExportOption
+            icon={Copy}
+            trailingIcon={Copy}
+            title={copiedTable ? t("exp.copied") : t("exp.mdTableCopy")}
+            description={t("exp.mdTableCopyDesc")}
+            onClick={() => void handleCopyMarkdownTable()}
+            isDownloading={false}
+            completed={copiedTable}
+          />
+          <ExportOption
+            icon={FileSpreadsheet}
+            title={t("exp.csv")}
+            description={t("exp.csvDesc")}
+            onClick={handleExportCsv}
+            isDownloading={downloading === "csv"}
+          />
+          <ExportOption
+            icon={FileText}
+            title={t("exp.pdf")}
+            description={t("exp.pdfDesc")}
+            onClick={handleExportPDF}
+            isDownloading={downloading === "pdf"}
+          />
+          <ExportOption
+            icon={Code}
+            title={t("exp.md")}
+            description={t("exp.mdDesc")}
+            onClick={handleExportMarkdown}
+            isDownloading={downloading === "markdown"}
+            badge={t("exp.pro")}
+          />
+          <ExportOption
+            icon={FileJson}
+            title={t("exp.json")}
+            description={t("exp.jsonDesc")}
+            onClick={handleExportJSON}
+            isDownloading={downloading === "json"}
+            badge={t("exp.pro")}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );
 };
 
-const ExportOption = ({ icon: Icon, title, description, badge, onClick, isDownloading }: ExportOptionProps) => (
+const ExportOption = ({
+  icon: Icon,
+  trailingIcon: TrailingIcon = Download,
+  title,
+  description,
+  badge,
+  onClick,
+  isDownloading,
+  completed = false,
+}: ExportOptionProps) => (
   <button
+    type="button"
     onClick={onClick}
     disabled={isDownloading}
-    className="w-full group flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 disabled:opacity-50 disabled:cursor-not-allowed"
+    className="group flex min-h-11 w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-50"
   >
     <div className="flex items-center gap-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111] text-white/60 group-hover:text-orange-400 group-hover:border-orange-500/30 transition-colors">
-        {isDownloading ? <Download className="h-4 w-4 animate-bounce" /> : <Icon className="h-4 w-4" />}
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111] text-white/60 transition-colors group-hover:border-orange-500/30 group-hover:text-orange-400">
+        {completed ? (
+          <Check className="h-4 w-4 text-emerald-400" />
+        ) : isDownloading ? (
+          <Download className="h-4 w-4 animate-bounce" />
+        ) : (
+          <Icon className="h-4 w-4" />
+        )}
       </div>
       <div className="text-left">
         <div className="flex items-center gap-2">
-          <span className="font-serif text-sm text-white group-hover:text-orange-400 transition-colors">{title}</span>
+          <span className="font-serif text-sm text-white transition-colors group-hover:text-orange-400">
+            {title}
+          </span>
           {badge && (
             <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-orange-400">
               {badge}
@@ -189,10 +230,10 @@ const ExportOption = ({ icon: Icon, title, description, badge, onClick, isDownlo
         <span className="text-xs text-white/60">{description}</span>
       </div>
     </div>
-    {isDownloading ? (
-      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+    {completed || isDownloading ? (
+      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
     ) : (
-      <Download className="h-4 w-4 text-white/60 group-hover:text-orange-400 transition-colors" />
+      <TrailingIcon className="h-4 w-4 shrink-0 text-white/60 transition-colors group-hover:text-orange-400" />
     )}
   </button>
 );

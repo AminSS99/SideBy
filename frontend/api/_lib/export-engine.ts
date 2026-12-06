@@ -1,6 +1,6 @@
 /**
  * Export engine for SideBy comparisons.
- * Supports Markdown and JSON exports.
+ * Supports Markdown, compact Markdown Table, and JSON exports.
  */
 import { eq } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
@@ -18,14 +18,128 @@ import { canAccessComparison, canAccessWorkspace } from "./db-auth.js";
 import { httpUrlOrNull } from "./safe-url.js";
 import { analyzeComparisonQuery, summarizeComparisonTaxonomy } from "../../src/lib/comparisonTaxonomy.js";
 
-function escapeMarkdownLinkText(text: string): string {
+export type ComparisonExportFormat = "markdown" | "markdown-table" | "json";
+
+export function escapeMarkdownLinkText(text: string): string {
   return text.replace(/[[\]()\\]/g, "\\$&");
+}
+
+export function escapeMarkdownTableCell(value: unknown): string {
+  return String(value ?? "—")
+    .replace(/\r?\n+/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/\|/g, "\\|")
+    .trim() || "—";
+}
+
+export function buildCanonicalComparisonUrl(slug?: string | null): string {
+  const clean = typeof slug === "string" ? slug.trim().replace(/^\/+|\/+$/g, "") : "";
+  if (!clean) return "https://sideby.ink";
+  return `https://sideby.ink/compare/${encodeURIComponent(clean)}`;
+}
+
+export function buildCanonicalMarkdownFooter(slug?: string | null): string {
+  const url = buildCanonicalComparisonUrl(slug);
+  return `---\n*Compared on [SideBy](${url}) — Source-backed AI comparisons (${url})*\n`;
+}
+
+export interface MarkdownTableInput {
+  query: string;
+  slug?: string | null;
+  entities: Array<{ id?: string; normalizedName: string }>;
+  dimensions: Array<{ id?: string; name: string; description?: string | null }>;
+  scores: Array<{
+    dimensionId?: string | null;
+    entityId?: string | null;
+    score: number | string;
+    rationale?: string | null;
+  }>;
+  verdict?: {
+    title?: string | null;
+    body?: string | null;
+    confidence?: string | null;
+  } | null;
+}
+
+export function buildDimensionMarkdownTable(
+  entities: MarkdownTableInput["entities"],
+  dimensions: MarkdownTableInput["dimensions"],
+  scores: MarkdownTableInput["scores"],
+): string {
+  if (dimensions.length === 0) return "";
+
+  const entityA = entities[0];
+  const entityB = entities[1];
+
+  if (entityA && entityB) {
+    const lines = [
+      `| Dimension | ${escapeMarkdownTableCell(entityA.normalizedName)} | ${escapeMarkdownTableCell(entityB.normalizedName)} |`,
+      `| --- | --- | --- |`,
+    ];
+
+    for (const dim of dimensions) {
+      const dimScores = scores.filter((s) => s.dimensionId === dim.id);
+      const scoreA =
+        dimScores.find((s) => entityA.id && s.entityId === entityA.id) ?? dimScores[0];
+      const scoreB =
+        dimScores.find((s) => entityB.id && s.entityId === entityB.id) ??
+        (dimScores.length > 1 ? dimScores[1] : undefined);
+
+      const cellA = scoreA
+        ? `${scoreA.score}/100${scoreA.rationale ? ` — ${scoreA.rationale}` : ""}`
+        : "—";
+      const cellB = scoreB
+        ? `${scoreB.score}/100${scoreB.rationale ? ` — ${scoreB.rationale}` : ""}`
+        : "—";
+
+      lines.push(
+        `| **${escapeMarkdownTableCell(dim.name)}** | ${escapeMarkdownTableCell(cellA)} | ${escapeMarkdownTableCell(cellB)} |`,
+      );
+    }
+
+    return `${lines.join("\n")}\n`;
+  }
+
+  const lines = [`| Dimension | Score | Rationale |`, `| --- | --- | --- |`];
+  for (const dim of dimensions) {
+    const dimScores = scores.filter((s) => s.dimensionId === dim.id);
+    if (dimScores.length === 0) {
+      lines.push(`| **${escapeMarkdownTableCell(dim.name)}** | — | ${escapeMarkdownTableCell(dim.description || "—")} |`);
+      continue;
+    }
+    for (const s of dimScores) {
+      lines.push(
+        `| **${escapeMarkdownTableCell(dim.name)}** | ${escapeMarkdownTableCell(`${s.score}/100`)} | ${escapeMarkdownTableCell(s.rationale || "No rationale")} |`,
+      );
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatComparisonMarkdownTable(input: MarkdownTableInput): string {
+  const title =
+    input.entities.length > 0
+      ? input.entities.map((e) => e.normalizedName).join(" vs ")
+      : input.query;
+
+  let md = `### ${title}\n\n`;
+  if (input.verdict?.body) {
+    md += `> ${input.verdict.body.replace(/\r?\n+/g, " ").trim()}\n\n`;
+  }
+
+  const table = buildDimensionMarkdownTable(input.entities, input.dimensions, input.scores);
+  if (table) {
+    md += `${table}\n`;
+  }
+
+  md += buildCanonicalMarkdownFooter(input.slug);
+  return md;
 }
 
 export async function exportComparison(
   comparisonId: string,
   userId: string,
-  format: "markdown" | "json",
+  format: ComparisonExportFormat,
   requiredWorkspaceId: string | null = null,
 ) {
   const db = createDbClient();
@@ -124,15 +238,31 @@ export async function exportComparison(
     };
   }
 
-  // Markdown export
+  if (format === "markdown-table") {
+    return {
+      markdown: formatComparisonMarkdownTable({
+        query: comp.query,
+        slug: comp.slug,
+        entities,
+        dimensions,
+        scores,
+        verdict,
+      }),
+      format: "markdown-table" as const,
+    };
+  }
+
+  // Full Markdown export (with comparison table + canonical backlink footer)
   const entityNames = entities.map((e) => e.normalizedName).join(" vs ");
-  const taxonomy = (comp.result as { taxonomy?: ReturnType<typeof summarizeComparisonTaxonomy> } | null)?.taxonomy ||
+  const taxonomy =
+    (comp.result as { taxonomy?: ReturnType<typeof summarizeComparisonTaxonomy> } | null)?.taxonomy ||
     summarizeComparisonTaxonomy(analyzeComparisonQuery(comp.query));
-  let md = `# SideBy Comparison: ${entityNames}\n\n`;
+  let md = `# SideBy Comparison: ${entityNames || comp.query}\n\n`;
   md += `**Query:** ${comp.query}\n`;
   md += `**Category:** ${taxonomy.label}\n`;
   md += `**Status:** ${comp.status}\n`;
   md += `**Sources:** ${sources.length}\n`;
+  md += `**Canonical URL:** ${buildCanonicalComparisonUrl(comp.slug)}\n`;
   md += `**Exported:** ${new Date().toLocaleString()}\n\n`;
   if (taxonomy.disclaimer) {
     md += `> ${taxonomy.disclaimer}\n\n`;
@@ -150,17 +280,8 @@ export async function exportComparison(
   }
 
   if (dimensions.length > 0) {
-    md += `## Dimensions\n\n`;
-    for (const dim of dimensions) {
-      md += `### ${dim.name}\n`;
-      if (dim.description) md += `${dim.description}\n`;
-
-      const dimScores = scores.filter((s) => s.dimensionId === dim.id);
-      for (const s of dimScores) {
-        md += `- **Score:** ${s.score}/100 — ${s.rationale || "No rationale"}\n`;
-      }
-      md += `\n`;
-    }
+    md += `## Comparison Table\n\n`;
+    md += `${buildDimensionMarkdownTable(entities, dimensions, scores)}\n`;
   }
 
   if (facts.length > 0) {
@@ -193,7 +314,7 @@ export async function exportComparison(
     }
   }
 
-  md += `---\n*Generated by SideBy — Source-backed AI comparisons*\n`;
+  md += buildCanonicalMarkdownFooter(comp.slug);
 
   return { markdown: md, format: "markdown" as const };
 }

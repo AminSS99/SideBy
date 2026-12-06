@@ -24,7 +24,7 @@ export const config = {
 
 const ActionBodySchema = z.object({
   action: z.enum(["export", "follow-up"]).default("export"),
-  format: z.enum(["markdown", "json"]).default("markdown"),
+  format: z.enum(["markdown", "markdown-table", "json"]).default("markdown"),
   question: z.string().trim().min(1).max(1200).optional(),
   modelId: z.string().trim().max(120).optional(),
 });
@@ -76,7 +76,7 @@ export default async function handler(
         format,
       });
 
-      if (format === "markdown" && "markdown" in result) {
+      if ((format === "markdown" || format === "markdown-table") && "markdown" in result) {
         const safeFilenameId = id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "export";
         response.setHeader("Content-Type", "text/markdown");
         response.setHeader(

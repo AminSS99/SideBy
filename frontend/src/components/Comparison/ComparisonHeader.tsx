@@ -6,6 +6,7 @@ import { ParticleButton } from "@/components/kokonutui/particle-button";
 import { ShareButton } from "@/components/ShareModal";
 import { ExportModal } from "./ExportModal";
 import { EntityCard } from "./EntityCard";
+import { OrizonteTrackerCta } from "./OrizonteTrackerCta";
 import type { ComparisonData } from "./types";
 import { formatDate, useI18n, type Lang, type TFunction } from "@/i18n";
 
@@ -181,6 +182,8 @@ export const ComparisonHeader = ({
         <div className="ch-card perspective-1000"><EntityCard entity={result.entities.a} side="a" stats={entityStats(result, "a")} /></div>
         <div className="ch-card perspective-1000"><EntityCard entity={result.entities.b} side="b" stats={entityStats(result, "b")} /></div>
       </div>
+
+      <OrizonteTrackerCta result={result} />
 
       <ExportModal 
         isOpen={exportOpen} 

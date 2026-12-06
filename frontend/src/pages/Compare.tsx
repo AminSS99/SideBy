@@ -4,7 +4,7 @@ import { Sparkles, Loader2, ArrowRight } from "@/components/icons";
 import { useQuery } from "@tanstack/react-query";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { brand } from "@/config/brand";
+import { brand, buildShareUrl } from "@/config/brand";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { buildApiUrl } from "@/config/env";
 import { apiFetch } from "@/lib/api";
@@ -33,6 +33,8 @@ import { ContextualSuggestions } from "@/components/Studio/ContextualSuggestions
 import { AiBenchmarkPanel } from "@/components/Studio/AiBenchmarkPanel";
 import { deriveContextualSuggestions } from "@/lib/contextualSuggestions";
 
+class ComparisonNotFoundError extends Error {}
+
 const Compare = () => {
   const { t, lang } = useI18n();
   const { slug } = useParams<{ slug: string }>();
@@ -43,12 +45,14 @@ const Compare = () => {
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl(`/api/comparisons/by-slug/${slug}`));
       const contentType = res.headers.get("content-type");
-      if (!res.ok || !contentType?.includes("application/json")) throw new Error("Comparison not found.");
+      if (res.status === 404) throw new ComparisonNotFoundError("Comparison not found.");
+      if (!res.ok || !contentType?.includes("application/json")) throw new Error("Unable to load comparison.");
       const data = await res.json();
       return data as {
         result: ComparisonData;
         query: string;
         id: string;
+        isPublic: boolean;
         createdAt?: string;
         updatedAt?: string;
       };
@@ -85,7 +89,18 @@ const Compare = () => {
   };
 
   useEffect(() => {
-    if (isLoading || !result) return;
+    // The endpoint also serves owned private comparisons. Do not expose their
+    // titles, descriptions, or structured data to crawlers or link previews.
+    if (!(error instanceof ComparisonNotFoundError) && jobData?.isPublic !== false) return;
+    const robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!robots) return;
+    const previous = robots.content;
+    robots.content = "noindex,nofollow,noarchive";
+    return () => { robots.content = previous; };
+  }, [error, jobData?.isPublic, slug]);
+
+  useEffect(() => {
+    if (isLoading || !result || jobData?.isPublic !== true) return;
 
     // 1. Update document title
     const prevTitle = document.title;
@@ -258,7 +273,7 @@ const Compare = () => {
       }
       jsonLdScript.remove();
     };
-  }, [isLoading, result, jobData?.createdAt, jobData?.updatedAt, slug]);
+  }, [isLoading, result, jobData?.isPublic, jobData?.createdAt, jobData?.updatedAt, slug]);
 
   useGSAP(() => {
     if (isLoading || !result) return;
