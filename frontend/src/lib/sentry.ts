@@ -6,6 +6,8 @@
 import * as Sentry from "@sentry/react";
 import { shouldDropRecoveredChunkError } from "@/lib/chunk-recovery";
 
+declare const __SENTRY_RELEASE__: string;
+
 const dsn = import.meta.env.VITE_SENTRY_DSN || import.meta.env.SENTRY_DSN;
 const enableInDevelopment =
   import.meta.env.VITE_SENTRY_ENABLE_IN_DEVELOPMENT === "true";
@@ -206,9 +208,14 @@ export function initSentry() {
   ) {
     return;
   }
+  if (initialized) {
+    return;
+  }
+  initialized = true;
 
   Sentry.init({
     dsn,
+    release,
     environment: import.meta.env.MODE || "development",
     // Never infer the user IP or attach cookies, headers, bodies, or query params (M-2).
     dataCollection: {
@@ -252,6 +259,16 @@ export function initSentry() {
       return scrubClientBreadcrumb(breadcrumb);
     },
   });
+}
+
+export function captureFrontendException(
+  error: unknown,
+  context?: Parameters<typeof Sentry.captureException>[1],
+) {
+  if (!initialized) {
+    return;
+  }
+  Sentry.captureException(error, context);
 }
 
 export { Sentry };

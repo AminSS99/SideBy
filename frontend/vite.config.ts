@@ -13,6 +13,12 @@ export default defineConfig(({ mode, command }) => {
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   define: {
     "process.env.NODE_ENV": JSON.stringify(mode === "production" ? "production" : "development"),
+    __SENTRY_RELEASE__: JSON.stringify(
+      process.env.SENTRY_RELEASE ||
+        process.env.VERCEL_GIT_COMMIT_SHA ||
+        process.env.VITE_SENTRY_RELEASE ||
+        "",
+    ),
     __DEV__: mode !== "production",
   },
   server: {

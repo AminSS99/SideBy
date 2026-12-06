@@ -24,9 +24,18 @@ export default async function handler(
   request: VercelRequest,
   response: VercelResponse
 ) {
-  if (request.method !== "GET") {
-    response.setHeader("Allow", "GET");
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    response.setHeader("Allow", "GET, HEAD");
     return response.status(405).end("Method Not Allowed");
+  }
+
+  const baseUrl = (process.env.VITE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://sideby.ink")
+    .replace(/\/+$/, "");
+
+  if (request.method === "HEAD") {
+    response.setHeader("Content-Type", "application/xml");
+    response.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=600");
+    return response.status(200).end();
   }
 
   try {

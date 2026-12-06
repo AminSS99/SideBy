@@ -151,11 +151,17 @@ export function scrubServerSentryEvent<T extends Record<string, unknown>>(event:
   return event;
 }
 
+let initialized = false;
+
 export function initServerSentry() {
   const dsn = process.env.SENTRY_DSN;
   if (!dsn) {
     return;
   }
+  if (initialized) {
+    return;
+  }
+  initialized = true;
 
   // Vercel's function compiler narrows Sentry.init to BaseNodeOptions even
   // though the Node SDK accepts the standard DSN-bearing NodeOptions at runtime.
