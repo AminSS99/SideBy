@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { copyText } from "@/lib/clipboard";
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import { panelClass } from "./constants";
 import type {
   Category,
@@ -95,6 +96,7 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
   const all: FactWithCategory[] = [];
   for (const category of result.categories) {
     for (const fact of category.facts) {
+      if (isMissingEvidenceStatement(fact.value)) continue;
       all.push({ ...fact, category: category.name });
     }
   }
@@ -104,6 +106,8 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
 };
 
 const categoryScore = (category: Category, entity: EntityKey) => {
+  const status = getCategoryEvidenceStatus(category.facts);
+  if (!status.isSufficient) return 68;
   if (category.winner === "tie") return 68;
   if (category.winner === entity) return 82;
   return 54;
@@ -248,8 +252,10 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
   const memo = useMemo(() => {
     const categoryLines = topCategories
       .map((category) => {
-        const winner =
-          category.winner === "tie"
+        const evidenceStatus = getCategoryEvidenceStatus(category.facts);
+        const winner = !evidenceStatus.isSufficient
+          ? "Insufficient evidence"
+          : category.winner === "tie"
             ? "Tie"
             : category.winner === "a"
               ? result.entities.a.name
@@ -321,8 +327,10 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
 
         <div className="grid gap-3 sm:grid-cols-2">
           {topCategories.map((category) => {
-            const winner =
-              category.winner === "tie"
+            const evidenceStatus = getCategoryEvidenceStatus(category.facts);
+            const winner = !evidenceStatus.isSufficient
+              ? "Insufficient evidence"
+              : category.winner === "tie"
                 ? "Tie"
                 : category.winner === "a"
                   ? result.entities.a.name
@@ -333,7 +341,14 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
                   <p className="truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
                     {category.name}
                   </p>
-                  <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-orange-300">
+                  <span
+                    className={cn(
+                      "rounded-sm border px-2 py-1 text-[9px] font-bold uppercase tracking-widest",
+                      !evidenceStatus.isSufficient
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        : "border-[#333] bg-[#0c0b0a] text-orange-300",
+                    )}
+                  >
                     {winner}
                   </span>
                 </div>
@@ -438,14 +453,35 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
 
       <div className="grid gap-8 xl:grid-cols-[0.8fr_1.2fr]">
         <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
-            Weighted winner
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+              Weighted winner
+            </p>
+            <span className="rounded-sm border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/55">
+              Session-only preview
+            </span>
+          </div>
           <p className="mt-3 font-serif text-4xl text-[#fdfbf7]">{winnerName}</p>
+          <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">
+            The overall verdict (<strong className="text-[#fdfbf7]/85">{result.verdict.bestOverall || "Balanced"}</strong>) reflects trade-offs across different scenarios. Under your current priority weights,{" "}
+            <strong className="text-[#fdfbf7]/85">
+              {weighted.winner === "tie"
+                ? `${result.entities.a.name} and ${result.entities.b.name} are tied`
+                : `${winnerName} leads (${weighted.a.toFixed(1)} vs ${weighted.b.toFixed(1)})`}
+            </strong>
+            .
+          </p>
           <div className="mt-6 space-y-4">
             <ScoreBar label={result.entities.a.name} score={weighted.a} color={result.entities.a.hex} />
             <ScoreBar label={result.entities.b.name} score={weighted.b} color={result.entities.b.hex} />
           </div>
+          <p className="mt-5 border-t border-[#222] pt-3 text-[11px] leading-relaxed text-[#fdfbf7]/45">
+            Changes here apply to this browser session only and reset when you leave or reload. Use{" "}
+            <a href="#decision-matrix" className="text-orange-300 underline underline-offset-2 hover:text-orange-200">
+              Tune your decision
+            </a>{" "}
+            below to save reusable weight templates.
+          </p>
         </div>
 
         <div className="space-y-4">
@@ -567,6 +603,7 @@ const ConfidenceHeatmapPanel = ({ result }: { result: ComparisonData }) => {
           let bSum = 0;
 
           for (const fact of category.facts) {
+            if (isMissingEvidenceStatement(fact.value)) continue;
             if (fact.entity === "a") {
               aCount++;
               aSum += fact.confidence;
@@ -595,13 +632,13 @@ const ConfidenceHeatmapPanel = ({ result }: { result: ComparisonData }) => {
 };
 
 const HeatCell = ({ label, confidence, count }: { label: string; confidence: number; count: number }) => (
-  <div className={cn("min-h-14 rounded-sm border p-3", confidenceColor(confidence))}>
+  <div className={cn("min-h-14 rounded-sm border p-3", count === 0 ? "bg-amber-500/10 text-amber-300 border-amber-500/25" : confidenceColor(confidence))}>
     <div className="flex items-center justify-between gap-2">
       <span className="truncate text-[9px] font-bold uppercase tracking-widest">{label}</span>
-      <span className="font-mono text-xs">{formatPercent(confidence)}</span>
+      <span className="font-mono text-xs">{count === 0 ? "0%" : formatPercent(confidence)}</span>
     </div>
     <p className="mt-1 text-[10px] uppercase tracking-widest opacity-70">
-      {confidenceLabel(confidence)} | {count} fact{count === 1 ? "" : "s"}
+      {count === 0 ? "Insufficient" : confidenceLabel(confidence)} | {count} fact{count === 1 ? "" : "s"}
     </p>
   </div>
 );

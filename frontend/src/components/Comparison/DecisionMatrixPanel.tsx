@@ -258,10 +258,15 @@ export const DecisionMatrixPanel = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-[#2a2a2a]">
         
         {/* Sliders Configuration */}
-        <div className="space-y-5 border-b border-white/[0.08] p-4 sm:p-6 md:p-8 lg:col-span-7 lg:border-b-0 lg:border-r">
-          <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
-            <Sliders className="h-3.5 w-3.5 text-orange-500" /> Configure Dimension Importance
-          </h4>
+        <div className="space-y-5 border-b border-white/[0.08] p-4 sm:p-6 lg:col-span-6 xl:col-span-7 lg:border-b-0 lg:border-r">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
+              <Sliders className="h-3.5 w-3.5 text-orange-500" /> Configure Dimension Importance
+            </h4>
+            <span className="rounded-sm border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/55">
+              Unsaved edits reset on reload
+            </span>
+          </div>
           
           <div className="space-y-5">
             {result.dimensions.map((dim) => {
@@ -271,9 +276,9 @@ export const DecisionMatrixPanel = ({
                   key={dim.subject}
                   className="space-y-3 rounded-xl border border-white/[0.07] bg-black/20 p-4 transition-all hover:border-orange-500/25 hover:bg-orange-500/[0.035]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#fdfbf7]">{dim.subject}</span>
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-[#fdfbf7] min-w-0 break-words">{dim.subject}</span>
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -313,67 +318,67 @@ export const DecisionMatrixPanel = ({
         </div>
 
         {/* Dynamic Matrix Outputs */}
-        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 md:p-8 lg:col-span-5">
-          <div className="space-y-6">
+        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 lg:col-span-6 xl:col-span-5">
+          <div className="space-y-5">
             <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
               <Activity className="h-3.5 w-3.5 text-cyan-400" /> Real-time Decision Matrix
             </h4>
 
             {/* Score Boards */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
+            <div className="grid grid-cols-2 gap-3">
               {/* Entity A */}
-              <div className="group relative overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-center sm:p-5">
+              <div className="group relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-center sm:p-4">
                 <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: result.entities.a.hex }} />
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 block mb-1 truncate px-1" title={result.entities.a.name}>
                   {result.entities.a.name}
                 </span>
-                <span className="mt-2 block font-serif text-3xl font-semibold text-[#fdfbf7] sm:text-4xl">
+                <span className="mt-1.5 block font-serif text-2xl font-semibold tabular-nums whitespace-nowrap text-[#fdfbf7] sm:text-3xl">
                   {scores.scoreA}
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 block mt-1">Weighted Index</span>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35 block mt-1">Weighted Index</span>
               </div>
 
               {/* Entity B */}
-              <div className="group relative overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3 text-center sm:p-5">
+              <div className="group relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-center sm:p-4">
                 <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: result.entities.b.hex }} />
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 block mb-1 truncate px-1" title={result.entities.b.name}>
                   {result.entities.b.name}
                 </span>
-                <span className="mt-2 block font-serif text-3xl font-semibold text-[#fdfbf7] sm:text-4xl">
+                <span className="mt-1.5 block font-serif text-2xl font-semibold tabular-nums whitespace-nowrap text-[#fdfbf7] sm:text-3xl">
                   {scores.scoreB}
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 block mt-1">Weighted Index</span>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35 block mt-1">Weighted Index</span>
               </div>
             </div>
 
             {/* Winner Overview Panel */}
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-6 relative overflow-hidden">
-              <div className="flex items-center gap-4">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-4 sm:p-5 relative overflow-hidden">
+              <div className="flex items-start gap-3.5">
                 {scores.winner !== "tie" ? (
                   <>
-                    <div className="winner-trophy flex h-12 w-12 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0">
-                      <Trophy className="h-6 w-6" />
+                    <div className="winner-trophy flex h-10 w-10 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0 mt-0.5">
+                      <Trophy className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="text-[9px] font-bold uppercase tracking-widest text-orange-400 block">Decision Verdict</span>
-                      <h5 className="font-serif text-lg text-[#fdfbf7] mt-0.5">
+                      <h5 className="font-serif text-lg leading-snug text-[#fdfbf7] mt-0.5 break-words">
                         {scores.winner === "a" ? result.entities.a.name : result.entities.b.name} Wins
                       </h5>
-                      <p className="text-[10px] text-[#fdfbf7]/50 mt-1">
-                        Based on importance weights, {scores.winner === "a" ? result.entities.a.name : result.entities.b.name} is the optimal choice for your requirements.
+                      <p className="text-[11px] leading-relaxed text-[#fdfbf7]/55 mt-1">
+                        Based on your current weights ({scores.scoreA} vs {scores.scoreB}), {scores.winner === "a" ? result.entities.a.name : result.entities.b.name} leads for your priorities—whereas the overall verdict (<strong className="text-[#fdfbf7]/80">{result.verdict.bestOverall || "Balanced"}</strong>) reflects trade-offs across all scenarios.
                       </p>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-[#222] border border-[#333] text-[#fdfbf7]/40 shrink-0">
-                      <HelpCircle className="h-6 w-6" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#222] border border-[#333] text-[#fdfbf7]/40 shrink-0 mt-0.5">
+                      <HelpCircle className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">Decision Verdict</span>
-                      <h5 className="font-serif text-lg text-[#fdfbf7] mt-0.5">Tied Recommendation</h5>
-                      <p className="text-[10px] text-[#fdfbf7]/50 mt-1">
-                        Adjust criteria sliders to emphasize specific dimension priorities and break the tie.
+                      <h5 className="font-serif text-lg leading-snug text-[#fdfbf7] mt-0.5 break-words">Tied Recommendation</h5>
+                      <p className="text-[11px] leading-relaxed text-[#fdfbf7]/55 mt-1">
+                        Both options are tied under your current weights ({scores.scoreA} vs {scores.scoreB}), matching the overall scenario verdict (<strong className="text-[#fdfbf7]/80">{result.verdict.bestOverall || "Balanced"}</strong>). Adjust criteria sliders to emphasize specific priorities.
                       </p>
                     </div>
                   </>
@@ -383,8 +388,11 @@ export const DecisionMatrixPanel = ({
           </div>
 
           {/* Save Form */}
-          <form onSubmit={handleSaveMatrix} className="mt-8 border-t border-[#1f1f1f] pt-6 space-y-3">
-            <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">Save Current Weights Template</label>
+          <form onSubmit={handleSaveMatrix} className="mt-6 border-t border-[#1f1f1f] pt-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/45 block">Save Current Weights Template</label>
+              <span className="text-[9px] text-[#fdfbf7]/35">Persists across visits</span>
+            </div>
             <div className="flex gap-2">
               <input 
                 type="text"

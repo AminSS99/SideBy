@@ -8,6 +8,7 @@ import { brand } from "@/config/brand";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { buildApiUrl } from "@/config/env";
 import { apiFetch } from "@/lib/api";
+import { isMissingEvidenceStatement, normalizeComparisonResultData } from "@/lib/evidenceUtils";
 
 import {
   type ComparisonData,
@@ -47,7 +48,11 @@ const Compare = () => {
     retry: 1,
   });
 
-  const result = jobData?.result;
+  const rawResult = jobData?.result;
+  const result = useMemo(
+    () => (rawResult ? normalizeComparisonResultData(rawResult) : undefined),
+    [rawResult],
+  );
   const entityFacts = useMemo(() => {
     if (!result) return { a: [] as { category: string }[], b: [] as { category: string }[] };
 
@@ -56,6 +61,7 @@ const Compare = () => {
 
     for (const c of result.categories) {
       for (const f of c.facts) {
+        if (isMissingEvidenceStatement(f.value)) continue;
         const enhancedFact = { ...f, category: c.name };
         if (f.entity === "a") {
           a.push(enhancedFact);

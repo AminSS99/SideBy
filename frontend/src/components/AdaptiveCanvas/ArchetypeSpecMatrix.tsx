@@ -11,6 +11,12 @@ import {
 } from "lucide-react";
 import type { ComparisonData, ComparisonFact, Entity } from "@/components/Comparison/types";
 import type { ComparisonArchetype } from "@/lib/adaptive-canvas/presentation-spec";
+import {
+  getCategoryEvidenceStatus,
+  isMissingEvidenceStatement,
+  isValidHttpUrl,
+  NO_CITATION_LABEL,
+} from "@/lib/evidenceUtils";
 
 interface ArchetypeSpecMatrixProps {
   comparison: ComparisonData;
@@ -56,8 +62,10 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
 
         <div className="space-y-6">
           {categories.map((category) => {
-            const factsA = category.facts.filter((f) => f.entity === "a");
-            const factsB = category.facts.filter((f) => f.entity === "b");
+            const validFacts = category.facts.filter((f) => !isMissingEvidenceStatement(f.value));
+            const factsA = validFacts.filter((f) => f.entity === "a");
+            const factsB = validFacts.filter((f) => f.entity === "b");
+            const evidenceStatus = getCategoryEvidenceStatus(validFacts);
 
             return (
               <div
@@ -72,7 +80,11 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
                     </span>
                     <p className="text-xs text-white/50 mt-0.5">{category.verdict}</p>
                   </div>
-                  {category.winner !== "tie" ? (
+                  {!evidenceStatus.isSufficient ? (
+                    <span className="text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full self-start sm:self-auto">
+                      Insufficient evidence
+                    </span>
+                  ) : category.winner !== "tie" ? (
                     <span className="text-[11px] font-semibold text-indigo-300 bg-indigo-500/15 border border-indigo-500/20 px-2.5 py-0.5 rounded-full self-start sm:self-auto">
                       Advantage: {entities[category.winner].name}
                     </span>
@@ -99,30 +111,33 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
 
                     <div className="space-y-2">
                       {factsA.length > 0 ? (
-                        factsA.map((fact, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => onSelectFact(fact, category.name)}
-                            className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-orange-500/30 hover:bg-orange-500/[0.03] transition-all group"
-                          >
-                            <div className="flex items-center justify-between text-[11px] text-white/60 mb-1">
-                              <span className="font-medium group-hover:text-orange-400 transition-colors">
-                                {fact.label}
-                              </span>
-                              <span className="text-[10px] text-white/40 flex items-center gap-1">
-                                {fact.source}
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </span>
-                            </div>
-                            <p className="text-xs text-white/90 leading-relaxed font-normal">
-                              {fact.value}
-                            </p>
-                          </button>
-                        ))
+                        factsA.map((fact, i) => {
+                          const hasValidUrl = isValidHttpUrl(fact.sourceUrl);
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => onSelectFact(fact, category.name)}
+                              className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-orange-500/30 hover:bg-orange-500/[0.03] transition-all group"
+                            >
+                              <div className="flex items-center justify-between text-[11px] text-white/60 mb-1">
+                                <span className="font-medium group-hover:text-orange-400 transition-colors">
+                                  {fact.label}
+                                </span>
+                                <span className="text-[10px] text-white/40 flex items-center gap-1">
+                                  {hasValidUrl ? fact.source : NO_CITATION_LABEL}
+                                  {hasValidUrl && <ExternalLink className="h-2.5 w-2.5" />}
+                                </span>
+                              </div>
+                              <p className="text-xs text-white/90 leading-relaxed font-normal">
+                                {fact.value}
+                              </p>
+                            </button>
+                          );
+                        })
                       ) : (
                         <div className="text-xs text-white/30 italic p-2">
-                          No specific {category.name} claims documented for {entities.a.name}.
+                          Insufficient evidence recorded for {entities.a.name} on {category.name}.
                         </div>
                       )}
                     </div>
@@ -142,30 +157,33 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
 
                     <div className="space-y-2">
                       {factsB.length > 0 ? (
-                        factsB.map((fact, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => onSelectFact(fact, category.name)}
-                            className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-sky-500/30 hover:bg-sky-500/[0.03] transition-all group"
-                          >
-                            <div className="flex items-center justify-between text-[11px] text-white/60 mb-1">
-                              <span className="font-medium group-hover:text-sky-400 transition-colors">
-                                {fact.label}
-                              </span>
-                              <span className="text-[10px] text-white/40 flex items-center gap-1">
-                                {fact.source}
-                                <ExternalLink className="h-2.5 w-2.5" />
-                              </span>
-                            </div>
-                            <p className="text-xs text-white/90 leading-relaxed font-normal">
-                              {fact.value}
-                            </p>
-                          </button>
-                        ))
+                        factsB.map((fact, i) => {
+                          const hasValidUrl = isValidHttpUrl(fact.sourceUrl);
+                          return (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => onSelectFact(fact, category.name)}
+                              className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-sky-500/30 hover:bg-sky-500/[0.03] transition-all group"
+                            >
+                              <div className="flex items-center justify-between text-[11px] text-white/60 mb-1">
+                                <span className="font-medium group-hover:text-sky-400 transition-colors">
+                                  {fact.label}
+                                </span>
+                                <span className="text-[10px] text-white/40 flex items-center gap-1">
+                                  {hasValidUrl ? fact.source : NO_CITATION_LABEL}
+                                  {hasValidUrl && <ExternalLink className="h-2.5 w-2.5" />}
+                                </span>
+                              </div>
+                              <p className="text-xs text-white/90 leading-relaxed font-normal">
+                                {fact.value}
+                              </p>
+                            </button>
+                          );
+                        })
                       ) : (
                         <div className="text-xs text-white/30 italic p-2">
-                          No specific {category.name} claims documented for {entities.b.name}.
+                          Insufficient evidence recorded for {entities.b.name} on {category.name}.
                         </div>
                       )}
                     </div>
@@ -199,8 +217,10 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
 
         <div className="space-y-6">
           {categories.map((category) => {
-            const factsA = category.facts.filter((f) => f.entity === "a");
-            const factsB = category.facts.filter((f) => f.entity === "b");
+            const validFacts = category.facts.filter((f) => !isMissingEvidenceStatement(f.value));
+            const factsA = validFacts.filter((f) => f.entity === "a");
+            const factsB = validFacts.filter((f) => f.entity === "b");
+            const evidenceStatus = getCategoryEvidenceStatus(validFacts);
 
             return (
               <div
@@ -211,11 +231,15 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
                   <span className="font-serif text-sm font-semibold text-white/95">
                     {category.name} Specifications
                   </span>
-                  {category.winner !== "tie" && (
+                  {!evidenceStatus.isSufficient ? (
+                    <span className="text-[11px] font-medium text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded">
+                      Insufficient evidence
+                    </span>
+                  ) : category.winner !== "tie" ? (
                     <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded">
                       Edge: {entities[category.winner].name}
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/5 p-4 gap-4">
@@ -309,45 +333,51 @@ export const ArchetypeSpecMatrix: React.FC<ArchetypeSpecMatrixProps> = ({
       </div>
 
       <div className="space-y-6">
-        {categories.map((category) => (
-          <div
-            key={category.name}
-            className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.015]"
-          >
-            <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3">
-              <span className="font-serif text-sm font-semibold text-white/95">
-                {category.name}
-              </span>
-              <span className="text-xs text-white/50">
-                {category.facts.length} verified claims
-              </span>
-            </div>
+        {categories.map((category) => {
+          const validFacts = category.facts.filter((f) => !isMissingEvidenceStatement(f.value));
+          return (
+            <div
+              key={category.name}
+              className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.015]"
+            >
+              <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.03] px-4 py-3">
+                <span className="font-serif text-sm font-semibold text-white/95">
+                  {category.name}
+                </span>
+                <span className="text-xs text-white/50">
+                  {validFacts.length} verified claims
+                </span>
+              </div>
 
-            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-              {category.facts.map((fact, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => onSelectFact(fact, category.name)}
-                  className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-amber-500/30 transition-all group space-y-1"
-                >
-                  <div className="flex items-center justify-between text-[11px] text-white/60">
-                    <span className="font-semibold text-white/80 group-hover:text-amber-300 transition-colors">
-                      {entities[fact.entity].name}: {fact.label}
-                    </span>
-                    <span className="text-[10px] text-white/40 flex items-center gap-1">
-                      {fact.source}
-                      <ExternalLink className="h-2.5 w-2.5" />
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/90 leading-relaxed font-normal">
-                    {fact.value}
-                  </p>
-                </button>
-              ))}
+              <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {validFacts.map((fact, idx) => {
+                  const hasValidUrl = isValidHttpUrl(fact.sourceUrl);
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => onSelectFact(fact, category.name)}
+                      className="w-full text-left rounded-lg border border-white/5 bg-white/[0.02] p-3 hover:border-amber-500/30 transition-all group space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px] text-white/60">
+                        <span className="font-semibold text-white/80 group-hover:text-amber-300 transition-colors">
+                          {entities[fact.entity].name}: {fact.label}
+                        </span>
+                        <span className="text-[10px] text-white/40 flex items-center gap-1">
+                          {hasValidUrl ? fact.source : NO_CITATION_LABEL}
+                          {hasValidUrl && <ExternalLink className="h-2.5 w-2.5" />}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/90 leading-relaxed font-normal">
+                        {fact.value}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

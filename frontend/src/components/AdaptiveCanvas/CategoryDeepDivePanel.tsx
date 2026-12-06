@@ -9,6 +9,12 @@ import {
   Layers,
 } from "lucide-react";
 import type { Category, ComparisonFact, Entity } from "@/components/Comparison/types";
+import {
+  getCategoryEvidenceStatus,
+  isMissingEvidenceStatement,
+  isValidHttpUrl,
+  NO_CITATION_LABEL,
+} from "@/lib/evidenceUtils";
 
 interface CategoryDeepDivePanelProps {
   categories: Category[];
@@ -77,14 +83,17 @@ export const CategoryDeepDivePanel: React.FC<CategoryDeepDivePanelProps> = ({
       <div className="space-y-4">
         {categories.map((category, catIdx) => {
           const isExpanded = expandedCategories[category.name] ?? true;
-          const factsA = category.facts.filter((f) => f.entity === "a");
-          const factsB = category.facts.filter((f) => f.entity === "b");
-          const winnerEntity =
-            category.winner === "a"
+          const validFacts = category.facts.filter((f) => !isMissingEvidenceStatement(f.value));
+          const factsA = validFacts.filter((f) => f.entity === "a");
+          const factsB = validFacts.filter((f) => f.entity === "b");
+          const evidenceStatus = getCategoryEvidenceStatus(validFacts);
+          const winnerEntity = !evidenceStatus.isSufficient
+            ? null
+            : category.winner === "a"
               ? entities.a
               : category.winner === "b"
-              ? entities.b
-              : null;
+                ? entities.b
+                : null;
 
           return (
             <div
@@ -116,7 +125,11 @@ export const CategoryDeepDivePanel: React.FC<CategoryDeepDivePanelProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  {winnerEntity ? (
+                  {!evidenceStatus.isSufficient ? (
+                    <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-0.5 text-xs font-semibold text-amber-300">
+                      Insufficient evidence
+                    </span>
+                  ) : winnerEntity ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-0.5 text-xs font-semibold text-orange-400">
                       <Trophy className="h-3 w-3" />
                       Advantage: {winnerEntity.name}
@@ -175,40 +188,51 @@ export const CategoryDeepDivePanel: React.FC<CategoryDeepDivePanelProps> = ({
 
                       {factsA.length > 0 ? (
                         <div className="space-y-2.5">
-                          {factsA.map((fact, idx) => (
-                            <div
-                              key={idx}
-                              className="group rounded-lg border border-white/5 bg-white/[0.02] p-3 transition-colors hover:border-white/15"
-                            >
-                              <div className="text-[11px] font-semibold text-white/60 mb-0.5">
-                                {fact.label}
-                              </div>
-                              <p className="text-xs text-white/90 leading-relaxed">
-                                {fact.value}
-                              </p>
+                          {factsA.map((fact, idx) => {
+                            const hasValidUrl = isValidHttpUrl(fact.sourceUrl);
+                            return (
+                              <div
+                                key={idx}
+                                className="group rounded-lg border border-white/5 bg-white/[0.02] p-3 transition-colors hover:border-white/15"
+                              >
+                                <div className="text-[11px] font-semibold text-white/60 mb-0.5">
+                                  {fact.label}
+                                </div>
+                                <p className="text-xs text-white/90 leading-relaxed">
+                                  {fact.value}
+                                </p>
 
-                              <div className="mt-2.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectFact(fact, category.name)}
-                                  className="inline-flex items-center gap-1.5 text-orange-400 hover:text-orange-300 font-medium transition-colors"
-                                  aria-label={`Inspect source citation for ${fact.label}`}
-                                >
-                                  <span>{fact.source || "Retrieved Source"}</span>
-                                  <ExternalLink className="h-3 w-3 opacity-70" />
-                                </button>
-                                {fact.freshness && (
-                                  <span className="text-[10px] text-white/30">
-                                    {fact.freshness}
-                                  </span>
-                                )}
+                                <div className="mt-2.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectFact(fact, category.name)}
+                                    className={`inline-flex items-center gap-1.5 font-medium transition-colors ${
+                                      hasValidUrl
+                                        ? "text-orange-400 hover:text-orange-300"
+                                        : "text-white/45 hover:text-white/70"
+                                    }`}
+                                    aria-label={`Inspect source citation for ${fact.label}`}
+                                  >
+                                    <span>
+                                      {hasValidUrl
+                                        ? fact.source || "Retrieved Source"
+                                        : NO_CITATION_LABEL}
+                                    </span>
+                                    {hasValidUrl && <ExternalLink className="h-3 w-3 opacity-70" />}
+                                  </button>
+                                  {fact.freshness && (
+                                    <span className="text-[10px] text-white/30">
+                                      {fact.freshness}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <p className="text-xs text-white/40 italic py-2">
-                          No specific findings recorded for this category.
+                          Insufficient evidence recorded for {entities.a.name} in this category (missing evidence is not counted as weak performance).
                         </p>
                       )}
                     </div>
@@ -229,40 +253,51 @@ export const CategoryDeepDivePanel: React.FC<CategoryDeepDivePanelProps> = ({
 
                       {factsB.length > 0 ? (
                         <div className="space-y-2.5">
-                          {factsB.map((fact, idx) => (
-                            <div
-                              key={idx}
-                              className="group rounded-lg border border-white/5 bg-white/[0.02] p-3 transition-colors hover:border-white/15"
-                            >
-                              <div className="text-[11px] font-semibold text-white/60 mb-0.5">
-                                {fact.label}
-                              </div>
-                              <p className="text-xs text-white/90 leading-relaxed">
-                                {fact.value}
-                              </p>
+                          {factsB.map((fact, idx) => {
+                            const hasValidUrl = isValidHttpUrl(fact.sourceUrl);
+                            return (
+                              <div
+                                key={idx}
+                                className="group rounded-lg border border-white/5 bg-white/[0.02] p-3 transition-colors hover:border-white/15"
+                              >
+                                <div className="text-[11px] font-semibold text-white/60 mb-0.5">
+                                  {fact.label}
+                                </div>
+                                <p className="text-xs text-white/90 leading-relaxed">
+                                  {fact.value}
+                                </p>
 
-                              <div className="mt-2.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectFact(fact, category.name)}
-                                  className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-300 font-medium transition-colors"
-                                  aria-label={`Inspect source citation for ${fact.label}`}
-                                >
-                                  <span>{fact.source || "Retrieved Source"}</span>
-                                  <ExternalLink className="h-3 w-3 opacity-70" />
-                                </button>
-                                {fact.freshness && (
-                                  <span className="text-[10px] text-white/30">
-                                    {fact.freshness}
-                                  </span>
-                                )}
+                                <div className="mt-2.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px]">
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectFact(fact, category.name)}
+                                    className={`inline-flex items-center gap-1.5 font-medium transition-colors ${
+                                      hasValidUrl
+                                        ? "text-sky-400 hover:text-sky-300"
+                                        : "text-white/45 hover:text-white/70"
+                                    }`}
+                                    aria-label={`Inspect source citation for ${fact.label}`}
+                                  >
+                                    <span>
+                                      {hasValidUrl
+                                        ? fact.source || "Retrieved Source"
+                                        : NO_CITATION_LABEL}
+                                    </span>
+                                    {hasValidUrl && <ExternalLink className="h-3 w-3 opacity-70" />}
+                                  </button>
+                                  {fact.freshness && (
+                                    <span className="text-[10px] text-white/30">
+                                      {fact.freshness}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       ) : (
                         <p className="text-xs text-white/40 italic py-2">
-                          No specific findings recorded for this category.
+                          Insufficient evidence recorded for {entities.b.name} in this category (missing evidence is not counted as weak performance).
                         </p>
                       )}
                     </div>

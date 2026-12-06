@@ -43,6 +43,12 @@ import {
   summarizeComparisonTaxonomy,
   type ComparisonIntent,
 } from "../../src/lib/comparisonTaxonomy.js";
+import {
+  NO_CITATION_LABEL,
+  isMissingEvidenceStatement,
+  normalizeComparisonResultData,
+  resolveFactSourceAttribution,
+} from "../../src/lib/evidenceUtils.js";
 import { triggerWebhooks } from "./webhook-notifier.js";
 import { queueSnapSolveEvent } from "./snapsolve-core.js";
 import { waitUntil as vercelWaitUntil } from "@vercel/functions";
@@ -1470,8 +1476,10 @@ async function runFactStep(
     const reusableFacts = await loadReusableFacts(ctx, parsed, dimensions);
     const coveredFacts = ensureFactCoverage(
       [
-        ...result.data.filter((fact) => fact.value.trim().length > 0),
-        ...reusableFacts,
+        ...result.data.filter(
+          (fact) => fact.value.trim().length > 0 && !isMissingEvidenceStatement(fact.value),
+        ),
+        ...reusableFacts.filter((fact) => !isMissingEvidenceStatement(fact.value)),
       ],
       parsed,
       dimensions,
@@ -1483,6 +1491,7 @@ async function runFactStep(
     const uniqueFacts: Array<ExtractedFact & { _hash: string }> = [];
 
     for (const fact of coveredFacts) {
+      if (isMissingEvidenceStatement(fact.value)) continue;
       const normalized = `${fact.entity}:${fact.dimension}:${fact.value.toLowerCase().trim().replace(/\s+/g, " ")}`;
       const hash = crypto.createHash("sha256").update(normalized).digest("hex");
       if (!seenHashes.has(hash)) {
@@ -1534,8 +1543,14 @@ async function runFactStep(
 
     const entityByNormalizedName = new Map(entityRows.map(e => [e.normalizedName, e]));
     const dimensionByName = new Map(dimensionRows.map(d => [d.name, d]));
-    const sourceByUrl = new Map(sourceRows.map(s => [s.url, s]));
-    const sourceCache = new Map<string, typeof sourceRows[0] | undefined>();
+    const sourceCandidates = sourceRows.map((s) => ({
+      id: s.id,
+      url: s.url,
+      title: s.title,
+      entityName: extracted.find((item) => item.url === s.url)?.entityName || null,
+    }));
+    const entityAName = parsed.entities[0]?.name || "";
+    const entityBName = parsed.entities[1]?.name || "";
 
     // Store facts in the production schema with optional pgvector embeddings.
     const factsToInsert = [];
@@ -1549,34 +1564,30 @@ async function runFactStep(
       if (!entityRow) continue;
       const dimensionRow = dimensionByName.get(dimensionName);
 
-      let sourceRow;
-      if (sourceCache.has(citation)) {
-        sourceRow = sourceCache.get(citation);
-      } else {
-        sourceRow = sourceByUrl.get(citation);
-        if (!sourceRow && citation) {
-          // Optimize: Fallback scan over already mapped array, but rare case compared to Map get
-          sourceRow = sourceRows.find((source) => citation.includes(source.url));
-        }
-        sourceCache.set(citation, sourceRow);
-      }
-      sourceRow = sourceRow || sourceRows[0];
+      const otherEntityName =
+        entityName.toLowerCase() === entityAName.toLowerCase() ? entityBName : entityAName;
+      const attribution = resolveFactSourceAttribution({
+        rawCitation: citation,
+        entityName,
+        otherEntityName,
+        sources: sourceCandidates,
+      });
 
       factsToInsert.push({
         comparisonId: ctx.comparisonId,
         entityId: entityRow.id,
         categoryId: dimensionRow?.id || null,
-        sourceId: sourceRow?.id || null,
+        sourceId: attribution.sourceId,
         entity: entityName,
         category: dimensionName,
         label: dimensionName,
         value: fact.value,
-        sourceUrl: citation || sourceRow?.url || "#",
-        sourceTitle: sourceRow?.title || "Web source",
+        sourceUrl: attribution.sourceUrl,
+        sourceTitle: attribution.sourceTitle,
         confidence: String(fact.confidence || 0.7),
         freshnessClass: "product",
         embedding: factEmbeddings[index],
-        metadata: { factHash: fact._hash, citation },
+        metadata: { factHash: fact._hash, citation: attribution.sourceUrl || citation },
       });
     }
 
@@ -2102,26 +2113,11 @@ function buildResultJson(
   const nameB = entityB?.name || "B";
   const taxonomySummary = summarizeComparisonTaxonomy(taxonomy);
   const verdictSlots = buildVerdictSlots(taxonomySummary.category, verdict.winner);
-  const sourceByUrl = new Map(sources.map((source) => [source.url, source]));
-  const sourceCache = new Map<string, typeof sources[0] | undefined>();
-
-  const findSource = (citation?: string) => {
-    if (!citation) return undefined;
-    if (sourceCache.has(citation)) return sourceCache.get(citation);
-
-    let match = sourceByUrl.get(citation);
-    if (!match) {
-      // Opt: Fallback scan, still useful but less frequent due to URL parsing if we wanted.
-      match = sources.find((source) => citation.includes(source.url) || source.url.includes(citation));
-    }
-
-    sourceCache.set(citation, match);
-    return match;
-  };
 
   // Pre-compute facts by dimension
   const factsByDim = new Map<string, typeof facts>();
   for (const f of facts) {
+    if (isMissingEvidenceStatement(f.value)) continue;
     if (!factsByDim.has(f.dimension)) factsByDim.set(f.dimension, []);
     factsByDim.get(f.dimension)!.push(f);
   }
@@ -2133,7 +2129,7 @@ function buildResultJson(
     scoresByDim.get(s.dimension)!.set(s.entity, s.score);
   }
 
-  return {
+  const rawResult = {
     slug: slugOverride || makeResultSlug(nameA, nameB),
     query: parsed.entities.map((e) => e.name).join(" vs "),
     context: parsed.context || "",
@@ -2166,22 +2162,28 @@ function buildResultJson(
 
       return {
         name: dim.name,
-        winner: aScore > bScore ? "a" : bScore > aScore ? "b" : "tie",
+        winner: (aScore > bScore ? "a" : bScore > aScore ? "b" : "tie") as "a" | "b" | "tie",
         verdict: `${dim.name} comparison based on source-backed facts.`,
         facts: dimFacts.map((f) => {
-            const matchedSource = findSource(f.citation);
-            return {
-              entity: f.entity === entityA?.name ? "a" : "b",
-              label: f.dimension,
-              value: f.value,
-              source: matchedSource?.title || f.citation || "Web sources",
-              sourceUrl: f.citation || matchedSource?.url || "#",
-              sourceTitle: matchedSource?.title || (f.citation ? "Cited source" : "Source"),
-              confidence: f.confidence,
-              freshness: taxonomySummary.safetyLevel === "informational" ? "Monitor" as const : "Fresh" as const,
-              changed: false,
-            };
-          }),
+          const isEntityA = f.entity === entityA?.name;
+          const attribution = resolveFactSourceAttribution({
+            rawCitation: f.citation,
+            entityName: isEntityA ? nameA : nameB,
+            otherEntityName: isEntityA ? nameB : nameA,
+            sources,
+          });
+          return {
+            entity: (isEntityA ? "a" : "b") as "a" | "b",
+            label: f.dimension,
+            value: f.value,
+            source: attribution.sourceLabel,
+            sourceUrl: attribution.sourceUrl,
+            sourceTitle: attribution.sourceTitle,
+            confidence: f.confidence,
+            freshness: taxonomySummary.safetyLevel === "informational" ? "Monitor" as const : "Fresh" as const,
+            changed: false,
+          };
+        }),
       };
     }),
     dimensions: dimensions.map((dim) => {
@@ -2211,6 +2213,8 @@ function buildResultJson(
       summary: s.content.slice(0, 300),
     })),
   };
+
+  return normalizeComparisonResultData(rawResult);
 }
 
 // Type helpers for schema references
@@ -2272,6 +2276,7 @@ async function buildPartialResult(
     // Group facts by dimension for categories
     const factsByDim = new Map<string, typeof facts>();
     for (const f of facts) {
+      if (isMissingEvidenceStatement(f.value)) continue;
       const dimName = f.category || "General";
       if (!factsByDim.has(dimName)) factsByDim.set(dimName, []);
       factsByDim.get(dimName)!.push(f);
@@ -2298,19 +2303,30 @@ async function buildPartialResult(
       const bScore = dimScoresMap.get(entityB.id) ?? 50;
       return {
         name,
-        winner: aScore > bScore ? "a" : bScore > aScore ? "b" : "tie",
+        winner: (aScore > bScore ? "a" : bScore > aScore ? "b" : "tie") as "a" | "b" | "tie",
         verdict: `Partial data available (${dimFacts.length} facts)`,
-        facts: dimFacts.map((f) => ({
-          entity: f.entityId === entityA.id ? "a" : "b",
-          label: f.label || "Fact",
-          value: f.value || "No value extracted",
-          source: f.sourceTitle || "Web sources",
-          sourceUrl: f.sourceUrl || "#",
-          sourceTitle: f.sourceTitle || "Source",
-          confidence: Number(f.confidence ?? 0.5),
-          freshness: "Fresh" as const,
-          changed: false,
-        })),
+        facts: dimFacts.map((f) => {
+          const isEntityA = f.entityId === entityA.id;
+          const attribution = resolveFactSourceAttribution({
+            rawCitation: f.sourceUrl,
+            rawSourceUrl: f.sourceUrl,
+            rawSourceTitle: f.sourceTitle,
+            entityName: isEntityA ? entityA.normalizedName : entityB.normalizedName,
+            otherEntityName: isEntityA ? entityB.normalizedName : entityA.normalizedName,
+            sources: sources.map((s) => ({ id: s.id, url: s.url, title: s.title })),
+          });
+          return {
+            entity: (isEntityA ? "a" : "b") as "a" | "b",
+            label: f.label || "Fact",
+            value: f.value || "No value extracted",
+            source: attribution.sourceLabel,
+            sourceUrl: attribution.sourceUrl,
+            sourceTitle: attribution.sourceTitle || NO_CITATION_LABEL,
+            confidence: Number(f.confidence ?? 0.5),
+            freshness: "Fresh" as const,
+            changed: false,
+          };
+        }),
       };
     });
 
@@ -2322,7 +2338,7 @@ async function buildPartialResult(
       }
     }
 
-    return {
+    const partialResult = {
       slug: comp.slug,
       query: comp.query,
       context: "Partial result — research did not complete",
@@ -2381,6 +2397,8 @@ async function buildPartialResult(
       completeness: "partial",
       confidence: 0.3,
     };
+
+    return normalizeComparisonResultData(partialResult);
   } catch (e) {
     logger.warn("Failed to build partial result", { comparisonId, error: e instanceof Error ? e.message : "unknown" });
     return null;

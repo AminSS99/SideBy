@@ -6,6 +6,7 @@ import { apiFetch, ApiError } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { toast } from "sonner";
 import type { FollowUpEvidence } from "./types";
+import { NO_CITATION_LABEL, isValidHttpUrl } from "@/lib/evidenceUtils";
 
 interface Message {
   id: string;
@@ -104,20 +105,23 @@ export const FollowUpPanel = ({ comparisonId }: FollowUpPanelProps) => {
   };
 
   return (
-    <div ref={containerRef} className="mt-12 rounded-sm border border-[#2a2a2a] bg-[#111] p-6 sm:p-8">
+    <div id="follow-up-section" ref={containerRef} className="mt-12 rounded-sm border border-[#2a2a2a] bg-[#111] p-6 sm:p-8 scroll-mt-28">
       <div className="fu-header mb-8 flex items-center justify-between border-b border-[#2a2a2a] pb-6">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-orange-500" />
             <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500">
               AI Deep Dive
             </p>
+            <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+              Session-only thread
+            </span>
           </div>
           <h3 className="mt-2 font-serif text-2xl text-[#fdfbf7]">
             Ask a follow-up question
           </h3>
           <p className="mt-2 text-sm text-[#fdfbf7]/50">
-            Need more context? Ask the orchestration engine to analyze specific aspects of this comparison.
+            Need more context? Ask the orchestration engine to analyze specific aspects of this comparison. Follow-up Q&amp;A stays in this browser session and clears if you leave or reopen the page.
           </p>
         </div>
       </div>
@@ -199,34 +203,43 @@ export const FollowUpPanel = ({ comparisonId }: FollowUpPanelProps) => {
                         <p className="text-[9px] font-bold uppercase tracking-widest text-orange-400/70">
                           Highlighted evidence
                         </p>
-                        {msg.evidence.map((item) => (
-                          <div
-                            key={item.id}
-                            className="rounded-sm border border-orange-500/20 bg-orange-500/10 p-3"
-                          >
-                            <div className="flex items-center justify-between gap-3">
-                              <p className="truncate text-[10px] font-bold uppercase tracking-widest text-orange-300">
-                                {item.label}
+                        {msg.evidence.map((item) => {
+                          const hasValidUrl = isValidHttpUrl(item.sourceUrl);
+                          return (
+                            <div
+                              key={item.id}
+                              className="rounded-sm border border-orange-500/20 bg-orange-500/10 p-3"
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <p className="truncate text-[10px] font-bold uppercase tracking-widest text-orange-300">
+                                  {item.label}
+                                </p>
+                                <span className="shrink-0 font-mono text-[10px] text-[#fdfbf7]/40">
+                                  {Math.round(item.confidence * 100)}%
+                                </span>
+                              </div>
+                              <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/70">
+                                {item.value}
                               </p>
-                              <span className="shrink-0 font-mono text-[10px] text-[#fdfbf7]/40">
-                                {Math.round(item.confidence * 100)}%
-                              </span>
+                              {hasValidUrl && item.sourceUrl ? (
+                                <a
+                                  href={item.sourceUrl.trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="mt-2 inline-flex text-[10px] uppercase tracking-widest text-orange-300/80 hover:text-orange-300 underline decoration-orange-500/30 underline-offset-2"
+                                >
+                                  {item.sourceTitle && item.sourceTitle !== NO_CITATION_LABEL
+                                    ? item.sourceTitle
+                                    : item.sourceUrl}
+                                </a>
+                              ) : (
+                                <span className="mt-2 inline-flex text-[10px] uppercase tracking-widest text-[#fdfbf7]/40">
+                                  {NO_CITATION_LABEL}
+                                </span>
+                              )}
                             </div>
-                            <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/70">
-                              {item.value}
-                            </p>
-                            {item.sourceUrl && (
-                              <a
-                                href={item.sourceUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-2 inline-flex text-[10px] uppercase tracking-widest text-orange-300/70 hover:text-orange-300"
-                              >
-                                {item.sourceTitle || item.sourceUrl}
-                              </a>
-                            )}
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </>
@@ -284,7 +297,7 @@ export const FollowUpPanel = ({ comparisonId }: FollowUpPanelProps) => {
           </button>
         </div>
         <p className="mt-3 text-center text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/30">
-          AI responses are grounded in comparison facts. Cross-reference with official documentation.
+          AI responses are grounded in comparison facts · Session-only thread (clears when reopening).
         </p>
       </form>
     </div>

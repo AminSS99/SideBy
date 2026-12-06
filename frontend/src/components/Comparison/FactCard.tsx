@@ -5,6 +5,7 @@ import { useGSAP } from "@gsap/react";
 import { Copy, Check } from "lucide-react";
 import type { ComparisonFact, Entity } from "./types";
 import { copyText } from "@/lib/clipboard";
+import { NO_CITATION_LABEL, isValidHttpUrl } from "@/lib/evidenceUtils";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -19,6 +20,12 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
   const cardRef = useRef<HTMLDivElement>(null);
   const gaugeRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+  const hasValidCitation = isValidHttpUrl(fact.sourceUrl);
+  const sourceDisplayLabel = hasValidCitation
+    ? fact.source && fact.source !== "#"
+      ? fact.source
+      : fact.sourceTitle || fact.sourceUrl
+    : NO_CITATION_LABEL;
 
   useGSAP(() => {
     if (!cardRef.current) return;
@@ -74,34 +81,38 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
       {/* Sweeping Glassmorphic Shine Effect */}
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/[0.04] to-transparent -translate-x-[100%] group-hover:translate-x-[100%] transition-transform [transition-duration:1500ms] ease-out z-0 pointer-events-none" />
 
-      {/* Copy Button */}
-      <button 
-        onClick={handleCopy}
-        title="Copy Fact"
-        className="absolute top-4 right-4 p-1.5 rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/50 opacity-0 group-hover:opacity-100 transition-opacity hover:text-[#fdfbf7] z-20"
-      >
-        {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-      </button>
-
-      <div className="relative z-10 mb-5 flex items-start justify-between gap-3 border-b border-[#2a2a2a] pb-4 pr-8">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: entity.hex }}>
+      <div className="relative z-10 mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-[#2a2a2a] pb-4">
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="text-[10px] font-bold uppercase tracking-widest break-words" style={{ color: entity.hex }}>
             {entity.name}
           </p>
-          <p className="text-base font-serif text-[#fdfbf7] mt-1">{fact.label}</p>
+          <p className="text-base font-serif text-[#fdfbf7] mt-1 break-words">{fact.label}</p>
         </div>
-        
-        <div className="flex flex-col items-end gap-1.5 shrink-0">
-          <span className="text-[10px] font-bold tabular-nums text-[#fdfbf7]/50 uppercase tracking-widest">
-            {Math.round(fact.confidence * 100)}% Conf
-          </span>
-          <div className="h-0.5 w-16 bg-[#2a2a2a] relative overflow-hidden">
-            <div
-              ref={gaugeRef}
-              className="absolute left-0 top-0 h-full"
-              style={{ width: `${Math.round(fact.confidence * 100)}%`, backgroundColor: entity.hex }}
-            />
+
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            <span className="text-[10px] font-bold tabular-nums text-[#fdfbf7]/50 uppercase tracking-widest whitespace-nowrap">
+              {Math.round(fact.confidence * 100)}% Conf
+            </span>
+            <div className="h-0.5 w-16 bg-[#2a2a2a] relative overflow-hidden">
+              <div
+                ref={gaugeRef}
+                className="absolute left-0 top-0 h-full"
+                style={{ width: `${Math.round(fact.confidence * 100)}%`, backgroundColor: entity.hex }}
+              />
+            </div>
           </div>
+
+          {/* Copy Button */}
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            title="Copy Fact"
+            aria-label={`Copy ${fact.label} fact for ${entity.name}`}
+            className="p-1.5 rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/50 opacity-70 group-hover:opacity-100 transition-opacity hover:text-[#fdfbf7] shrink-0"
+          >
+            {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          </button>
         </div>
       </div>
 
@@ -115,21 +126,24 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
       )}
 
       <div className="relative z-10 flex flex-wrap gap-2 pt-2">
-        {fact.sourceUrl ? (
+        {hasValidCitation ? (
           <a
-            href={fact.sourceUrl}
+            href={fact.sourceUrl.trim()}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 hover:text-orange-400 hover:border-orange-500/30 transition-colors"
-            title={fact.sourceTitle || fact.source}
+            className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70 hover:text-orange-400 hover:border-orange-500/30 transition-colors"
+            title={fact.sourceTitle || sourceDisplayLabel}
           >
-            <SourcePin className="h-2.5 w-2.5" />
-            {fact.source}
+            <SourcePin className="h-2.5 w-2.5 shrink-0" />
+            <span className="truncate max-w-[220px]">{sourceDisplayLabel}</span>
           </a>
         ) : (
-          <span className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
-            <SourcePin className="h-2.5 w-2.5" />
-            {fact.source}
+          <span
+            className="inline-flex items-center gap-1.5 border border-[#2a2a2a] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40"
+            title="No retrievable source URL was recorded for this claim"
+          >
+            <SourcePin className="h-2.5 w-2.5 shrink-0 opacity-60" />
+            {NO_CITATION_LABEL}
           </span>
         )}
         <span className="inline-flex items-center gap-1.5 border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">

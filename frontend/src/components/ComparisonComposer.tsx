@@ -62,7 +62,15 @@ export function ComparisonComposer({
   } = useComparisonValidation({
     initialEntityA: initialQuery ? initialQuery.split(/\s+vs\.?\s+/i)[0]?.trim() : "",
     initialEntityB: initialQuery ? initialQuery.split(/\s+vs\.?\s+/i)[1]?.split(/\s+for\s+/i)[0]?.trim() : "",
-    initialContext: initialQuery ? initialQuery.split(/\s+for\s+/i)[1]?.trim() : "",
+    initialContext: initialQuery
+      ? initialQuery
+          .split(/\s+vs\.?\s+/i)[1]
+          ?.split(/\s+for\s+/i)
+          .slice(1)
+          .join(" for ")
+          .replace(/^for\s+/i, "")
+          .trim() || ""
+      : "",
   });
 
   const [showContextInput, setShowContextInput] = useState(Boolean(context));

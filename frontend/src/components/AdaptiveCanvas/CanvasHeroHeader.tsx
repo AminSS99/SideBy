@@ -154,7 +154,7 @@ export const CanvasHeroHeader: React.FC<CanvasHeroHeaderProps> = ({
             {spec.tagline}
           </p>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             {/* Entity A Card */}
             <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 flex items-center gap-3">
               <div
@@ -163,8 +163,8 @@ export const CanvasHeroHeader: React.FC<CanvasHeroHeaderProps> = ({
               >
                 {entities.a.mark}
               </div>
-              <div className="overflow-hidden">
-                <div className="font-semibold text-sm text-white/95 truncate">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-sm text-white/95 break-words">
                   {entities.a.name}
                 </div>
                 <div className="text-[11px] text-white/40 truncate">
@@ -181,8 +181,8 @@ export const CanvasHeroHeader: React.FC<CanvasHeroHeaderProps> = ({
               >
                 {entities.b.mark}
               </div>
-              <div className="overflow-hidden">
-                <div className="font-semibold text-sm text-white/95 truncate">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-sm text-white/95 break-words">
                   {entities.b.name}
                 </div>
                 <div className="text-[11px] text-white/40 truncate">

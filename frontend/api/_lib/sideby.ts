@@ -18,6 +18,7 @@ import {
   summarizeComparisonTaxonomy,
   type ComparisonTaxonomySummary,
 } from "../../src/lib/comparisonTaxonomy.js";
+import { normalizeComparisonResultData } from "../../src/lib/evidenceUtils.js";
 import { validateComparisonQuery } from "./comparison-validator.js";
 
 export type EntityKey = "a" | "b";
@@ -186,13 +187,14 @@ const materializeCachedResult = (
   result: ComparisonResult,
   slugValue: string,
   query: string,
-): ComparisonResult => ({
-  ...result,
-  slug: slugValue,
-  query,
-  taxonomy: result.taxonomy || summarizeComparisonTaxonomy(analyzeComparisonQuery(query)),
-  updatedAt: new Date().toISOString(),
-});
+): ComparisonResult =>
+  normalizeComparisonResultData({
+    ...result,
+    slug: slugValue,
+    query,
+    taxonomy: result.taxonomy || summarizeComparisonTaxonomy(analyzeComparisonQuery(query)),
+    updatedAt: new Date().toISOString(),
+  });
 
 const createCachedComparisonRecord = async (
   db: ReturnType<typeof createDbClient>,
@@ -702,12 +704,12 @@ export const getComparisonJob = async (
   const activity = await getComparisonActivity(db, id);
 
   const result = d.result
-    ? ({
+    ? (normalizeComparisonResultData({
         ...(d.result as ComparisonResult),
         slug: d.slug,
         taxonomy: (d.result as ComparisonResult).taxonomy ||
           summarizeComparisonTaxonomy(analyzeComparisonQuery(d.query)),
-      } satisfies ComparisonResult)
+      }) satisfies ComparisonResult)
     : null;
 
   return {

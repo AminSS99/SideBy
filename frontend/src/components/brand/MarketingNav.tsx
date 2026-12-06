@@ -41,8 +41,8 @@ export const MarketingNav = () => {
             </span>
           </Link>
         </div>
+        <TubelightNavbar items={navItems} />
       </header>
-      <TubelightNavbar items={navItems} />
     </>
   );
 };

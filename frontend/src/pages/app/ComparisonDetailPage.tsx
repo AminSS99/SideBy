@@ -47,6 +47,7 @@ import {
 } from "@/components/Comparison/ComparisonEngine";
 import { SafePanel } from "@/components/SafePanel";
 import { isAdaptiveCanvasEnabled, hasAdaptiveCanvasPreviewOptIn } from "@/lib/featureFlags";
+import { isMissingEvidenceStatement, normalizeComparisonResultData } from "@/lib/evidenceUtils";
 import { AdaptiveDecisionCanvas } from "@/components/AdaptiveCanvas/AdaptiveDecisionCanvas";
 import { Sparkles } from "lucide-react";
 
@@ -147,7 +148,11 @@ const ComparisonDetailPage = () => {
   });
 
   const job = comparisonQuery.data;
-  const result = viewedHistoricalResult || job?.result;
+  const rawResult = viewedHistoricalResult || job?.result;
+  const result = useMemo(
+    () => (rawResult ? normalizeComparisonResultData(rawResult) : null),
+    [rawResult],
+  );
   const isFirstFlow = searchParams.get("first") === "1" || isStoredFirstComparison(user?.id, id);
   const showCompletionBridge = Boolean(isFirstFlow && job?.status === "completed" && result);
 
@@ -190,6 +195,7 @@ const ComparisonDetailPage = () => {
 
     for (const category of result.categories) {
       for (const fact of category.facts) {
+        if (isMissingEvidenceStatement(fact.value)) continue;
         const enhancedFact = { ...fact, category: category.name };
         if (fact.entity === "a") {
           a.push(enhancedFact);

@@ -18,6 +18,7 @@ interface InteractiveTradeoffCanvasProps {
   onWeightChange: (subject: string, weight: number) => void;
   onResetWeights: () => void;
   entities: { a: Entity; b: Entity };
+  baselineVerdict?: string;
   onFocusEvidence?: (subject: string) => void;
 }
 
@@ -27,6 +28,7 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
   onWeightChange,
   onResetWeights,
   entities,
+  baselineVerdict,
   onFocusEvidence,
 }) => {
   const prefersReducedMotion = useReducedMotion() ?? false;
@@ -73,11 +75,16 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
             <Sliders className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-serif text-lg sm:text-2xl tracking-tight text-[#fffaf1] truncate">
-              Interactive Trade-offs
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-serif text-lg sm:text-2xl tracking-tight text-[#fffaf1] truncate">
+                Interactive Trade-offs
+              </h3>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                Session-only weights
+              </span>
+            </div>
             <p className="text-[11px] text-white/70 leading-normal">
-              Adjust criteria weights. Scores reflect support evidence (0–100), not probabilities.
+              Adjust criteria weights. Scores reflect support evidence (0–100), not probabilities. Adjustments survive switching between Canvas and Classic views during this session and reset on reload.
             </p>
           </div>
         </div>
@@ -204,11 +211,16 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
           ) : (
             <Sparkles className="h-4 w-4 shrink-0 text-orange-400 mt-0.5" />
           )}
-          <div className="min-w-0">
-            <div className="font-semibold text-white mb-0.5">
+          <div className="min-w-0 space-y-1">
+            <div className="font-semibold text-white">
               {currentOutcome.isCloseResult ? "Close Result Analysis" : "Trade-off Synthesis"}
             </div>
             <p className="text-white/80 leading-normal">{shiftExplanation}</p>
+            {baselineVerdict && (
+              <p className="text-white/60 text-[11px] leading-normal">
+                Executive Verdict (<strong className="text-white/85">{baselineVerdict}</strong>) summarizes scenario trade-offs; the Support Index above shows which option leads under your active priority weights.
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleHelp, Info, Loader2, Scale, TriangleAlert } from "lucide-react";
 import { apiFetch, describeApiFailure } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
+import { isMissingEvidenceStatement, isValidHttpUrl } from "@/lib/evidenceUtils";
 import { toast } from "sonner";
 import type { ComparisonData } from "./types";
 
@@ -36,7 +37,9 @@ export function deriveEvidenceGaps(result: ComparisonData): Gap[] {
   const { a, b } = result.entities;
 
   for (const category of result.categories) {
-    const facts = category.facts ?? [];
+    const facts = (category.facts ?? []).filter(
+      (fact) => !isMissingEvidenceStatement(fact.value),
+    );
     const factsA = facts.filter((fact) => fact.entity === "a");
     const factsB = facts.filter((fact) => fact.entity === "b");
 
@@ -62,7 +65,7 @@ export function deriveEvidenceGaps(result: ComparisonData): Gap[] {
       });
     }
 
-    const uncited = facts.filter((fact) => !fact.sourceUrl?.trim());
+    const uncited = facts.filter((fact) => !isValidHttpUrl(fact.sourceUrl));
     if (uncited.length > 0) {
       const labels = uncited.slice(0, 2).map((fact) => fact.label).join(", ");
       gaps.push({

@@ -252,6 +252,7 @@ export const AdaptiveDecisionCanvas: React.FC<AdaptiveDecisionCanvasProps> = ({
               onWeightChange={handleWeightChange}
               onResetWeights={handleResetWeights}
               entities={comparison.entities}
+              baselineVerdict={comparison.verdict.bestOverall}
               onFocusEvidence={handleFocusEvidenceDimension}
             />
           </SafePanel>
