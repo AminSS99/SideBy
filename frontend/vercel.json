@@ -197,7 +197,6 @@
       "destination": "/api/[...path]"
     },
     {
-    {
       "source": "/:page(explore|features|pricing|docs|ios|about|blog|contact|changelog)",
       "destination": "/public-pages/:page/index.html"
     },

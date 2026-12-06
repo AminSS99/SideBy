@@ -109,6 +109,7 @@ export interface LiquidMetalButtonProps
   /** Backwards-compatible tone alias; `gold` aligns with SideBy amber accents. */
   tone?: LiquidMetalTone;
   label?: string;
+  contentClassName?: string;
   icon?: React.ReactNode;
   trailingIcon?: React.ReactNode;
   loading?: boolean;
@@ -128,6 +129,7 @@ export const LiquidMetalButton = React.forwardRef<
     tone,
     size = "md",
     label,
+    contentClassName,
     viewMode = "text",
     icon,
     trailingIcon,
@@ -511,7 +513,7 @@ export const LiquidMetalButton = React.forwardRef<
           />
         ))}
 
-      <span className="relative z-20 inline-flex min-w-0 items-center justify-center gap-2 leading-snug">
+      <span className={cn("relative z-20 inline-flex min-w-0 items-center justify-center gap-2 leading-snug", contentClassName)}>
         {loading ? (
           <span
             className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-white/25 border-t-[#f3f4f6]"
