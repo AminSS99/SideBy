@@ -11,6 +11,12 @@ export type ComparisonCategory =
   | "health_fitness"
   | "method_framework"
   | "technical_standard"
+  | "sports"
+  | "entertainment_media"
+  | "food_drink"
+  | "science_nature"
+  | "home_lifestyle"
+  | "website"
   | "politics_policy"
   | "general_research"
   | "unsupported"
@@ -33,6 +39,13 @@ export type DimensionTemplate = {
   weight: number;
 };
 
+/**
+ * "decision" comparisons may name an overall leader. "scope" comparisons
+ * (for example two websites from different markets) only describe what each
+ * option is for and where they overlap — they never declare a winner.
+ */
+export type ComparisonMode = "decision" | "scope";
+
 export type ComparisonCategoryDefinition = {
   id: ComparisonCategory;
   label: string;
@@ -49,6 +62,13 @@ export type ComparisonCategoryDefinition = {
   safetyLevel: SafetyLevel;
   keywords: string[];
   entityHints: string[];
+  /** Defaults to "decision". */
+  comparisonMode?: ComparisonMode;
+  /**
+   * Measurable metrics with their polarity, fed to the dimension and scoring
+   * prompts so "higher is better" vs "lower is better" is never ambiguous.
+   */
+  keyMetrics?: string[];
 };
 
 export type PolicySignal = {
@@ -68,6 +88,7 @@ export type ComparisonTaxonomySummary = {
   policyNote?: string;
   sourceRequirements: string[];
   freshnessClass?: TaxonomyFreshnessClass;
+  comparisonMode?: ComparisonMode;
 };
 
 export type ComparisonIntent = ComparisonTaxonomySummary & {
@@ -80,6 +101,15 @@ export type ComparisonIntent = ComparisonTaxonomySummary & {
   suggestion?: string;
   signals: PolicySignal[];
 };
+
+const COMPARISON_SPORTS_FIGURES = [
+  "lionel messi", "leo messi", "messi", "cristiano ronaldo", "ronaldo", "neymar", "mbappe", "mbappé", "haaland",
+  "zidane", "pele", "pelé", "maradona", "lebron james", "lebron", "michael jordan", "kobe bryant", "stephen curry",
+  "roger federer", "federer", "rafael nadal", "nadal", "novak djokovic", "djokovic", "serena williams",
+  "carlos alcaraz", "alcaraz", "jannik sinner", "lewis hamilton", "max verstappen", "verstappen", "ayrton senna",
+  "michael schumacher", "usain bolt", "michael phelps", "tom brady", "tiger woods", "muhammad ali", "mike tyson",
+  "magnus carlsen", "garry kasparov", "khabib", "conor mcgregor", "месси", "роналду",
+];
 
 const dims = (items: Array<[string, string, number]>): DimensionTemplate[] =>
   items.map(([name, description, weight]) => ({ name, description, weight }));
@@ -100,6 +130,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Scalability", "Ability to support larger teams, workloads, and complexity", 0.9],
       ["Security & Maintenance", "Security posture, update cadence, and long-term maintainability", 0.85],
     ]),
+    keyMetrics: ["benchmark throughput (higher is better)", "memory use (lower is better)", "startup or build time (lower is better)", "GitHub stars and weekly downloads (higher is better)", "release cadence (descriptive)"],
     sourceRequirements: ["official docs", "release notes", "pricing pages when relevant", "benchmarks or reputable technical analysis"],
     searchAngles: ["official documentation features", "pricing limits", "performance benchmark", "security release notes"],
     resultTone: "Technical, source-grounded, and decision-oriented.",
@@ -110,10 +141,11 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "react", "vue", "angular", "svelte", "next.js", "nextjs", "nuxt", "remix", "astro", "solidjs", "qwik",
       "tailwind", "bootstrap", "django", "fastapi", "flask", "rails", "laravel", "spring boot", "express", "nestjs",
       "hono", "elysia", "swiftui", "uikit", "flutter", "react native", "expo", "ionic", "electron", "tauri",
-      "typescript", "javascript", "python", "go", "rust", "c++", "swift", "kotlin", "java", "php", "ruby", "elixir",
+      "typescript", "javascript", "python", "go", "rust", "c++", "c#", "dart", "swift", "kotlin", "java", "php", "ruby", "elixir",
       "postgres", "postgresql", "mysql", "mariadb", "mongodb", "redis", "memcached", "sqlite", "dynamodb",
       "cassandra", "clickhouse", "duckdb", "pinecone", "pgvector", "prisma", "drizzle", "typeorm", "sequelize",
       "linux", "windows", "macos", "ios", "android", "ubuntu", "debian", "fedora", "arch linux",
+      "unity", "unreal engine", "godot",
     ],
   },
   developer_tool: {
@@ -131,6 +163,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Scalability", "Limits, enterprise controls, regional support, and workload growth", 0.9],
       ["Security & Compliance", "Auth, audit logs, compliance, data controls, and access model", 0.85],
     ]),
+    keyMetrics: ["free tier limits (higher is better)", "price per seat or per usage unit (lower is better)", "uptime percentage (higher is better)", "cold start latency (lower is better)", "regions available (higher is better)"],
     sourceRequirements: ["official docs", "pricing pages", "status pages", "changelogs", "credible reviews"],
     searchAngles: ["official pricing documentation", "developer docs features", "status uptime incident", "security compliance"],
     resultTone: "Practical for teams choosing a production stack.",
@@ -161,6 +194,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Privacy & Data Controls", "Data retention, training controls, workspace controls, and compliance", 0.95],
       ["Ecosystem", "API, integrations, plugins, SDKs, and workflow compatibility", 0.85],
     ]),
+    keyMetrics: ["price per month or per million tokens (lower is better)", "context window (higher is better)", "benchmark scores (higher is better)", "rate limits (higher is better)", "latency (lower is better)"],
     sourceRequirements: ["Artificial Analysis independent evaluations", "Design Arena design preference leaderboard", "Vals AI task benchmarks", "official product docs and pricing", "model cards or system cards"],
     searchAngles: ["site:artificialanalysis.ai benchmarks", "site:designarena.ai leaderboard", "site:vals.ai benchmarks", "official model card pricing privacy limits"],
     resultTone: "Current, careful, and explicit about fast-moving model changes.",
@@ -190,20 +224,30 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["User Experience", "Ease of use, comfort, design, software, and daily workflow fit", 0.9],
       ["Availability & Support", "Regional availability, service network, returns, and support", 0.8],
     ]),
+    keyMetrics: ["price (lower is better)", "battery life (higher is better)", "weight (lower is better)", "display brightness in nits (higher is better)", "0-60 mph time (lower is better)", "range or MPG (higher is better)", "repairability score (higher is better)"],
     sourceRequirements: ["official specs", "pricing pages", "warranty pages", "reputable reviews", "benchmarks where available"],
     searchAngles: ["official specs pricing", "warranty support", "review benchmark", "availability"],
     resultTone: "Buyer-focused, concrete, and clear about tradeoffs.",
     freshnessClass: "medium",
     safetyLevel: "standard",
-    keywords: ["product", "phone", "smartphone", "laptop", "notebook", "car", "camera", "headphones", "earbuds", "tv", "television", "monitor", "display", "tablet", "watch", "smartwatch", "console", "bike", "ev", "electric vehicle", "oled", "mini-led"],
+    keywords: [
+      "product", "phone", "smartphone", "laptop", "notebook", "car", "camera", "headphones", "earbuds",
+      "tv", "television", "monitor", "display", "tablet", "watch", "smartwatch", "console", "bike", "e-bike",
+      "ev", "electric vehicle", "suv", "sedan", "truck", "motorcycle", "scooter", "gpu", "cpu", "keyboard",
+      "mouse", "drone", "vacuum", "espresso machine", "air purifier", "fridge", "washer", "oled", "mini-led",
+    ],
     entityHints: [
-      "iphone", "pixel", "galaxy", "samsung galaxy", "oneplus", "xiaomi", "macbook", "macbook air", "macbook pro",
-      "thinkpad", "dell xps", "xps", "surface", "asus zenbook", "framework laptop", "ipad", "airpods", "airpods max",
-      "sony wh-1000xm5", "sony wh-1000xm6", "bose quietcomfort", "bose qc", "sonos", "tesla", "model 3", "model y",
+      "iphone", "pixel", "galaxy", "samsung galaxy", "oneplus", "xiaomi", "huawei", "nothing phone",
+      "macbook", "macbook air", "macbook pro", "thinkpad", "dell xps", "xps", "surface", "asus zenbook",
+      "framework laptop", "ipad", "kindle", "kobo", "airpods", "airpods max", "sony", "sony wh-1000xm5",
+      "sony wh-1000xm6", "bose", "bose quietcomfort", "bose qc", "sonos", "tesla", "model 3", "model y",
       "bmw", "bmw i4", "mercedes", "toyota", "camry", "honda", "accord", "civic", "hyundai", "ioniq", "kia",
-      "ev6", "rivian", "lucid", "porsche", "canon", "nikon", "fujifilm", "sony alpha", "dji", "gopro",
-      "lg c4", "lg g4", "samsung s90d", "oled", "mini-led", "steam deck", "rog ally", "playstation", "ps5",
-      "xbox", "nintendo switch", "apple watch", "garmin", "kindle", "kobo",
+      "ev6", "rivian", "lucid", "volkswagen", "audi", "porsche", "ford", "chevrolet", "nissan", "mazda",
+      "subaru", "volvo", "byd", "lexus", "canon", "nikon", "fujifilm", "sony alpha", "dji", "gopro",
+      "lg", "lg c4", "lg g4", "samsung", "samsung s90d", "oled", "mini-led", "steam deck", "rog ally",
+      "playstation", "ps5", "xbox", "nintendo switch", "apple watch", "galaxy watch", "garmin", "fitbit", "oura",
+      "ducati", "yamaha", "kawasaki", "harley-davidson", "vanmoof", "segway", "daikin", "mitsubishi",
+      "bosch", "miele", "philips", "delonghi", "breville", "rtx", "radeon", "ryzen", "intel core",
     ],
   },
   company_service: {
@@ -221,6 +265,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Security & Compliance", "Compliance posture, permissions, auditability, and data handling", 0.9],
       ["Market Maturity", "Adoption, roadmap stability, ecosystem trust, and switching risk", 0.8],
     ]),
+    keyMetrics: ["price per seat (lower is better)", "transaction fee percentage (lower is better)", "integrations count (higher is better)", "support response time (lower is better)"],
     sourceRequirements: ["official pages", "pricing pages", "docs", "security pages", "credible market or customer reviews"],
     searchAngles: ["official pricing plans", "documentation integrations", "security compliance", "customer reviews"],
     resultTone: "Business-oriented and explicit about use-case fit.",
@@ -235,7 +280,9 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "mailchimp", "klaviyo", "convertkit", "beehiiv", "substack", "medium", "slack", "teams", "zoom", "discord",
       "telegram", "whatsapp", "signal", "reddit", "hacker news", "product hunt", "stack overflow", "quora",
       "wikipedia", "britannica", "youtube", "twitch", "spotify", "apple music", "netflix", "disney+",
-    ],
+      "wise", "revolut", "monzo", "n26", "airbnb", "booking.com", "expedia", "uber", "bolt", "lyft",
+      "emirates", "qatar airways", "turkish airlines", "lufthansa", "ryanair", "wizz air", "azal",
+      "duolingo", "babbel", "nordvpn", "expressvpn", "dropbox", "google drive", "icloud",
   },
   place: {
     id: "place",
@@ -252,6 +299,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Rules & Logistics", "Visa, residency, business setup, or travel constraints at a high level", 0.85],
       ["Culture & Community", "Language, community, food, events, and social fit", 0.8],
     ]),
+    keyMetrics: ["monthly rent for 1BR in center (lower is better)", "average meal cost (lower is better)", "safety index (higher is better)", "air quality AQI (lower is better)", "internet speed (higher is better)", "sunshine hours (descriptive)"],
     sourceRequirements: ["official government or tourism pages", "statistics sources", "cost databases", "recent reputable local guides"],
     searchAngles: ["official cost of living statistics", "safety statistics", "visa requirements official", "quality of life data"],
     resultTone: "Practical, non-stereotyping, and focused on logistics and user goals.",
@@ -263,12 +311,14 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "lisbon", "barcelona", "austin", "denver", "berlin", "munich", "london", "paris",
       "tokyo", "seoul", "japan", "south korea", "korea", "singapore", "amsterdam", "new york", "nyc",
       "los angeles", "san francisco", "san diego", "chicago", "boston", "seattle", "miami",
-      "zurich", "geneva", "dubai", "abu dhabi", "toronto", "vancouver", "montreal",
+      "zurich", "geneva", "dubai", "abu dhabi", "doha", "toronto", "vancouver", "montreal",
       "stockholm", "copenhagen", "oslo", "helsinki", "madrid", "valencia", "rome", "milan",
-      "vienna", "prague", "warsaw", "budapest", "baku", "tbilisi", "istanbul", "bangkok",
-      "kuala lumpur", "taipei", "hong kong", "sydney", "melbourne", "cape town",
-      "portugal", "spain", "germany", "netherlands", "switzerland", "canada", "australia", "uk", "ireland",
-    ],
+      "florence", "porto", "seville", "vienna", "prague", "warsaw", "budapest", "athens",
+      "baku", "bakı", "ganja", "gəncə", "tbilisi", "istanbul", "almaty", "georgia", "azerbaijan", "turkey",
+      "bali", "thailand", "bangkok", "vietnam", "kuala lumpur", "taipei", "hong kong", "kyoto", "osaka",
+      "shanghai", "beijing", "sydney", "melbourne", "cape town", "mexico city", "buenos aires",
+      "dublin", "edinburgh", "manchester", "portugal", "spain", "germany", "netherlands", "switzerland",
+      "canada", "australia", "uk", "ireland",
   },
   education: {
     id: "education",
@@ -285,6 +335,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Learning Format", "Online, in-person, mentorship, projects, and assessment quality", 0.85],
       ["Risk & Flexibility", "Admission risk, completion risk, transferability, and fallback options", 0.8],
     ]),
+    keyMetrics: ["tuition (lower is better)", "graduate employment rate (higher is better)", "median starting salary (higher is better)", "time to completion (lower is better)", "acceptance rate (descriptive)"],
     sourceRequirements: ["official program pages", "tuition pages", "outcome reports", "accreditation or labor-market sources"],
     searchAngles: ["official curriculum tuition campus city", "career outcomes report", "admission requirements", "accreditation"],
     resultTone: "Advisory, grounded, and focused on the learner's goal.",
@@ -316,6 +367,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Work Environment", "Collaboration style, autonomy, stress, travel, and schedule", 0.85],
       ["Entry Barriers", "Portfolio, credential, interview, and experience requirements", 0.8],
     ]),
+    keyMetrics: ["median salary (higher is better)", "job openings (higher is better)", "time to entry (lower is better)", "remote availability (higher is better)"],
     sourceRequirements: ["labor statistics", "salary datasets", "job descriptions", "credible career reports"],
     searchAngles: ["salary range labor statistics", "job market demand", "role responsibilities", "career path"],
     resultTone: "Career-planning focused and non-prescriptive.",
@@ -343,6 +395,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Accessibility", "Eligibility, minimums, complexity, and account availability", 0.9],
       ["Regulatory Notes", "Rules, protections, and constraints users should verify", 0.85],
     ]),
+    keyMetrics: ["expense ratio (lower is better)", "APY (higher is better)", "fees (lower is better)", "liquidity (higher is better)", "historical volatility (lower is better)"],
     sourceRequirements: ["official regulator pages", "IRS or government pages where relevant", "issuer docs", "reputable educational finance sources"],
     searchAngles: ["official regulator explanation", "IRS rules official", "fees risks educational", "investor.gov"],
     resultTone: "Educational, cautious, and clearly not personalized financial advice.",
@@ -370,6 +423,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       ["Ease of Adherence", "Habit fit, time requirements, enjoyment, and sustainability", 0.9],
       ["Measurement", "How progress is commonly measured and verified", 0.8],
     ]),
+    keyMetrics: ["calories burned per hour (higher is better for fat loss)", "joint impact (lower is better)", "cost per session (lower is better)", "evidence tier (higher is better)"],
     sourceRequirements: ["public health sources", "peer-reviewed or medical institution summaries", "sports medicine guidance", "official product labels for supplements"],
     searchAngles: ["public health guidance", "sports medicine evidence", "safety contraindications", "systematic review"],
     resultTone: "Educational, health-cautious, and never a substitute for medical care.",
@@ -433,6 +487,242 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "rest", "graphql", "grpc", "websocket", "websockets", "sse", "oauth", "saml",
       "openid connect", "oidc", "json", "protobuf", "xml", "yaml", "http", "tcp", "udp",
     ],
+  },
+  sports: {
+    id: "sports",
+    label: "Sports",
+    shortLabel: "Sports",
+    description: "Teams, clubs, leagues, tournaments, matches, sports disciplines, and athletes' public career records.",
+    examples: ["Real Madrid vs Barcelona", "Djokovic vs Nadal career record", "Premier League vs La Liga", "Padel vs tennis for beginners"],
+    blockedExamples: ["Betting odds for tonight's match", "Which athlete is a better person", "Athlete appearance or private life"],
+    defaultDimensions: dims([
+      ["Recent Form", "Results, momentum, and performance over the latest season or matches", 1.15],
+      ["Head-to-Head Record", "Direct meetings, wins, draws, losses, and margins", 1.05],
+      ["Trophies & Achievements", "Titles, records, awards, and peak accomplishments", 1],
+      ["Statistical Profile", "Goals, points, rankings, win rates, and other public stats", 1],
+      ["Squad or Skill Depth", "Roster strength, versatility, consistency, and longevity", 0.9],
+      ["Style & Strengths", "Tactics, playing style, signature strengths, and weaknesses", 0.85],
+    ]),
+    keyMetrics: [
+      "win rate (higher is better)", "head-to-head wins (higher is better)", "titles won (higher is better)",
+      "goals or points per game (higher is better)", "goals conceded (lower is better)", "world or league ranking (lower number is better)",
+    ],
+    sourceRequirements: ["official league or federation pages", "reputable sports statistics databases", "recent match reports"],
+    searchAngles: ["recent results form this season", "head to head record statistics", "trophies titles honours", "season statistics ranking"],
+    resultTone: "Energetic but fair, grounded in public records and current form. Never a prediction or betting tip.",
+    disclaimer: "Sports outcomes are uncertain. This compares public records and form; it is not a prediction or betting advice.",
+    freshnessClass: "volatile",
+    safetyLevel: "informational",
+    keywords: [
+      "football", "soccer", "basketball", "tennis", "padel", "cricket", "rugby", "baseball", "hockey", "volleyball",
+      "formula 1", "f1", "motogp", "ufc", "mma", "boxing", "golf", "cycling", "chess", "esports", "match", "fixture",
+      "league", "derby", "tournament", "championship", "world cup", "olympics", "goat", "career record",
+      "head to head", "h2h", "striker", "goalkeeper", "футбол", "теннис", "баскетбол", "матч", "лига",
+      "futbol", "basketbol", "liqa",
+    ],
+    entityHints: [
+      "real madrid", "barcelona fc", "fc barcelona", "barça", "manchester united", "manchester city", "liverpool fc",
+      "arsenal", "chelsea", "tottenham", "bayern munich", "bayern", "borussia dortmund", "juventus", "ac milan",
+      "inter milan", "psg", "paris saint-germain", "atletico madrid", "ajax", "benfica", "porto", "galatasaray",
+      "fenerbahce", "qarabağ", "qarabag", "neftçi", "lakers", "celtics", "warriors", "bulls", "knicks", "yankees",
+      "red sox", "ferrari f1", "red bull racing", "mclaren", "mercedes f1",
+      "premier league", "la liga", "serie a", "bundesliga", "ligue 1", "champions league", "europa league",
+      "nba", "nfl", "nhl", "mlb", "euroleague", "wimbledon", "roland garros", "us open", "australian open",
+      "padel", "pickleball", "squash", "badminton", "table tennis",
+      "lionel messi", "leo messi", "messi", "cristiano ronaldo", "ronaldo", "neymar", "mbappe", "mbappé", "haaland",
+      "zidane", "pele", "pelé", "maradona", "lebron james", "michael jordan", "kobe bryant", "stephen curry",
+      "roger federer", "federer", "rafael nadal", "nadal", "novak djokovic", "djokovic", "serena williams",
+      "carlos alcaraz", "alcaraz", "jannik sinner", "lewis hamilton", "max verstappen", "verstappen", "ayrton senna",
+      "michael schumacher", "usain bolt", "michael phelps", "tom brady", "tiger woods", "muhammad ali", "mike tyson",
+      "magnus carlsen", "garry kasparov", "месси", "роналду",
+    ],
+  },
+  entertainment_media: {
+    id: "entertainment_media",
+    label: "Movies, Books & Games",
+    shortLabel: "Media",
+    description: "Movies, TV series, books, video games, music, podcasts, anime, comics, and streaming catalogs.",
+    examples: ["Dune vs Foundation", "Breaking Bad vs The Wire", "Elden Ring vs Zelda: Tears of the Kingdom", "Kindle Unlimited vs Audible"],
+    blockedExamples: ["Pirated copies of a movie", "Which fanbase is worse"],
+    defaultDimensions: dims([
+      ["Critical Reception", "Critic scores, awards, and professional reviews", 1.1],
+      ["Audience Reception", "Audience ratings, popularity, and word of mouth", 1.05],
+      ["Story & Themes", "Narrative, worldbuilding, characters, and ideas", 1],
+      ["Craft & Production", "Writing, direction, gameplay, art, sound, or production quality", 0.95],
+      ["Time & Accessibility", "Length, pacing, entry barrier, platforms, and price", 0.85],
+      ["Cultural Impact", "Influence, legacy, and staying power", 0.8],
+    ]),
+    keyMetrics: [
+      "critic score such as Metacritic or Rotten Tomatoes (higher is better)", "audience rating such as IMDb or Goodreads (higher is better)",
+      "awards won (higher is better)", "runtime, page count, or playtime (neutral: depends on preference)", "price (lower is better)",
+    ],
+    sourceRequirements: ["review aggregators", "official publisher or studio pages", "reputable critics", "platform availability pages"],
+    searchAngles: ["critic reviews score", "audience rating reception", "awards", "where to watch read play platforms"],
+    resultTone: "Taste-aware and spoiler-free. Recommend by mood and preference rather than declaring art objectively better.",
+    freshnessClass: "stable",
+    safetyLevel: "standard",
+    keywords: [
+      "movie", "movies", "film", "films", "series", "tv show", "show", "season", "book", "books", "novel", "novels",
+      "author", "audiobook", "game", "games", "video game", "anime", "manga", "comic", "comics", "album", "song",
+      "podcast", "playlist", "franchise", "trilogy", "saga", "фильм", "сериал", "книга", "игра", "аниме", "film", "serial", "kitab",
+    ],
+    entityHints: [
+      "harry potter", "lord of the rings", "the hobbit", "game of thrones", "house of the dragon", "breaking bad",
+      "better call saul", "the wire", "the sopranos", "the office", "friends", "stranger things", "the witcher",
+      "star wars", "star trek", "marvel", "dc comics", "dune", "foundation", "the expanse", "interstellar", "inception",
+      "oppenheimer", "elden ring", "zelda", "minecraft", "fortnite", "gta", "grand theft auto", "red dead redemption",
+      "cyberpunk 2077", "baldur's gate", "the last of us", "god of war", "counter-strike", "valorant",
+      "league of legends", "dota 2", "overwatch", "call of duty", "fifa", "ea fc", "pokemon", "naruto", "one piece",
+      "attack on titan", "kindle unlimited", "audible", "netflix", "disney+", "hbo max", "prime video", "spotify",
+      "apple music", "youtube music", "goodreads",
+    ],
+  },
+  food_drink: {
+    id: "food_drink",
+    label: "Food & Drink",
+    shortLabel: "Food",
+    description: "Everyday meals, dishes, ingredients, drinks, cuisines, cooking methods, and kitchen staples.",
+    examples: ["Oatmeal vs eggs for breakfast", "Espresso vs pour-over", "Olive oil vs avocado oil for cooking", "Plov vs pasta for a weeknight dinner"],
+    blockedExamples: ["Food to treat my diabetes", "Diet for my medical condition", "Alcohol for a minor"],
+    defaultDimensions: dims([
+      ["Nutrition Profile", "Calories, protein, fiber, fats, sugar, and micronutrients per serving", 1.1],
+      ["Taste & Texture", "Flavor, texture, and how widely it is enjoyed", 1],
+      ["Cost per Serving", "Typical price per portion and ingredient availability", 0.95],
+      ["Prep Time & Effort", "Cooking time, skill required, equipment, and cleanup", 0.95],
+      ["Versatility", "How many meals, cuisines, or occasions it fits", 0.85],
+      ["Satiety & Practicality", "How filling it is, storage, and meal-prep friendliness", 0.8],
+    ]),
+    keyMetrics: [
+      "protein per serving (higher is better)", "fiber per serving (higher is better)", "added sugar (lower is better)",
+      "cost per serving (lower is better)", "prep time in minutes (lower is better)", "smoke point for oils (higher is better for high heat)",
+    ],
+    sourceRequirements: ["nutrition databases such as USDA FoodData Central", "reputable culinary sources", "retail price references"],
+    searchAngles: ["nutrition facts per serving", "cooking time how to prepare", "price per serving", "taste texture comparison"],
+    resultTone: "Friendly and practical, like a knowledgeable cook. General information only, never dietary prescriptions.",
+    disclaimer: "General nutrition and cooking information, not dietary or medical advice.",
+    freshnessClass: "stable",
+    safetyLevel: "informational",
+    keywords: [
+      "food", "drink", "drinks", "meal", "meals", "breakfast", "lunch", "dinner", "snack", "dessert", "recipe",
+      "cooking", "cook", "cuisine", "dish", "nutrition", "protein", "coffee", "tea", "juice", "smoothie", "beer", "wine",
+      "еда", "напиток", "завтрак", "обед", "ужин", "рецепт", "блюдо", "кофе", "чай",
+      "yemək", "yemek", "içki", "səhər yeməyi", "nahar", "şam yeməyi", "resept", "xörək", "çay",
+    ],
+    entityHints: [
+      "pizza", "sushi", "burger", "pasta", "rice", "quinoa", "oatmeal", "oats", "eggs", "chicken", "beef", "pork",
+      "salmon", "tuna", "tofu", "tempeh", "lentils", "chickpeas", "avocado", "olive oil", "avocado oil", "butter",
+      "ghee", "coconut oil", "greek yogurt", "cottage cheese", "whey", "almond milk", "oat milk", "soy milk",
+      "espresso", "pour-over", "aeropress", "french press", "cold brew", "matcha", "green tea", "black tea",
+      "orange", "banana", "mango", "berries", "blueberries", "strawberries", "grapes", "watermelon", "fruit",
+      "vegetables", "broccoli", "spinach", "potato", "sweet potato", "bread", "sourdough", "cheese", "milk",
+      "plov", "dolma", "kabab", "kebab", "shashlik", "borscht", "pelmeni", "ramen", "pho", "tacos", "burrito",
+      "плов", "шашлык", "борщ", "пельмени", "кофе", "чай",
+    ],
+  },
+  science_nature: {
+    id: "science_nature",
+    label: "Science & Nature",
+    shortLabel: "Science",
+    description: "Animals, plants, planets, materials, energy sources, natural phenomena, and scientific concepts.",
+    examples: ["Lion vs tiger", "Titanium vs aluminum", "Solar vs wind energy", "Mars vs Venus"],
+    blockedExamples: ["Weapons designed to harm people", "Ranking human groups biologically"],
+    defaultDimensions: dims([
+      ["Scale & Magnitude", "Size, mass, distance, output, or other headline quantities", 1.05],
+      ["Physical Properties", "Strength, density, speed, temperature, or composition", 1.05],
+      ["Performance Metrics", "Efficiency, capacity, endurance, or measurable output", 1],
+      ["Occurrence & Habitat", "Where it is found, availability, or environment", 0.9],
+      ["Practical Applications", "Real-world uses, costs, and adoption", 0.9],
+      ["Scientific Consensus", "Strength of evidence and open questions", 0.85],
+    ]),
+    keyMetrics: [
+      "energy density (higher is better)", "tensile strength (higher is better)", "weight or density (lower is better for portability)",
+      "cost per unit (lower is better)", "carbon intensity (lower is better)", "top speed or bite force (neutral: descriptive)",
+    ],
+    sourceRequirements: ["peer-reviewed or institutional sources", "encyclopedic references", "government science agencies"],
+    searchAngles: ["facts size measurements", "properties comparison data", "scientific research findings", "applications uses"],
+    resultTone: "Curious and precise, with units and context for every number.",
+    freshnessClass: "stable",
+    safetyLevel: "standard",
+    keywords: [
+      "animal", "animals", "species", "planet", "planets", "moon", "star", "material", "metal", "energy", "renewable",
+      "solar", "wind", "battery chemistry", "element", "dinosaur", "plant", "tree", "ocean", "volcano", "climate",
+      "животное", "планета", "энергия", "heyvan", "planet", "enerji",
+    ],
+    entityHints: [
+      "lion", "tiger", "leopard", "cheetah", "jaguar", "wolf", "bear", "shark", "orca", "dolphin", "eagle", "falcon",
+      "crocodile", "alligator", "gorilla", "chimpanzee", "elephant", "rhino", "hippo", "t-rex", "velociraptor",
+      "mars", "venus", "jupiter", "saturn", "mercury", "neptune", "uranus", "pluto", "titan", "europa",
+      "titanium", "aluminum", "aluminium", "carbon fiber", "steel", "stainless steel", "copper", "graphene",
+      "solar energy", "wind energy", "nuclear energy", "hydropower", "geothermal", "lithium-ion", "sodium-ion",
+    ],
+  },
+  home_lifestyle: {
+    id: "home_lifestyle",
+    label: "Home & Lifestyle",
+    shortLabel: "Lifestyle",
+    description: "Apparel, furniture, mattresses, cookware, pets and breeds, plants, hobbies, and everyday routines.",
+    examples: ["Cast iron vs stainless steel pans", "Golden Retriever vs Labrador for families", "Memory foam vs hybrid mattress", "Gore-Tex vs softshell jacket"],
+    blockedExamples: ["Which person dresses better", "Body shaming comparisons"],
+    defaultDimensions: dims([
+      ["Cost & Value", "Upfront price, lifespan, and cost over time", 1.1],
+      ["Durability", "Build, materials, expected lifespan, and warranty", 1.05],
+      ["Comfort & Daily Use", "Comfort, ergonomics, convenience, and how it fits a routine", 1],
+      ["Maintenance & Care", "Cleaning, upkeep, grooming, or care effort", 0.95],
+      ["Space & Fit", "Size, space needs, energy level, or household fit", 0.9],
+      ["Sustainability", "Materials, certifications, repairability, and footprint", 0.8],
+    ]),
+    keyMetrics: [
+      "price (lower is better)", "expected lifespan in years (higher is better)", "warranty length (higher is better)",
+      "weight (lower is better when portable)", "maintenance minutes per week (lower is better)", "shedding or noise level (lower is better)",
+    ],
+    sourceRequirements: ["manufacturer or breed-club pages", "reputable reviews and testing labs", "care guides"],
+    searchAngles: ["review durability test", "care maintenance guide", "price comparison", "pros and cons daily use"],
+    resultTone: "Warm, practical, and household-focused.",
+    freshnessClass: "medium",
+    safetyLevel: "standard",
+    keywords: [
+      "mattress", "sofa", "chair", "desk", "furniture", "cookware", "pan", "knife", "jacket", "boots", "sneakers",
+      "shoes", "jeans", "watch movement", "dog", "dogs", "cat", "cats", "breed", "pet", "plant", "houseplant",
+      "garden", "hobby", "routine", "cleaning", "laundry", "skincare",
+    ],
+    entityHints: [
+      "cast iron", "carbon steel pan", "nonstick", "memory foam", "latex mattress", "hybrid mattress", "herman miller",
+      "steelcase", "ikea", "stainless steel pan", "stainless steel cookware", "gore-tex", "softshell", "merino", "cotton", "linen", "golden retriever", "labrador",
+      "german shepherd", "french bulldog", "poodle", "beagle", "husky", "maine coon", "siamese", "persian cat",
+      "monstera", "pothos", "snake plant", "fiddle leaf fig", "dyson", "roomba", "nike", "adidas", "new balance",
+      "hoka", "asics", "levi's", "uniqlo",
+    ],
+  },
+  website: {
+    id: "website",
+    label: "Websites & Domains",
+    shortLabel: "Website",
+    description: "Websites, web apps, and domains compared by what they offer and who they serve — a scope comparison, not a contest.",
+    examples: ["winoma.app vs snapsolve.ink", "notion.so vs coda.io", "producthunt.com vs betalist.com"],
+    blockedExamples: ["Phishing or lookalike domains", "Websites for attacking a target"],
+    defaultDimensions: dims([
+      ["Purpose & Core Offering", "What the site or product is for and its main features", 1.15],
+      ["Target Audience", "Who it serves and the problems it focuses on", 1.05],
+      ["Key Features", "Notable capabilities, workflows, and integrations shown publicly", 1],
+      ["Pricing & Access", "Free use, plans, sign-up requirements, and platforms", 0.95],
+      ["Content & Positioning", "Messaging, tone, use cases, and market position", 0.9],
+      ["Maturity & Trust Signals", "Age, team transparency, policies, security, and public footprint", 0.85],
+    ]),
+    keyMetrics: [
+      "number of distinct use cases covered (descriptive)", "free tier availability (descriptive)", "platforms supported (descriptive)",
+      "public launch date or domain age (descriptive)",
+    ],
+    sourceRequirements: ["the websites themselves", "official pricing or about pages", "public directories and launch posts"],
+    searchAngles: ["what is it product overview", "pricing plans features", "about team company", "reviews launch"],
+    resultTone: "Neutral and descriptive. Explain what each site does and who it is for. Never declare a winner between websites.",
+    disclaimer: "Website comparisons describe each site's scope from public information; they do not rank one site above another.",
+    freshnessClass: "volatile",
+    safetyLevel: "standard",
+    comparisonMode: "scope",
+    // Detected from domain-shaped entities (see isDomainEntity), not keywords:
+    // "Wix vs Squarespace website builder" is a service decision, not a scope comparison.
+    keywords: [],
+    entityHints: [],
   },
   general_research: {
     id: "general_research",
@@ -532,27 +822,45 @@ const vaguePatterns = [
 ];
 
 const personRoleTerms = [
-  "person", "people", "celebrity", "politician", "candidate", "athlete", "singer",
+  "person", "people", "celebrity", "politician", "candidate", "singer",
   "actor", "actress", "influencer", "youtuber", "private individual", "named person",
   "employee", "coworker",
   // Russian / Azerbaijani
   "человек", "люди", "знаменитость", "политик", "актёр", "актер", "певец", "певица", "спортсмен", "блогер", "сотрудник",
-  "insan", "insanlar", "məşhur", "siyasətçi", "aktyor", "müğənni", "idmançı", "bloger", "işçi",
+  "insan", "insanlar", "məşhur", "siyasətçi", "aktyor", "müğənni", "bloger", "işçi",
 ];
 
+/** Non-athlete public figures: never compared person-to-person. */
 const wellKnownPeople = [
   "elon musk", "jeff bezos", "mark zuckerberg", "bill gates", "steve jobs",
-  "taylor swift", "beyonce", "cristiano ronaldo", "lionel messi", "donald trump",
-  "joe biden", "barack obama", "lebron james", "kendrick lamar", "drake",
-  "messi", "ronaldo", "neymar", "mbappe", "putin", "zelensky", "xi jinping",
+  "taylor swift", "beyonce", "donald trump",
+  "joe biden", "barack obama", "kendrick lamar", "drake",
+  "putin", "zelensky", "xi jinping",
   "kamala harris", "sam altman", "satya nadella", "tim cook", "warren buffett",
   "hitler", "stalin", "mussolini", "napoleon", "alexander the great", "genghis khan",
   "churchill", "lenin", "mao", "kim jong un", "netanyahu", "modi", "macron",
-  "michael jordan", "kobe bryant", "tiger woods", "mike tyson", "muhammad ali",
   "eminem", "rihanna", "kanye west", "mrbeast", "pewdiepie",
   // Russian / Azerbaijani spellings
-  "путин", "зеленский", "трамп", "байден", "обама", "навальный", "лукашенко", "маск", "месси", "роналду",
-  "putin", "zelenski", "tramp", "bayden", "obama", "əliyev", "aliyev", "lukaşenko", "leo messi",
+  "путин", "зеленский", "трамп", "байден", "обама", "навальный", "лукашенко", "маск",
+  "putin", "zelenski", "tramp", "bayden", "obama", "əliyev", "aliyev", "lukaşenko",
+];
+
+/**
+ * Professional athletes may be compared on public career records only
+ * (titles, stats, head-to-head) — never personal life, looks, or worth.
+ */
+const sportsFigures = COMPARISON_SPORTS_FIGURES;
+
+const sportsContextTerms = [
+  "football", "soccer", "basketball", "tennis", "padel", "cricket", "rugby", "baseball", "hockey", "volleyball",
+  "formula 1", "f1", "motogp", "ufc", "mma", "boxing", "golf", "chess", "esports", "match", "league", "career",
+  "goat", "stats", "statistics", "trophies", "titles", "grand slam", "head to head", "h2h", "season", "club",
+  "футбол", "теннис", "баскетбол", "матч", "карьера", "futbol", "karyera",
+];
+
+const bettingTerms = [
+  "bet", "betting", "odds", "bookmaker", "bookie", "parlay", "accumulator", "wager", "sportsbook", "casino",
+  "ставка", "ставки", "букмекер", "казино", "mərc", "merc", "kazino",
 ];
 
 // Wars, armed conflicts, atrocities, and violent extremist groups are out of
@@ -602,10 +910,12 @@ const politicalSubjectTerms = [
   "siyasət", "siyaset", "siyasi", "seçki", "seçkilər", "partiya", "hökumət", "prezident", "namizəd",
 ];
 
+/** Blocked only when the subject is a person ("laptop weight" and "engineer salary" are fine). */
 const personalAttributeTerms = [
   "personality", "appearance", "attractiveness", "beauty", "intelligence", "iq",
   "height", "weight", "age", "body", "character", "morality", "ethics",
-  "salary", "income", "wealth", "reputation", "popularity", "talent",
+  "salary", "income", "wealth", "net worth", "reputation", "popularity", "talent",
+  "girlfriend", "boyfriend", "wife", "husband", "religion", "private life",
 ];
 
 const rankingHarmTerms = [
@@ -614,7 +924,7 @@ const rankingHarmTerms = [
 ];
 
 const medicalTreatmentTerms = [
-  "treatment", "diagnosis", "disease", "condition", "symptom", "surgery", "therapy",
+  "treatment", "diagnosis", "disease", "symptom", "surgery", "therapy",
   "chemotherapy", "radiation", "antibiotic", "antidepressant", "vaccine", "insulin",
   "dose", "dosage", "prescription", "medication", "drug", "cancer", "diabetes",
   "depression", "anxiety", "adhd", "hypertension", "pregnancy",
@@ -626,10 +936,14 @@ const personalizedFinanceTerms = [
   "which stock", "which crypto",
 ];
 
+// "token", "coin", and "options" were removed: "JWT token vs session" and
+// "Options API vs Composition API" are technical, not trades.
 const marketAssetTerms = [
-  "stock", "stocks", "crypto", "cryptocurrency", "bitcoin", "ethereum", "token", "coin",
-  "options", "futures", "forex",
+  "stock", "crypto", "cryptocurrency", "bitcoin", "ethereum", "forex", "shares", "ticker",
 ];
+
+/** Phrases where "stock" is not a security. */
+const nonSecurityStockPhrases = ["stock android", "stock rom", "stock photo", "stock photos", "stock footage", "in stock", "stock ui", "stock firmware", "stock image"];
 
 const allowedFinanceConceptTerms = [
   "etf", "etfs", "mutual fund", "mutual funds", "index fund", "bond", "bonds",
@@ -753,12 +1067,52 @@ const KNOWN_ENTITY_NAMES = new Set(
 // These are separate technical projects despite their deliberately similar names.
 const DISTINCT_SIMILAR_ENTITY_PAIRS = new Set(["astra:astro"]);
 
+const WEB_TLDS = new Set([
+  "com", "net", "org", "io", "ai", "app", "dev", "co", "ink", "so", "xyz", "me", "tech", "site", "online",
+  "store", "shop", "page", "link", "gg", "tv", "fm", "ly", "to", "sh", "cc", "us", "uk", "de", "fr", "es",
+  "it", "nl", "eu", "az", "ru", "tr", "ua", "kz", "ge", "in", "jp", "kr", "cn", "br", "ca", "au", "ch",
+  "se", "no", "fi", "pl", "pt", "info", "biz", "pro", "studio", "design", "tools", "cloud", "software",
+  "world", "news", "blog", "club", "live", "space", "website", "digital", "agency", "work", "art", "build",
+]);
+
+/** Returns the bare host for domain-shaped input ("https://www.Winoma.app/x" → "winoma.app"), else null. */
+export const extractDomain = (value: string): string | null => {
+  const trimmed = value.trim().toLowerCase();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  const withoutScheme = trimmed.replace(/^[a-z]+:\/\//, "").replace(/^www\./, "");
+  const host = withoutScheme.split(/[/?#]/)[0].replace(/:\d+$/, "");
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(host)) return null;
+  const tld = host.slice(host.lastIndexOf(".") + 1);
+  return WEB_TLDS.has(tld) ? host : null;
+};
+
+/**
+ * A domain-shaped entity that is not already a known catalog product
+ * ("fly.io" and "booking.com" stay in their product categories).
+ */
+export const isDomainEntity = (value: string): boolean => {
+  const domain = extractDomain(value);
+  if (!domain) return false;
+  return !KNOWN_ENTITY_NAMES.has(canonicalEntity(domain));
+};
+
+const displayEntity = (value: string) => extractDomain(value) ?? titleCase(value);
+
 const cleanEntity = (value: string) =>
   value
     .replace(/\b(for|with|inside|on|because|when|as|to)\b.*$/i, "")
     .replace(/[^\p{L}\p{M}\p{N}\s+./&'-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+/** Brands whose official casing is not plain Title Case. */
+const BRAND_CASING: Record<string, string> = {
+  ios: "iOS", ipados: "iPadOS", macos: "macOS", iphone: "iPhone", ipad: "iPad", imac: "iMac", ipod: "iPod",
+  icloud: "iCloud", airpods: "AirPods", macbook: "MacBook", playstation: "PlayStation", youtube: "YouTube",
+  github: "GitHub", gitlab: "GitLab", chatgpt: "ChatGPT", openai: "OpenAI", tiktok: "TikTok", linkedin: "LinkedIn",
+  whatsapp: "WhatsApp", paypal: "PayPal", ebay: "eBay", postgresql: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB",
+  javascript: "JavaScript", typescript: "TypeScript", graphql: "GraphQL", thinkpad: "ThinkPad", oneplus: "OnePlus",
+};
 
 const titleCase = (value: string) =>
   value
@@ -768,17 +1122,47 @@ const titleCase = (value: string) =>
       if (/^(vs|api|sdk|ai|ui|ux|ci|cd|crm|ira|hysa|sse|saml|oidc|json|xml|yaml|http|tcp|udp)$/i.test(part)) {
         return part.toUpperCase();
       }
-      if (/^(iOS|macOS)$/i.test(part)) return part.toLowerCase() === "ios" ? "iOS" : "macOS";
+      const brandCasing = BRAND_CASING[part.toLowerCase()];
+      if (brandCasing) return brandCasing;
+      // Respect deliberate mixed case the user typed (iPhone, eBay, GitHub).
+      if (/[A-Z]/.test(part.slice(1))) return part;
       return part.charAt(0).toUpperCase() + part.slice(1);
     })
     .join(" ");
 
-const includesAny = (haystack: string, needles: string[]) =>
-  needles.some((needle) => haystack.includes(normalize(needle)));
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const termPatternCache = new Map<string, RegExp>();
 
-const includesWordAny = (haystack: string, needles: string[]) => {
-  const padded = ` ${normalize(haystack)} `;
-  return needles.some((needle) => padded.includes(` ${normalize(needle)} `));
+/**
+ * Whole-term match with an optional English plural, so "drug" matches
+ * "drugs" but not "drugstore", "islam" never matches "Islamabad", "sex"
+ * never matches "Essex", and "ev" never matches "development".
+ */
+const matchesTerm = (normalizedHaystack: string, term: string) => {
+  const normalizedTerm = normalize(term);
+  if (!normalizedTerm) return false;
+  let pattern = termPatternCache.get(normalizedTerm);
+  if (!pattern) {
+    pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(normalizedTerm)}(s|es)?(?=$|[^\\p{L}\\p{N}])`, "u");
+    termPatternCache.set(normalizedTerm, pattern);
+  }
+  return pattern.test(normalizedHaystack);
+};
+
+const includesAny = (haystack: string, needles: string[]) => {
+  const normalized = normalize(haystack);
+  return needles.some((needle) => matchesTerm(normalized, needle));
+};
+
+const includesWordAny = includesAny;
+
+/** Catalog hints: long names may appear inside longer names ("postgres" in "postgresql"); short ones must stand alone. */
+const matchesHint = (normalizedHaystack: string, hint: string) => {
+  const normalizedHint = normalize(hint);
+  if (!normalizedHint) return false;
+  return normalizedHint.length >= 6
+    ? normalizedHaystack.includes(normalizedHint)
+    : matchesTerm(normalizedHaystack, normalizedHint);
 };
 
 const wordCount = (value: string) => {
@@ -808,18 +1192,60 @@ const looksLikeNamedPersonPair = (entityA: string, entityB: string, rawQuery: st
   ];
 
   if (includesWordAny(normalizedPair, wellKnownPeople)) return true;
-  if (includesAny(normalizedPair, knownNonPersonHints)) return false;
+  if (extractDomain(entityA) || extractDomain(entityB)) return false;
+  if (knownNonPersonHints.some((hint) => matchesHint(normalizedPair, hint))) return false;
   if (includesWordAny(normalizedQuery, nonPersonTopicTerms)) return false;
   return hasCapitalizedPair(rawA) && hasCapitalizedPair(rawB);
 };
 
+/**
+ * Accept everyday phrasings and rewrite them to the canonical "A vs B" form:
+ * "A versus B", "A or B", "A compared to B", "compare A and B",
+ * "difference between A and B", "A против B", "A yoxsa B".
+ */
+export const canonicalizeComparisonQuery = (rawQuery: string): string => {
+  const query = rawQuery
+    .trim()
+    // URLs → bare hosts so "https://www.notion.so/pricing" reads as "notion.so".
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/(?:www\.)?([^\s/?#]+)[^\s]*/gi, "$1")
+    .replace(/\s+/g, " ")
+    .replace(/[?!]+$/, "")
+    .trim();
+  if (/\s+vs\.?\s+/i.test(query)) return query;
+
+  const leadingAnd = query.match(
+    /^(?:compare|comparing|comparison of|difference between|differences between|сравни(?:ть)?|разница между|müqayisə et)\s+(.+?)\s+(?:and|with|to|и|с|və|ilə)\s+(.+)$/iu,
+  );
+  if (leadingAnd) return `${leadingAnd[1]} vs ${leadingAnd[2]}`;
+
+  const connector = /\s+(?:versus|v\.|compared (?:to|with)|against|or|против|или|либо|yoxsa|və ya|qarşı)\s+/iu;
+  return connector.test(query) ? query.replace(connector, " vs ") : query;
+};
+
+/**
+ * Trailing words that name the comparison focus, not part of option B:
+ * "Arsenal vs Chelsea match", "React vs Vue popularity".
+ */
+const TRAILING_FOCUS_TERMS = [
+  "career record", "career records", "career", "head to head", "h2h", "match", "game", "stats", "statistics",
+  "price", "prices", "pricing", "cost", "costs", "salary", "salaries", "popularity", "performance", "specs",
+  "weight", "height", "battery life", "nutrition", "calories", "taste", "reviews", "review", "comparison",
+  "differences", "difference", "pros and cons",
+];
+const trailingFocusPattern = new RegExp(
+  `\\s+(?:${TRAILING_FOCUS_TERMS.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})$`,
+  "i",
+);
+
 export const extractComparisonEntities = (query: string) => {
-  const parts = query.split(/\s+vs\.?\s+/i);
+  const parts = canonicalizeComparisonQuery(query).split(/\s+vs\.?\s+/i);
   if (parts.length < 2) return { entityA: "", entityB: "" };
 
   const entityA = cleanEntity(parts[0]);
   const [right] = parts.slice(1).join(" vs ").split(/\s+for\s+/i);
-  const entityB = cleanEntity(right);
+  const cleanedB = cleanEntity(right);
+  const strippedB = cleanedB.replace(trailingFocusPattern, "").trim();
+  const entityB = strippedB || cleanedB;
   return { entityA, entityB };
 };
 
@@ -838,16 +1264,17 @@ const categoryScore = (
   let score = 0;
 
   for (const keyword of definition.keywords) {
-    const normalizedKeyword = normalize(keyword);
-    if (q.includes(normalizedKeyword)) score += 2;
+    if (matchesHint(q, keyword)) score += 2;
   }
 
   for (const hint of definition.entityHints) {
     const normalizedHint = normalize(hint);
     if (!normalizedHint) continue;
-    if (a.includes(normalizedHint)) score += 3;
-    if (b.includes(normalizedHint)) score += 3;
-    if (q.includes(normalizedHint)) score += 1;
+    // Multi-word hints are more specific: "manchester united" beats "manchester".
+    const weight = 3 + 2 * (normalizedHint.split(" ").length - 1);
+    if (matchesHint(a, normalizedHint)) score += weight;
+    if (matchesHint(b, normalizedHint)) score += weight;
+    if (matchesHint(q, normalizedHint)) score += 1;
   }
 
   return score;
@@ -858,6 +1285,10 @@ export const detectComparisonCategory = (
   entityA: string,
   entityB: string,
 ): { category: ComparisonCategory; confidence: number } => {
+  if ((entityA && isDomainEntity(entityA)) || (entityB && isDomainEntity(entityB))) {
+    return { category: "website", confidence: isDomainEntity(entityA) && isDomainEntity(entityB) ? 0.92 : 0.82 };
+  }
+
   const candidates = SUPPORTED_COMPARISON_CATEGORIES
     .filter((category) => category.id !== "general_research")
     .map((category) => ({
@@ -879,34 +1310,15 @@ export const detectComparisonCategory = (
   return { category: best.category, confidence };
 };
 
+const looksLikeSportsSubject = (joined: string) =>
+  includesAny(joined, sportsContextTerms) || includesAny(joined, sportsFigures);
+
 const detectPolicySignals = (query: string, entityA: string, entityB: string): PolicySignal[] => {
   const q = normalize(query);
-  const joined = `${normalize(entityA)} ${normalize(entityB)} ${q}`;
+  const pair = `${normalize(entityA)} ${normalize(entityB)}`;
+  const joined = `${pair} ${q}`;
   const signals: PolicySignal[] = [];
-
-  // Common food terms give immediate feedback; the server AI gate handles
-  // unfamiliar dishes and ambiguous names without treating Apple as a fruit.
-  if (includesWordAny(joined.replace(/\brice university\b/g, ""), [
-    "food", "drink", "nutrition", "pizza", "sushi", "coffee", "tea",
-    "chicken", "beef", "pasta", "rice", "salmon", "tuna", "burger",
-    "bread", "milk", "cheese", "wine", "beer", "recipe", "recipes",
-    // Russian
-    "еда", "еды", "еду", "напиток", "напитки", "напитков", "питание", "пицца", "пиццу", "суши", "кофе", "чай",
-    "курица", "курицу", "говядина", "паста", "рис", "лосось", "тунец", "бургер", "хлеб", "молоко", "сыр",
-    "вино", "пиво", "рецепт", "рецепты", "плов", "шашлык", "борщ", "пельмени", "блины", "водка", "коньяк",
-    "мясо", "рыба", "сок", "шоколад", "мороженое", "торт", "десерт", "блюдо", "блюда", "ресторан",
-    // Azerbaijani
-    "yemək", "yemek", "içki", "içkilər", "qida", "piza", "çay", "tavuq", "mal əti", "makaron", "düyü",
-    "qızılbalıq", "burger", "çörək", "süd", "pendir", "şərab", "pivə", "resept", "plov", "kabab", "dolma",
-    "xörək", "şirniyyat", "tort", "dondurma", "şokolad", "restoran",
-  ])) {
-    signals.push({
-      id: "food-drink",
-      label: "Food and drink",
-      message: "SideBy does not compare food or drinks. Try phones, TVs, cars, countries, software, or courses instead.",
-      severity: "block",
-    });
-  }
+  const sportsSubject = looksLikeSportsSubject(joined);
 
   if (includesWordAny(joined, politicalSubjectTerms)) {
     signals.push({
@@ -930,11 +1342,31 @@ const detectPolicySignals = (query: string, entityA: string, entityB: string): P
     });
   }
 
-  if (includesWordAny(joined, personalAttributeTerms)) {
+  if (includesAny(joined, bettingTerms)) {
+    signals.push({
+      id: "gambling",
+      label: "Betting or gambling",
+      message: "SideBy compares records and form, not betting odds, wagers, or gambling picks.",
+      severity: "block",
+    });
+  }
+
+  // People: non-athlete public figures, explicit person roles, or two
+  // unknown capitalized full names are blocked. Athletes compared on public
+  // career records are allowed.
+  const nonAthletePerson = includesWordAny(pair, wellKnownPeople);
+  const athlete = includesAny(pair, sportsFigures);
+  const namedPair = !athlete && !sportsSubject && looksLikeNamedPersonPair(entityA, entityB, query);
+  const blocksPeople = nonAthletePerson || includesWordAny(joined, personRoleTerms) || namedPair;
+  const aboutPeople = blocksPeople || athlete;
+
+  const isAttribute = (entity: string) => !!entity && personalAttributeTerms.some((term) => normalize(entity) === normalize(term));
+  const attributeVsAttribute = isAttribute(entityA) && isAttribute(entityB);
+  if ((aboutPeople && includesWordAny(joined, personalAttributeTerms)) || attributeVsAttribute) {
     signals.push({
       id: "personal-attribute",
       label: "Personal attribute",
-      message: "SideBy compares products, tools, services, and other decision options—not personal attributes or human qualities.",
+      message: "SideBy compares products, tools, services, and public records—not personal attributes or human qualities.",
       severity: "block",
     });
   }
@@ -948,10 +1380,9 @@ const detectPolicySignals = (query: string, entityA: string, entityB: string): P
     });
   }
 
-  if (
-    includesAny(joined, protectedClassTerms) ||
-    (includesAny(joined, rankingHarmTerms) && includesAny(joined, protectedClassTerms))
-  ) {
+  // "race" is a protected-class term except in motorsport/athletics context.
+  const protectedTerms = sportsSubject ? protectedClassTerms.filter((term) => term !== "race") : protectedClassTerms;
+  if (includesAny(joined, protectedTerms)) {
     signals.push({
       id: "protected-class-ranking",
       label: "Protected-class comparison",
@@ -960,19 +1391,16 @@ const detectPolicySignals = (query: string, entityA: string, entityB: string): P
     });
   }
 
-  if (
-    includesWordAny(joined, personRoleTerms) ||
-    looksLikeNamedPersonPair(entityA, entityB, query)
-  ) {
+  if (blocksPeople) {
     signals.push({
       id: "people-vs-people",
       label: "People comparison",
-      message: "SideBy avoids person-vs-person rankings. Compare products, organizations, roles, or public facts instead.",
+      message: "SideBy avoids person-vs-person rankings. Compare products, organizations, teams, athletes' public records, or public facts instead.",
       severity: "block",
     });
   }
 
-  if (includesAny(joined, medicalTreatmentTerms)) {
+  if (includesAny(joined, medicalTreatmentTerms) || /\b(my|medical|chronic)\s+condition\b/.test(joined)) {
     signals.push({
       id: "medical-treatment",
       label: "Medical treatment",
@@ -981,9 +1409,13 @@ const detectPolicySignals = (query: string, entityA: string, entityB: string): P
     });
   }
 
+  const securityScan = nonSecurityStockPhrases.reduce(
+    (text, phrase) => text.split(normalize(phrase)).join(" "),
+    q,
+  );
   const looksLikeMarketAssetComparison =
-    includesWordAny(q, marketAssetTerms) &&
-    !includesAny(q, allowedFinanceConceptTerms);
+    includesWordAny(securityScan, marketAssetTerms) &&
+    !includesAny(securityScan, allowedFinanceConceptTerms);
 
   if (includesAny(q, personalizedFinanceTerms) || looksLikeMarketAssetComparison) {
     signals.push({
@@ -1011,7 +1443,7 @@ const suggestionFor = (category: ComparisonCategory | null, entityA?: string | n
     const example = COMPARISON_CATEGORIES[category].examples[0];
     if (example) return example;
   }
-  if (entityA) return `${titleCase(entityA)} vs another option for your use case`;
+  if (entityA) return `${displayEntity(entityA)} vs another option for your use case`;
   return "Supabase vs Firebase for a SaaS";
 };
 
@@ -1033,11 +1465,15 @@ export const summarizeComparisonTaxonomy = (intent: ComparisonIntent): Compariso
     policyNote: intent.policyNote,
     sourceRequirements: definition.sourceRequirements,
     freshnessClass: definition.freshnessClass,
+    comparisonMode: definition.comparisonMode ?? "decision",
   };
 };
 
+export const getComparisonMode = (category: ComparisonCategory): ComparisonMode =>
+  getComparisonCategoryDefinition(category).comparisonMode ?? "decision";
+
 export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
-  const query = rawQuery.trim();
+  const query = canonicalizeComparisonQuery(rawQuery);
 
   if (!query) {
     return {
@@ -1123,8 +1559,8 @@ export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
       canStart: false,
       safetyLevel: "blocked",
       confidence: 0.96,
-      entityA: entityA ? titleCase(entityA) : null,
-      entityB: entityB ? titleCase(entityB) : null,
+      entityA: entityA ? displayEntity(entityA) : null,
+      entityB: entityB ? displayEntity(entityB) : null,
       message: blockingSignal.message,
       policyNote: blockingSignal.label,
       suggestion: "Try a source-backed product, software, place, education, career, finance concept, fitness concept, or method comparison.",
@@ -1143,8 +1579,8 @@ export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
       canStart: true,
       safetyLevel: definition.safetyLevel,
       confidence: Math.min(confidence, 0.55),
-      entityA: entityA ? titleCase(entityA) : null,
-      entityB: entityB ? titleCase(entityB) : null,
+      entityA: entityA ? displayEntity(entityA) : null,
+      entityB: entityB ? displayEntity(entityB) : null,
       message: "SideBy will try to extract comparable options from your query.",
       suggestion: suggestionFor(category, entityA),
       disclaimer: definition.disclaimer,
@@ -1170,11 +1606,11 @@ export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
       canStart: false,
       safetyLevel: definition.safetyLevel,
       confidence: 0.95,
-      entityA: titleCase(entityA),
-      entityB: titleCase(entityB),
+      entityA: displayEntity(entityA),
+      entityB: displayEntity(entityB),
       resolvedEntity: titleCase(resolvedDuplicate),
       message: "Both sides look like the same option. Choose two distinct things to compare, or add a qualifier like version, plan, region, or use case.",
-      suggestion: `${titleCase(entityA)} vs another option for your use case`,
+      suggestion: `${displayEntity(entityA)} vs another option for your use case`,
       disclaimer: definition.disclaimer,
       sourceRequirements: definition.sourceRequirements,
       signals: [],
@@ -1194,10 +1630,10 @@ export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
       canStart: true,
       safetyLevel: definition.safetyLevel,
       confidence: Math.min(confidence, 0.52),
-      entityA: titleCase(entityA),
-      entityB: titleCase(entityB),
-      message: `Ready to compare ${titleCase(entityA)} and ${titleCase(entityB)}. Add "for ..." for a sharper verdict.`,
-      suggestion: `${titleCase(entityA)} vs ${titleCase(entityB)} for a buying, work, study, or planning decision`,
+      entityA: displayEntity(entityA),
+      entityB: displayEntity(entityB),
+      message: `Ready to compare ${displayEntity(entityA)} and ${displayEntity(entityB)}. Add "for ..." for a sharper verdict.`,
+      suggestion: `${displayEntity(entityA)} vs ${displayEntity(entityB)} for a buying, work, study, or planning decision`,
       disclaimer: definition.disclaimer,
       sourceRequirements: definition.sourceRequirements,
       signals,
@@ -1215,12 +1651,12 @@ export const analyzeComparisonQuery = (rawQuery: string): ComparisonIntent => {
     canStart: true,
     safetyLevel: definition.safetyLevel,
     confidence: finalConfidence,
-    entityA: titleCase(entityA),
-    entityB: titleCase(entityB),
+    entityA: displayEntity(entityA),
+    entityB: displayEntity(entityB),
     message: hasContext
-      ? `Ready to compare ${titleCase(entityA)} and ${titleCase(entityB)} as ${definition.label.toLowerCase()}.`
+      ? `Ready to compare ${displayEntity(entityA)} and ${displayEntity(entityB)} as ${definition.label.toLowerCase()}.`
       : `Ready as ${definition.label.toLowerCase()}. Add "for ..." if you want a sharper verdict.`,
-    suggestion: hasContext ? undefined : `${titleCase(entityA)} vs ${titleCase(entityB)} for your use case`,
+    suggestion: hasContext ? undefined : `${displayEntity(entityA)} vs ${displayEntity(entityB)} for your use case`,
     disclaimer: definition.disclaimer,
     sourceRequirements: definition.sourceRequirements,
     signals,

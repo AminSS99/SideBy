@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../_lib/auth.js", () => ({ requireAuth: vi.fn() }));
+vi.mock("../../_lib/db-auth.js", () => ({ ensureUserRow: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../../_lib/push.js", () => ({ isPushConfigured: vi.fn(), upsertSubscription: vi.fn(), validateSubscriptionInput: vi.fn() }));
 vi.mock("../../../src/db/index.js", () => ({ createDbClient: vi.fn() }));
 

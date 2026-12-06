@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { normalizePublicPath, publicPages } from "@/config/seo";
 
 /**
  * usePageTitle
@@ -8,7 +9,9 @@ import { useEffect } from "react";
 export const usePageTitle = (title: string) => {
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = title ? `${title} · SideBy` : "SideBy";
+    // Keep public page titles consistent with the HTML served to crawlers.
+    const metadata = publicPages[normalizePublicPath(window.location.pathname)];
+    document.title = metadata?.title ?? (title ? `${title} · SideBy` : "SideBy");
     return () => {
       document.title = previousTitle;
     };

@@ -34,6 +34,7 @@ import { ComparisonComposer } from "@/components/ComparisonComposer";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
 import { formatDateTime, statusLabel, useI18n, type Lang, type MessageKey } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 
 type ComparisonStatus = "running" | "completed" | "failed";
 type ComparisonVisibility = "private" | "team" | "public";
@@ -83,9 +84,11 @@ type ComparisonJob = {
 
 type FilterKey = "all" | "favorites" | ComparisonStatus | ComparisonVisibility;
 
-const examples = SUPPORTED_COMPARISON_CATEGORIES
-  .flatMap((category) => category.examples.slice(0, 1))
-  .slice(0, 6);
+// One example from a spread of everyday categories, not just the tech ones.
+const EXAMPLE_CATEGORY_ORDER = ["product", "sports", "food_drink", "software", "entertainment_media", "place"];
+const examples = EXAMPLE_CATEGORY_ORDER
+  .map((id) => SUPPORTED_COMPARISON_CATEGORIES.find((category) => category.id === id)?.examples[0])
+  .filter((example): example is string => Boolean(example));
 
 const filters: Array<{ key: FilterKey; label: MessageKey }> = [
   { key: "all", label: "cmp.filter.all" },
@@ -442,7 +445,7 @@ const ComparisonsPage = () => {
       });
       if (creationError instanceof ApiError && creationError.status === 429) {
         toast.error(t("cmp.toast.limit"), {
-          description: creationError.message || t("cmp.toast.limitTry"),
+          description: localizeServerMessage(t, creationError.message) || t("cmp.toast.limitTry"),
         });
       } else if (creationError instanceof ApiError && creationError.status === 422) {
         toast.error(t("cmp.toast.shape"), {

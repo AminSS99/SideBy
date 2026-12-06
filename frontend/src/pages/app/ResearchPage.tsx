@@ -92,6 +92,8 @@ const ResearchPage = () => {
       if (error instanceof ApiError && error.status === 429) {
         setLimitReached(true);
         setRemaining(0);
+        // The shared daily limit is not the user's own quota: tell them when it resets.
+        if (error.code === "DAILY_LIMIT_REACHED") toast.error(localizeServerMessage(t, error.message));
       } else {
         const rawMsg = error instanceof ApiError ? error.message : describeApiFailure(error);
         toast.error(localizeServerMessage(t, rawMsg));

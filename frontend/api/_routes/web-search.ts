@@ -18,7 +18,7 @@ import { searchTavily } from "../_lib/search.js";
 import { logger } from "../_lib/log.js";
 import { sendJson } from "../_lib/sideby.js";
 import { captureServerEvent } from "../_lib/analytics.js";
-import { sendAtCapacityResponse } from "../_lib/route-guard.js";
+import { sendGlobalBudgetResponse } from "../_lib/route-guard.js";
 
 export const config = {
   runtime: "nodejs",
@@ -62,7 +62,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     const globalBudget = await checkGlobalDailyBudget("web-searches", globalCap);
     if (!globalBudget.allowed) {
       await refundUsage("user", auth.userId, "webSearch");
-      return sendAtCapacityResponse(response, globalBudget.resetAt);
+      return sendGlobalBudgetResponse(response, globalBudget);
     }
 
     captureServerEvent(auth.userId, "web_search_performed", { remaining: limit.remaining });

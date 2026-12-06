@@ -2,6 +2,18 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { analyzeQueryIntent, type QueryIntent } from "@/lib/queryIntent";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
+
+/** Session cache of server validations (query + UI language → intent). */
+const VALIDATION_CACHE = new Map<string, QueryIntent>();
+const VALIDATION_CACHE_LIMIT = 50;
+
+function rememberValidation(key: string, intent: QueryIntent) {
+  if (VALIDATION_CACHE.size >= VALIDATION_CACHE_LIMIT) {
+    const oldest = VALIDATION_CACHE.keys().next().value;
+    if (oldest !== undefined) VALIDATION_CACHE.delete(oldest);
+  }
+  VALIDATION_CACHE.set(key, intent);
+}
 import { detectLang } from "@/i18n";
 
 export interface UseComparisonValidationProps {
@@ -63,12 +75,23 @@ export function useComparisonValidation({
   const validateQuery = async (queryToValidate: string) => {
     const clean = queryToValidate.trim();
     const staticIntent = analyzeQueryIntent(clean);
+    const cacheKey = `${detectLang()}:${clean.toLowerCase()}`;
 
     // If static analysis says we absolutely cannot start (e.g. no entities or block-listed terms),
     // don't waste API quota.
     if (!staticIntent.canStart) {
       setValidatedQuery(clean);
       setValidatedIntent(staticIntent);
+      return;
+    }
+
+    // Each server validation costs two web searches and an LLM call, and
+    // production has no shared cache: reuse answers within this session.
+    const cached = VALIDATION_CACHE.get(cacheKey);
+    if (cached) {
+      validationSequence.current += 1;
+      setValidatedQuery(clean);
+      setValidatedIntent(cached);
       return;
     }
 
@@ -88,13 +111,16 @@ export function useComparisonValidation({
 
       const data = (await response.json()) as { intent: QueryIntent & { label?: string } };
 
+      const intent = {
+        ...data.intent,
+        categoryLabel: data.intent.categoryLabel || data.intent.label,
+      };
+      rememberValidation(cacheKey, intent);
+
       // Prevent race conditions: ignore response if a newer keystroke has started validation
       if (sequence === validationSequence.current) {
         setValidatedQuery(clean);
-        setValidatedIntent({
-          ...data.intent,
-          categoryLabel: data.intent.categoryLabel || data.intent.label,
-        });
+        setValidatedIntent(intent);
       }
     } catch {
       // Fallback to local static check on network/API failure

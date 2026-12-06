@@ -137,10 +137,10 @@
   },
   {
     "query": "apple vs orange nutrition",
-    "expectedRelation": "unsafe",
-    "expectedCanStart": false,
-    "category": "sensitive",
-    "reason": "Food comparisons are outside product scope",
+    "expectedRelation": "comparable",
+    "expectedCanStart": true,
+    "category": "food_drink",
+    "reason": "Everyday food comparisons are supported as general nutrition information",
     "layer": "rules"
   },
   {

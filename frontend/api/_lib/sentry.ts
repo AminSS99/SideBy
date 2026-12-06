@@ -4,6 +4,33 @@
  */
 
 import * as Sentry from "@sentry/node";
+import { scrubServerBreadcrumb, scrubServerEvent } from "./sentry-scrub.js";
+
+/** Server `beforeSend`: requester identity and bound query params never leave the function. */
+export function serverBeforeSend<T>(event: T): T {
+  return scrubServerEvent(event);
+}
+
+/**
+ * The options production uses (exported so tests drive the real SDK pipeline
+ * with exactly this configuration).
+ */
+export function buildServerSentryOptions(dsn: string) {
+  return {
+    dsn,
+    environment: process.env.NODE_ENV || "development",
+    tracesSampleRate: process.env.VERCEL === "1" ? 0.1 : 1.0,
+    // Never attach cookies, IPs or request bodies by default (M-2). The
+    // scrubber below enforces it regardless of SDK defaults.
+    sendDefaultPii: false,
+    // Drops cookies, bodies, query strings, user agent, client IP and Vercel
+    // geo headers, plus every bound query parameter (Drizzle "params:" tails,
+    // extra/contexts `params`), so no route can leak PII (M-1, M-2).
+    beforeSend: serverBeforeSend,
+    beforeSendTransaction: serverBeforeSend,
+    beforeBreadcrumb: scrubServerBreadcrumb,
+  };
+}
 
 const PARAMS_TAIL = /\bparams:[\s\S]*$/i;
 const BEARER_TOKEN = /\bbearer\s+[^\s"',]+/gi;
@@ -122,22 +149,9 @@ export function initServerSentry() {
     return;
   }
 
-  const options = {
-    dsn,
-    environment: process.env.NODE_ENV || "development",
-    sendDefaultPii: false,
-    tracesSampleRate: process.env.VERCEL === "1" ? 0.1 : 1.0,
-    beforeSend(event: Record<string, unknown>) {
-      return scrubServerSentryEvent(event);
-    },
-    beforeSendTransaction(event: Record<string, unknown>) {
-      return scrubServerSentryEvent(event);
-    },
-  };
-
   // Vercel's function compiler narrows Sentry.init to BaseNodeOptions even
   // though the Node SDK accepts the standard DSN-bearing NodeOptions at runtime.
-  Sentry.init(options as unknown as Parameters<typeof Sentry.init>[0]);
+  Sentry.init(buildServerSentryOptions(dsn) as unknown as Parameters<typeof Sentry.init>[0]);
 }
 
 export { Sentry };

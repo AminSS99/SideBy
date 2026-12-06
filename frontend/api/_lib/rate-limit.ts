@@ -12,11 +12,17 @@ import { configuredQuota, dailyLimitFor, monthlyLimitFor } from "./plan-limits.j
 export { configuredQuota };
 
 export function getGlobalComparisonsDailyCap(): number {
-  return configuredQuota("GLOBAL_COMPARISONS_PER_DAY", 1500);
+  // Hard ceiling on research spend across all users (each job is capped at
+  // MAX_JOB_COST_USD). Raise via env when paid usage grows.
+  return configuredQuota("GLOBAL_COMPARISONS_PER_DAY", 200);
 }
 
 export function getGlobalWebSearchesDailyCap(): number {
-  return configuredQuota("GLOBAL_WEB_SEARCHES_PER_DAY", 1000);
+  return configuredQuota("GLOBAL_WEB_SEARCHES_PER_DAY", 200);
+}
+
+export function getGlobalChatDailyCap(): number {
+  return configuredQuota("GLOBAL_CHAT_PER_DAY", 1000);
 }
 
 const runtimeStore = getRuntimeStoreKind();
@@ -390,6 +396,8 @@ export function formatLimitError(result: RateLimitResult): string {
 export interface GlobalDailyBudgetResult {
   allowed: boolean;
   resetAt: number;
+  /** Why work was blocked: a spent cap (expected, 429) or no counter store (outage, 503). */
+  reason?: "daily_cap" | "store_unavailable";
 }
 
 export async function checkGlobalDailyBudget(
@@ -402,7 +410,7 @@ export async function checkGlobalDailyBudget(
 
   if (cap <= 0) {
     logger.warn("Global daily budget exhausted (cap <= 0)", { name, cap });
-    return { allowed: false, resetAt };
+    return { allowed: false, resetAt, reason: "daily_cap" };
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -413,7 +421,7 @@ export async function checkGlobalDailyBudget(
     const current = await redisIncrement(key, 1, ttl);
     if (current > cap) {
       logger.warn("Global daily budget exceeded", { name, current, cap });
-      return { allowed: false, resetAt };
+      return { allowed: false, resetAt, reason: "daily_cap" };
     }
     return { allowed: true, resetAt };
   } catch (error) {
@@ -422,6 +430,6 @@ export async function checkGlobalDailyBudget(
       cap,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { allowed: false, resetAt: Date.now() + 60000 };
+    return { allowed: false, resetAt: Date.now() + 60000, reason: "store_unavailable" };
   }
 }

@@ -115,7 +115,7 @@ describe("Global Circuit Breaker for Comparisons", () => {
       expect(state.counts.get(`usage:global:comparisons:${today}`)).toBe(1);
     });
 
-    it("blocks at cap with 503 + Retry-After and AT_CAPACITY JSON, without charging user quota", async () => {
+    it("blocks at the daily cap with 429 + Retry-After and DAILY_LIMIT_REACHED JSON, without charging user quota", async () => {
       // Consume the global cap of 2
       await callComparison({ query: "item 1 vs item 2" });
       await callComparison({ query: "item 3 vs item 4" });
@@ -128,11 +128,11 @@ describe("Global Circuit Breaker for Comparisons", () => {
       state.userId = "user_2";
       const res = await callComparison({ query: "item 5 vs item 6" });
 
-      expect(res.statusCode).toBe(503);
+      expect(res.statusCode).toBe(429);
       expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
       expect(res.body).toEqual({
-        error: "SideBy is at capacity right now. Please try again later.",
-        code: "AT_CAPACITY",
+        error: "SideBy has reached today's usage limit. Please try again tomorrow.",
+        code: "DAILY_LIMIT_REACHED",
       });
 
       // Crucial: createComparisonJob must NOT be called for rejected request
@@ -149,10 +149,10 @@ describe("Global Circuit Breaker for Comparisons", () => {
       state.counts.set(`usage:global:comparisons:${today}`, 2);
 
       const res = await callComparison({ query: "item 1 vs item 2" });
-      expect(res.statusCode).toBe(503);
+      expect(res.statusCode).toBe(429);
       expect(res.body).toEqual({
-        error: "SideBy is at capacity right now. Please try again later.",
-        code: "AT_CAPACITY",
+        error: "SideBy has reached today's usage limit. Please try again tomorrow.",
+        code: "DAILY_LIMIT_REACHED",
       });
       expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
       expect(deps.createComparisonJob).not.toHaveBeenCalled();
@@ -181,18 +181,18 @@ describe("Global Circuit Breaker for Comparisons", () => {
       expect(state.counts.get(`usage:global:comparisons:${today}`)).toBe(1);
     });
 
-    it("blocks API-key requests at cap with 503 + Retry-After and refunds user quota", async () => {
+    it("blocks API-key requests at the daily cap with 429 + Retry-After and refunds user quota", async () => {
       const today = new Date().toISOString().slice(0, 10);
       state.counts.set(`usage:global:comparisons:${today}`, 2);
 
       state.userId = "api_user_2";
       const res = await callV1Comparison({ query: "item 1 vs item 2" });
 
-      expect(res.statusCode).toBe(503);
+      expect(res.statusCode).toBe(429);
       expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
       expect(res.body).toEqual({
-        error: "SideBy is at capacity right now. Please try again later.",
-        code: "AT_CAPACITY",
+        error: "SideBy has reached today's usage limit. Please try again tomorrow.",
+        code: "DAILY_LIMIT_REACHED",
       });
       expect(deps.createComparisonJob).not.toHaveBeenCalled();
       // Quota refunded

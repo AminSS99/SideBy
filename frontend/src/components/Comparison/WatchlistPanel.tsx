@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import type { ComparisonData } from "./types";
 import { panelClass } from "./constants";
 import { formatDateTime, statusLabel, useI18n, type MessageKey } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 
 const AGENT_SIGNALS: readonly { icon: typeof Sparkles; titleKey: MessageKey; textKey: MessageKey }[] = [
   {
@@ -118,7 +119,7 @@ export const WatchlistPanel = ({
       toast.success(t("dw.watch.toast.created"));
       void fetchWatchlist();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("dw.watch.err.subscribe"));
+      toast.error(err instanceof Error ? localizeServerMessage(t, err.message) : t("dw.watch.err.subscribe"));
     } finally {
       setIsSubmitting(false);
     }

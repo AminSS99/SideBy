@@ -3,12 +3,11 @@ import { brand } from "@/config/brand";
 import { AlertTriangle, RotateCcw, Home, WifiOff, RefreshCw } from "@/components/icons";
 import { Link } from "react-router-dom";
 import { pwaUpdates } from "@/lib/pwa/register";
+import { isChunkLoadError, tryChunkRecoveryReload } from "@/lib/chunk-recovery";
 import {
   CHUNK_RELOAD_GUARD_KEY,
   reloadPage,
-  safeSessionGet,
   safeSessionRemove,
-  safeSessionSet,
 } from "@/lib/safe-storage";
 
 interface Props {
@@ -49,12 +48,9 @@ class GlobalErrorBoundary extends Component<Props, State> {
   }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
-    const message = (error?.message || "").toLowerCase();
-    const isChunk =
-      message.includes("failed to fetch dynamically imported module") ||
-      message.includes("error loading dynamically imported module") ||
-      message.includes("dynamically imported module") ||
-      error?.name === "ChunkLoadError";
+    // Includes Safari's "Importing a module script failed" and Vite's
+    // "Unable to preload CSS", which the old check missed (SIDEBY-C, -8).
+    const isChunk = isChunkLoadError(error);
 
     const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
@@ -81,20 +77,9 @@ class GlobalErrorBoundary extends Component<Props, State> {
     // The guard write itself must succeed first: if blocked storage drops the
     // guard, the next page load would have no record of this attempt and could
     // reload again, so automatic recovery stays disabled in that case.
-    if (this.state.isChunkLoadError && typeof window !== "undefined" && navigator.onLine) {
-      const attempted = safeSessionGet(CHUNK_RELOAD_GUARD_KEY);
-      if (!attempted) {
-        const guardPersisted = safeSessionSet(CHUNK_RELOAD_GUARD_KEY, "true");
-        if (!guardPersisted) {
-          return;
-        }
-        // Preserve active user drafts before reloading due to chunk mismatch
-        const saveResult = pwaUpdates.saveAllDrafts();
-        if (saveResult.ok || !pwaUpdates.isDirty()) {
-          reloadPage();
-          return;
-        }
-      }
+    // A recovered stale chunk is expected after a deploy: reload, don't report.
+    if (this.state.isChunkLoadError && tryChunkRecoveryReload()) {
+      return;
     }
 
     // Report to Sentry if available

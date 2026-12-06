@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import { parse as parseCsv } from "csv-parse/sync";
-import { PDFParse } from "pdf-parse";
+import { loadPdfParse } from "./pdf-runtime.js";
 import { serverEnv } from "./env.js";
 
 export const KNOWLEDGE_ALLOWED_EXTENSIONS = [".pdf", ".txt", ".csv"] as const;
@@ -26,6 +26,17 @@ export class KnowledgeProcessingError extends Error {
 }
 
 export type KnowledgeFileKind = "pdf" | "txt" | "csv";
+
+/**
+ * Upper bound on parsed PDF pages. Uploads are capped at 25 MB and the import
+ * function at 300 s; text PDFs are typically well under 100 KB per page, so
+ * real documents fit, while a tiny file that declares thousands of pages
+ * cannot pin the function. Checked before any page is parsed.
+ */
+export const MAX_PDF_PAGES = 200;
+
+/** pdf.js options for untrusted uploads: never compile font programs with eval/new Function. */
+export const PDF_LOAD_OPTIONS = { isEvalSupported: false } as const;
 
 export interface KnowledgeFileInfo {
   filename: string;
@@ -110,8 +121,17 @@ export async function extractTextFromKnowledgeFile(
     return extractCsvText(buffer);
   }
 
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  // Loaded lazily: listing documents or parsing TXT/CSV must never load pdfjs.
+  const { PDFParse } = await loadPdfParse();
+  const parser = new PDFParse({ data: new Uint8Array(buffer), ...PDF_LOAD_OPTIONS });
   try {
+    const { total } = await parser.getInfo();
+    if (!Number.isFinite(total) || total > MAX_PDF_PAGES) {
+      throw new KnowledgeProcessingError(
+        `PDF has too many pages. Upload a PDF with at most ${MAX_PDF_PAGES} pages, or split it into smaller files.`,
+        422,
+      );
+    }
     const result = await parser.getText();
     const text = normalizeExtractedText(result.text || "");
     if (text.length < 40) {

@@ -86,8 +86,8 @@ export const en = {
   "ins.research.tryQuery": "Try a research query",
   "ins.research.starter1": "Neon vs Supabase pricing 2026",
   "ins.research.starter2": "Cursor vs Windsurf enterprise security",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers cold start",
-  "ins.research.starter4": "Linear vs Jira API rate limits",
+  "ins.research.starter3": "Real Madrid vs Barcelona form this season",
+  "ins.research.starter4": "Oat milk vs almond milk nutrition",
 
   "ins.eco.kicker": "Snap workspace",
   "ins.eco.bannerTitle": "Your first comparison is complete.",
@@ -237,8 +237,8 @@ export const az: Record<Keys, string> = {
   "ins.research.tryQuery": "Tədqiqat sorğusu sınayın",
   "ins.research.starter1": "Neon vs Supabase qiymətləri 2026",
   "ins.research.starter2": "Cursor vs Windsurf korporativ təhlükəsizlik",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers soyuq başlanğıc",
-  "ins.research.starter4": "Linear vs Jira API limitləri",
+  "ins.research.starter3": "Real Madrid vs Barcelona bu mövsümün forması",
+  "ins.research.starter4": "Yulaf südü vs badam südü qida dəyəri",
 
   "ins.eco.kicker": "Snap iş sahəsi",
   "ins.eco.bannerTitle": "İlk müqayisəniz tamamlandı.",
@@ -386,8 +386,8 @@ export const ru: Record<Keys, string> = {
   "ins.research.tryQuery": "Попробуйте запрос",
   "ins.research.starter1": "Neon vs Supabase цены 2026",
   "ins.research.starter2": "Cursor vs Windsurf корпоративная безопасность",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers холодный старт",
-  "ins.research.starter4": "Linear vs Jira лимиты API",
+  "ins.research.starter3": "Реал Мадрид vs Барселона форма в этом сезоне",
+  "ins.research.starter4": "Овсяное молоко vs миндальное молоко пищевая ценность",
 
   "ins.eco.kicker": "Рабочая область Snap",
   "ins.eco.bannerTitle": "Ваше первое сравнение завершено.",

@@ -11,6 +11,10 @@ let pgSql: ReturnType<typeof neon> | null = null;
 let pgStoreReady: Promise<void> | null = null;
 let redisWarned = false;
 
+/** Upstash pay-as-you-go guards (see redisSet). */
+const MAX_CACHED_VALUE_BYTES = 256 * 1024;
+const MAX_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
 export type RedisLock = {
   key: string;
   token: string;
@@ -40,36 +44,18 @@ function getPgSql() {
   return pgSql;
 }
 
-export const MAX_CACHED_VALUE_BYTES = 256 * 1024;
-export const MAX_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
-
-const INCREMENT_WITH_TTL_SCRIPT = `
-  local v = redis.call("incrby", KEYS[1], ARGV[1])
-  if tonumber(ARGV[2]) > 0 and redis.call("ttl", KEYS[1]) < 0 then
-    redis.call("expire", KEYS[1], ARGV[2])
-  end
-  return v
-`;
-
 async function ensurePgStore() {
   const sql = getPgSql();
   if (!sql) return false;
 
-  if (!pgStoreReady) {
-    pgStoreReady = sql`
-      create table if not exists sideby_runtime_kv (
-        key text primary key,
-        value jsonb not null,
-        expires_at timestamptz,
-        updated_at timestamptz not null default now()
-      )
-    `
-      .then(() => undefined)
-      .catch((error) => {
-        pgStoreReady = null;
-        throw error;
-      });
-  }
+  pgStoreReady ??= sql`
+    create table if not exists sideby_runtime_kv (
+      key text primary key,
+      value jsonb not null,
+      expires_at timestamptz,
+      updated_at timestamptz not null default now()
+    )
+  `.then(() => undefined);
 
   await pgStoreReady;
   return true;
@@ -145,13 +131,6 @@ export async function redisSet<T>(
   value: T,
   ttlSeconds = 3600,
 ): Promise<void> {
-  const effectiveTtl = Math.max(1, Math.min(Math.floor(ttlSeconds), MAX_CACHE_TTL_SECONDS));
-  const serialized = JSON.stringify(value ?? null) ?? "null";
-  if (Buffer.byteLength(serialized, "utf8") > MAX_CACHED_VALUE_BYTES) {
-    console.warn(`Skipping oversized cache write for key ${key}`);
-    return;
-  }
-
   const redis = getRedis();
   if (!redis) {
     if (!(await ensurePgStore())) return;
@@ -159,13 +138,18 @@ export async function redisSet<T>(
     if (!sql) return;
     await sql`
       insert into sideby_runtime_kv (key, value, expires_at, updated_at)
-      values (${key}, ${serialized}::jsonb, now() + (${effectiveTtl} * interval '1 second'), now())
+      values (${key}, ${JSON.stringify(value)}::jsonb, now() + (${ttlSeconds} * interval '1 second'), now())
       on conflict (key)
       do update set value = excluded.value, expires_at = excluded.expires_at, updated_at = now()
     `;
     return;
   }
-  await redis.set(key, value, { ex: effectiveTtl });
+  // Pay-as-you-go guard: Upstash bills storage and bandwidth, so never park
+  // large blobs or keep cache entries for weeks. Oversized values are simply
+  // not cached (callers already treat a cache miss as normal).
+  const serialized = JSON.stringify(value);
+  if (serialized.length > MAX_CACHED_VALUE_BYTES) return;
+  await redis.set(key, serialized, { ex: Math.min(Math.max(1, ttlSeconds), MAX_CACHE_TTL_SECONDS) });
 }
 
 export async function redisDel(key: string): Promise<void> {
@@ -370,9 +354,22 @@ export async function redisIncrement(
     const typedRows = rows as Array<{ value: number | string }>;
     return Number(typedRows[0]?.value ?? amount);
   }
-  if (ttlSeconds && ttlSeconds > 0) {
-    const result = await redis.eval(INCREMENT_WITH_TTL_SCRIPT, [key], [amount, Math.floor(ttlSeconds)]);
-    return Number(result ?? amount);
+  if (!ttlSeconds || ttlSeconds <= 0) {
+    return redis.incrby(key, amount);
   }
-  return await redis.incrby(key, amount);
+  // One atomic round trip: increment, then (re)apply the window TTL whenever
+  // the key has none. A separate INCRBY + EXPIRE could leave a counter with no
+  // TTL if the EXPIRE failed, which turned a daily/minute window into a
+  // permanent block; this also repairs counters already stuck that way.
+  const value = await redis.eval(INCREMENT_WITH_TTL_SCRIPT, [key], [amount, Math.ceil(ttlSeconds)]);
+  return Number(value);
 }
+
+/** KEYS[1]=counter, ARGV[1]=amount, ARGV[2]=ttl seconds. TTL is -1 when unset. */
+export const INCREMENT_WITH_TTL_SCRIPT = `
+local value = redis.call("INCRBY", KEYS[1], ARGV[1])
+if redis.call("TTL", KEYS[1]) < 0 then
+  redis.call("EXPIRE", KEYS[1], ARGV[2])
+end
+return value
+`;

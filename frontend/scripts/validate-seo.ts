@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalOrigin, publicPages } from "../src/config/seo.js";
 import { sideByManifest } from "../src/lib/pwa/manifest.js";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,6 +45,9 @@ for (const entry of urls) {
   const loc = entry.match(/<loc>(.*?)<\/loc>/)?.[1];
   const lastmod = entry.match(/<lastmod>(.*?)<\/lastmod>/)?.[1];
   if (!loc || !loc.startsWith("https://")) fail(`invalid <loc>: ${loc ?? "missing"}`);
+  const parsed = new URL(loc);
+  if (parsed.origin !== canonicalOrigin || parsed.search || parsed.hash || parsed.username || parsed.password) fail(`noncanonical URL: ${loc}`);
+  if (!publicPages[parsed.pathname] && !parsed.pathname.startsWith("/compare/")) fail(`unexpected public URL: ${loc}`);
   if (seen.has(loc)) fail(`duplicate URL: ${loc}`);
   seen.add(loc);
   if (!lastmod || Number.isNaN(Date.parse(lastmod))) {

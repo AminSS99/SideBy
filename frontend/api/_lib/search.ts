@@ -7,6 +7,7 @@ import { redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
 import { transliterate } from "../../src/lib/text.js";
 import {
+  extractDomain,
   getComparisonCategoryDefinition,
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
@@ -260,6 +261,7 @@ export async function searchEntitySources(
   category: ComparisonCategory = "general_research",
   beforeRequest?: () => void | Promise<void>,
 ): Promise<SearchResult[]> {
+  const domain = extractDomain(entityName);
   const queries = buildEntitySearchQueries(entityName, context, category);
 
   const allResults: SearchResult[] = [];
@@ -282,6 +284,11 @@ export async function searchEntitySources(
       });
     }
   }));
+
+  // Brand-new websites are often not indexed yet: still read the homepage.
+  if (domain && !allResults.some((result) => hostMatches(result.url, domain))) {
+    allResults.push({ title: domain, url: `https://${domain}/`, content: `Homepage of ${domain}.`, score: 0.5 });
+  }
 
   const ranked = allResults.sort((a, b) => sourcePriority(entityName, b, category) - sourcePriority(entityName, a, category));
   if (category !== "ai_tool") return ranked.slice(0, 8);
@@ -315,6 +322,15 @@ export function buildEntitySearchQueries(entityName: string, context?: string, c
       `${quotedEntity} ${scopedContext} official pricing model card privacy limits`.trim(),
     ];
   }
+  const domain = extractDomain(entityName);
+  if (domain) {
+    return [
+      `site:${domain}`,
+      `site:${domain} pricing features about`,
+      `"${domain}" ${scopedContext} what is it`.trim(),
+      `"${domain.split(".")[0]}" ${domain} review OR launch`,
+    ];
+  }
   const definition = getComparisonCategoryDefinition(category);
   const queryAngles = definition.searchAngles.length > 0
     ? definition.searchAngles.slice(0, 4)
@@ -328,6 +344,15 @@ export function isPrimaryAiBenchmarkUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === "https:" && BENCHMARK_DOMAINS.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+  } catch {
+    return false;
+  }
+}
+
+function hostMatches(url: string, domain: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    return host === domain || host.endsWith(`.${domain}`);
   } catch {
     return false;
   }
@@ -347,6 +372,8 @@ function sourcePriority(
   if (category === "ai_tool" && isPrimaryAiBenchmarkUrl(result.url)) priority += 7;
 
   if (hints.some((domain) => url.includes(domain))) priority += 5;
+  const entityDomain = extractDomain(entityName);
+  if (entityDomain && hostMatches(result.url, entityDomain)) priority += 6;
   if (title.includes(entityName.toLowerCase())) priority += 1;
   if (/\/(docs?|documentation|pricing|features|security|trust|compliance|status)\b/.test(url)) priority += 1.5;
   if (/\.(gov|edu)\b/.test(url)) priority += category === "place" || category === "finance_info" || category === "health_fitness" || category === "politics_policy" ? 3 : 1;

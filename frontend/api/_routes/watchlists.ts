@@ -8,7 +8,7 @@ import { assertNoLikelySecrets } from "../_lib/secret-scan.js";
 import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap } from "../_lib/rate-limit.js";
 import { createDbClient } from "../../src/db/index.js";
 import { watchlists } from "../../src/db/schema.js";
-import { sendAtCapacityResponse, withRateLimit } from "../_lib/route-guard.js";
+import { sendGlobalBudgetResponse, withRateLimit } from "../_lib/route-guard.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export const config = {
@@ -81,7 +81,7 @@ export default async function handler(
         } else {
           const globalBudget = await checkGlobalDailyBudget("comparisons", getGlobalComparisonsDailyCap());
           if (!globalBudget.allowed) {
-            return sendAtCapacityResponse(response, globalBudget.resetAt);
+            return sendGlobalBudgetResponse(response, globalBudget);
           }
           // Each watchlist owns a dedicated comparison row
           const job = await createComparisonJob({

@@ -265,6 +265,16 @@ export async function canMutateComparison(
 
 // ─── User Sync ──────────────────────────────────────────────────────────────
 
+/**
+ * Make sure a `users` row exists for an authenticated Clerk user. Tables such
+ * as consent_records reference users(id), but the Clerk webhook that creates
+ * the row can arrive after a brand-new user's first request. Never overwrites
+ * profile fields the webhook already wrote.
+ */
+export async function ensureUserRow(db: DbClient, userId: string): Promise<void> {
+  await db.insert(users).values({ id: userId }).onConflictDoNothing({ target: users.id });
+}
+
 export async function upsertUser(
   db: DbClient,
   payload: {

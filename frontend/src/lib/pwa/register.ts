@@ -67,9 +67,42 @@ function getSessionStorage(): Storage | null {
   }
 }
 
+type ServiceWorkerNavigator = { serviceWorker?: { register?: unknown } };
+
+/**
+ * True when navigator.serviceWorker.register is the browser's own function.
+ * Extensions, privacy tools, and headless automation sometimes replace it
+ * with a script wrapper that rejects ("Rejected", SIDEBY-D) or resolves
+ * without a registration (workbox then reads `.waiting` of undefined,
+ * SIDEBY-A). Those environments can never run our worker, so we skip them.
+ */
+export function hasNativeServiceWorkerRegister(nav: ServiceWorkerNavigator | undefined = typeof navigator === "undefined" ? undefined : navigator): boolean {
+  const register = nav?.serviceWorker?.register;
+  if (typeof register !== "function") return false;
+  try {
+    return /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(register));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Registration failures caused by the environment rather than our worker:
+ * a non-native register() replacement, its bare "Rejected" error, or the
+ * TypeError workbox throws when register() resolved with no registration.
+ */
+export function shouldReportRegistrationError(error: unknown, nav?: ServiceWorkerNavigator): boolean {
+  if (!hasNativeServiceWorkerRegister(nav)) return false;
+  const message = error instanceof Error ? error.message : String(error);
+  if (/^Rejected$/i.test(message.trim())) return false;
+  if (error instanceof TypeError && /reading 'waiting'|\.waiting\b/.test(message)) return false;
+  return true;
+}
+
 function reportRegistrationError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   console.warn("Service worker registration failed; continuing without offline support:", message);
+  if (!shouldReportRegistrationError(error)) return;
   // Observable through the existing error-tracking path without PII.
   import("@sentry/react")
     .then((Sentry) => {
@@ -492,6 +525,12 @@ if (typeof window !== "undefined") {
 export async function initServiceWorker(): Promise<void> {
   if (typeof window === "undefined" || !import.meta.env.PROD) return;
   if (!("serviceWorker" in navigator)) return;
+  // A replaced register() cannot install our worker; registering through it
+  // only produced environment errors (SIDEBY-A, SIDEBY-D). Run without offline support.
+  if (!hasNativeServiceWorkerRegister()) {
+    console.warn("Service worker registration skipped: navigator.serviceWorker.register is not the browser's own.");
+    return;
+  }
 
   try {
     pwaUpdates.updateServiceWorker = registerSW({

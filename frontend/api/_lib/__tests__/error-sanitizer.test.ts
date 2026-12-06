@@ -37,3 +37,24 @@ describe("sanitizeErrorPayload", () => {
     expect(sanitizeErrorPayload({ error: "insert into x values" }, 400)).toEqual({ error: "insert into x values" });
   });
 });
+
+describe("sanitizeErrorPayload console log (no params in Vercel logs)", () => {
+  it("logs SQL, code and constraint but never bound params, IPs, user agents or user ids", () => {
+    vi.restoreAllMocks();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const message = 'Failed query: insert into "consent_records" ("clerk_user_id", "ip_address", "user_agent") values ($1, $2, $3)\n'
+      + "params: user_2pIIcLeRkId,203.0.113.77,Mozilla/5.0 (PII-Agent; Private Device 7)";
+    sanitizeErrorPayload({ error: message, code: "DB_ERROR" }, 500);
+    sanitizeErrorPayload({ error: "x".repeat(301) + ' violates foreign key constraint "consent_records_clerk_user_id_fkey" Key (clerk_user_id)=(user_2pIIcLeRkId) is not present' }, 500);
+    sanitizeErrorPayload({ error: "Authorization failed for Bearer sk_live_secret123" }, 502);
+    const logged = spy.mock.calls.map((call) => call.join(" ")).join("\n");
+    spy.mockRestore();
+    for (const secret of ["params", "user_2pIIcLeRkId", "203.0.113.77", "PII-Agent", "sk_live_secret123"]) {
+      expect(logged).not.toContain(secret);
+    }
+    expect(logged).toContain('insert into \\"consent_records\\"');
+    expect(logged).toContain('"code":"DB_ERROR"');
+    expect(logged).toContain("consent_records_clerk_user_id_fkey");
+    expect(logged).toContain("Key (clerk_user_id)=([redacted])");
+  });
+});

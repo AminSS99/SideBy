@@ -6,7 +6,7 @@ import { MeridianMark } from "@/components/brand/MeridianMark";
 import { motion, AnimatePresence } from "framer-motion";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -15,6 +15,7 @@ import { useT } from "@/i18n";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 import { RevealText } from "@/components/ui/reveal-text";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 
 interface Message {
   id: string;
@@ -356,13 +357,16 @@ const ChatPage = () => {
       if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
         return;
       }
-      console.error(err);
+      // A spent daily or per-user limit is an expected state: say so plainly.
+      const limitMessage =
+        err instanceof ApiError && err.status === 429 ? localizeServerMessage(t, err.message) : "";
+      if (!limitMessage) console.error(err);
       setMessages((prev) =>
         prev.map((message) =>
           message.id === assistantId
             ? {
                 ...message,
-                content: t("ins.chat.orchestratorError"),
+                content: limitMessage || t("ins.chat.orchestratorError"),
               }
             : message,
         ),

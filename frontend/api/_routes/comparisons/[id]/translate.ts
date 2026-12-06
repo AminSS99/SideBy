@@ -10,7 +10,7 @@ import { requireAuth } from "../../../_lib/auth.js";
 import { assertRedisAvailable, redisGet, redisIncrement, redisSet } from "../../../_lib/redis.js";
 import { checkGlobalDailyBudget, checkRateLimit } from "../../../_lib/rate-limit.js";
 import { configuredQuota } from "../../../_lib/plan-limits.js";
-import { sendAtCapacityResponse } from "../../../_lib/route-guard.js";
+import { sendGlobalBudgetResponse } from "../../../_lib/route-guard.js";
 import { logger } from "../../../_lib/log.js";
 import {
   TRANSLATION_LANGUAGES,
@@ -95,7 +95,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     );
     if (!globalBudget.allowed) {
       await redisIncrement(dailyKey, -1, 60 * 60 * 26).catch(() => undefined);
-      return sendAtCapacityResponse(response, globalBudget.resetAt);
+      return sendGlobalBudgetResponse(response, globalBudget);
     }
 
     response.setHeader("X-RateLimit-Limit", String(cap));

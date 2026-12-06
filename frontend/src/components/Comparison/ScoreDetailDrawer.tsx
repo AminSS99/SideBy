@@ -116,7 +116,7 @@ export function ScoreDetailDrawer({
             </p>
 
             <div className="flex flex-wrap gap-2">
-              {fact.sourceUrl ? (
+              {safeHref(fact.sourceUrl) ? (
                 <a
                   href={safeHref(fact.sourceUrl)}
                   target="_blank"

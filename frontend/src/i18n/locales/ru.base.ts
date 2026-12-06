@@ -38,7 +38,7 @@ export const ruBase: Partial<Record<MessageKey, string>> = {
   "footer.refunds": "Возвраты",
   "footer.rights": "© {year} SideBy. Все права защищены.",
   "footer.nav": "Навигация в подвале",
-  "brand.madeWithLove": "С любовью от SnapSolve",
+  "brand.madeBySnapSolve": "Сделано в SnapSolve",
   "brand.madeBy": "Сделано",
 
   "home.pageTitle": "ИИ-инструмент для сравнения",
@@ -845,12 +845,17 @@ export const ruBase: Partial<Record<MessageKey, string>> = {
   "pub.create": "Создайте своё сравнение",
 
   // ── Command menu and update prompt ──
-  "cmd.placeholder": "Введите команду или поисковый запрос...",
+  "cmd.placeholder": "Ищите сравнения или переходите к разделу…",
   "cmd.empty": "Ничего не найдено.",
   "cmd.suggestions": "Подсказки",
   "cmd.new": "Новое сравнение",
   "cmd.navigation": "Навигация",
   "cmd.studio": "Студия промптов",
+  "cmd.results": "Ваша библиотека",
+  "cmd.searching": "Поиск…",
+  "cmd.compareThis": "Сравнить «{query}»",
+  "cmd.sources": "Источников: {count}",
+  "cmd.public": "Публичное",
   "upd.title": "Доступна новая версия",
   "upd.refresh": "Обновить",
   "upd.dismiss": "Скрыть уведомление об обновлении",

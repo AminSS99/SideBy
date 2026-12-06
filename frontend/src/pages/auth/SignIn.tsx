@@ -64,8 +64,8 @@ const SignIn = () => {
                   form: "w-full min-w-0 max-w-full",
                   headerTitle: "hidden",
                   headerSubtitle: "hidden",
-                  dividerLine: "bg-white/5",
-                  dividerText: "text-white/30 text-xs font-semibold tracking-wider uppercase",
+                  dividerLine: "bg-white/15",
+                  dividerText: "text-white/55 text-xs font-semibold tracking-wider uppercase",
                   formFieldLabel: "text-white/75 text-xs font-medium mb-1.5 block text-left",
                   formFieldInput: "clerk-input",
                   formButtonPrimary: "clerk-primary-btn w-full",
@@ -79,7 +79,7 @@ const SignIn = () => {
         )}
         <div className="text-center mt-6">
           <Link to="/" className="inline-flex items-center gap-1 text-xs text-white/65 hover:text-orange-400 transition-colors font-medium">
-            &larr; Back to comparisons
+            &larr; {t("auth.backToComparisons")}
           </Link>
         </div>
       </div>
