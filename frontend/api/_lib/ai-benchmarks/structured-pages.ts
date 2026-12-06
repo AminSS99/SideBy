@@ -25,7 +25,7 @@ export function findObjectsWithKey(value: unknown, key: string, depth = 0): Reco
   if (depth > 15 || !value || typeof value !== 'object') return [];
   if (Array.isArray(value)) return value.flatMap(child => findObjectsWithKey(child, key, depth + 1));
   const object = value as Record<string, unknown>;
-  if (Object.hasOwn(object, key)) return [object];
+  if (Object.prototype.hasOwnProperty.call(object, key)) return [object];
   return Object.values(object).flatMap(child => findObjectsWithKey(child, key, depth + 1));
 }
 

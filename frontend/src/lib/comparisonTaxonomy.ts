@@ -283,6 +283,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "wise", "revolut", "monzo", "n26", "airbnb", "booking.com", "expedia", "uber", "bolt", "lyft",
       "emirates", "qatar airways", "turkish airlines", "lufthansa", "ryanair", "wizz air", "azal",
       "duolingo", "babbel", "nordvpn", "expressvpn", "dropbox", "google drive", "icloud",
+    ],
   },
   place: {
     id: "place",
@@ -319,6 +320,7 @@ export const COMPARISON_CATEGORIES: Record<ComparisonCategory, ComparisonCategor
       "shanghai", "beijing", "sydney", "melbourne", "cape town", "mexico city", "buenos aires",
       "dublin", "edinburgh", "manchester", "portugal", "spain", "germany", "netherlands", "switzerland",
       "canada", "australia", "uk", "ireland",
+    ],
   },
   education: {
     id: "education",

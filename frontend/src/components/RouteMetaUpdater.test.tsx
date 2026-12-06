@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { RouteMetaUpdater } from "./RouteMetaUpdater";
 import { usePageTitle } from "../hooks/usePageTitle";
-import { publicPages } from "../config/seo";
+import { publicPages } from "../lib/public-page-seo";
 
 afterEach(() => { cleanup(); document.head.innerHTML = ""; });
 

@@ -201,6 +201,17 @@ export function scrubServerBreadcrumb<T extends { message?: string; data?: Recor
 }
 
 /**
+ * Server `beforeSendSpan` (Sentry v11 streamed spans): drops requester
+ * identity, headers, IP, UA, query/fragment attributes, and URL query tails
+ * from streamed span names and attributes.
+ */
+export function scrubServerSpan<T extends { name?: string; attributes?: Record<string, unknown> }>(span: T): T {
+  if (typeof span.name === "string") span.name = stripUrlQuery(span.name);
+  if (span.attributes) scrubValue(span.attributes, 0);
+  return span;
+}
+
+/**
  * Turns a database failure into an error that is safe to send to Sentry: only
  * a fixed label, the Postgres SQLSTATE and the constraint name survive. The
  * raw error (SQL, bound params, driver message) is never captured.

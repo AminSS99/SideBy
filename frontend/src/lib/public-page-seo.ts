@@ -103,6 +103,10 @@ export const publicPages: Record<string, PageMetadata> = {
 
 export const canonicalOrigin = "https://sideby.ink";
 
+export function normalizePublicPath(pathname: string): string {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 /** Plain-text versions of content already offered on each public page. */
 export const publicPageIntros: Record<string, { heading: string; answer: string }> = {
   "/explore": {

@@ -4,7 +4,7 @@
  */
 
 import * as Sentry from "@sentry/node";
-import { scrubServerBreadcrumb, scrubServerEvent } from "./sentry-scrub.js";
+import { scrubServerBreadcrumb, scrubServerEvent, scrubServerSpan } from "./sentry-scrub.js";
 
 /** Server `beforeSend`: requester identity and bound query params never leave the function. */
 export function serverBeforeSend<T>(event: T): T {
@@ -20,14 +20,22 @@ export function buildServerSentryOptions(dsn: string) {
     dsn,
     environment: process.env.NODE_ENV || "development",
     tracesSampleRate: process.env.VERCEL === "1" ? 0.1 : 1.0,
-    // Never attach cookies, IPs or request bodies by default (M-2). The
-    // scrubber below enforces it regardless of SDK defaults.
-    sendDefaultPii: false,
+    // Never collect user IP, cookies, request headers, request/response bodies,
+    // or URL query parameters (Sentry v11 replaces sendDefaultPii).
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [] as Array<
+        "incomingRequest" | "outgoingRequest" | "incomingResponse" | "outgoingResponse"
+      >,
+      urlQueryParams: false,
+    },
     // Drops cookies, bodies, query strings, user agent, client IP and Vercel
     // geo headers, plus every bound query parameter (Drizzle "params:" tails,
-    // extra/contexts `params`), so no route can leak PII (M-1, M-2).
+    // extra/contexts `params`), across events, transactions, and streamed spans (M-1, M-2).
     beforeSend: serverBeforeSend,
-    beforeSendTransaction: serverBeforeSend,
+    beforeSendSpan: scrubServerSpan,
     beforeBreadcrumb: scrubServerBreadcrumb,
   };
 }

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { normalizePublicPath, publicPages } from "@/config/seo";
+import { normalizePublicPath, publicPages } from "@/lib/public-page-seo";
 
 /**
  * usePageTitle

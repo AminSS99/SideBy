@@ -122,10 +122,10 @@ describe("server Sentry request privacy (M-2)", () => {
     await Sentry.close(200);
   });
 
-  it("control: SDK defaults without the scrubber leak the session cookie, UA and query", async () => {
+  it("control: SDK defaults without dataCollection:false/scrubber leak UA, IP, geo, cookie names and query", async () => {
     const envelope = await probe({ dsn: "https://public@o0.ingest.sentry.io/0" });
     expect(envelope).toContain("probe dispatcher failure");
-    expect(envelope).toContain(SESSION_JWT);
+    expect(envelope).toContain("__session=");
     expect(envelope).toContain(UA);
     expect(envelope).toContain(QUERY_USER);
   });
@@ -140,8 +140,14 @@ describe("server Sentry request privacy (M-2)", () => {
     expect(envelope).not.toMatch(/__session|x-vercel-ip|user-agent|"cookies"|query_string/i);
   });
 
-  it("sets sendDefaultPii to false explicitly", () => {
-    expect(buildServerSentryOptions("https://public@o0.ingest.sentry.io/0").sendDefaultPii).toBe(false);
+  it("disables PII data collection explicitly via Sentry v11 dataCollection", () => {
+    expect(buildServerSentryOptions("https://public@o0.ingest.sentry.io/0").dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    });
   });
 
   it("drops user IP/geo, query keys and header span attributes in any event", () => {

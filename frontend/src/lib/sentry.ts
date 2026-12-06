@@ -133,11 +133,18 @@ const URL_DATA_KEYS = ["url", "from", "to", "http.url", "url.full", "lcp.url", "
 function scrubClientUrlData(data?: Record<string, unknown>) {
   if (!data) return;
   for (const key of URL_DATA_KEYS) {
-    if (typeof data[key] === "string") data[key] = stripUrlQuery(data[key] as string);
+    if (typeof data[key] === "string") {
+      data[key] = stripUrlQuery(data[key] as string);
+    } else if (data[key] && typeof data[key] === "object" && "value" in (data[key] as object)) {
+      const attr = data[key] as { value?: unknown };
+      if (typeof attr.value === "string") attr.value = stripUrlQuery(attr.value);
+    }
   }
   delete data["http.query"];
   delete data["http.fragment"];
   delete data["url.query"];
+  delete data["url.fragment"];
+  delete data["http.request.header.cookie"];
 }
 
 /**
@@ -179,6 +186,16 @@ export function scrubClientBreadcrumb<T extends { data?: Record<string, unknown>
   scrubClientUrlData(breadcrumb.data);
   return breadcrumb;
 }
+
+/** Strips query strings, fragments, and cookie attributes from Sentry v11 streamed spans. */
+export function scrubClientStreamedSpan<
+  T extends { name?: string; attributes?: Record<string, unknown> },
+>(span: T): T {
+  if (typeof span.name === "string") span.name = stripUrlQuery(span.name);
+  if (span.attributes) scrubClientUrlData(span.attributes);
+  return span;
+}
+
 export function initSentry() {
   if (
     !shouldInitializeSentry({
@@ -193,8 +210,14 @@ export function initSentry() {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE || "development",
-    // Never infer the user IP or attach cookies/request bodies (M-2).
-    sendDefaultPii: false,
+    // Never infer the user IP or attach cookies, headers, bodies, or query params (M-2).
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    },
     integrations: [
       Sentry.browserTracingIntegration(),
     ],
@@ -222,9 +245,8 @@ export function initSentry() {
       const pre = scrubClientSentryEvent(event);
       return pre ? scrubClientEvent(pre) : null;
     },
-    beforeSendTransaction(event) {
-      const pre = scrubClientSentryEvent(event);
-      return pre ? scrubClientEvent(pre) : null;
+    beforeSendSpan(span) {
+      return scrubClientStreamedSpan(span);
     },
     beforeBreadcrumb(breadcrumb) {
       return scrubClientBreadcrumb(breadcrumb);

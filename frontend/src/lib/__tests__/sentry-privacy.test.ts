@@ -28,7 +28,13 @@ async function captureEnvelope(): Promise<string> {
   window.history.pushState({}, "", `/app/comparisons?email=${QUERY_EMAIL}&token=${QUERY_TOKEN}#${FRAGMENT}`);
   Sentry.init({
     dsn: "https://public@o0.ingest.sentry.io/0",
-    sendDefaultPii: false,
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    },
     beforeSend: (event) => scrubClientEvent(event),
     beforeBreadcrumb: (breadcrumb) => scrubClientBreadcrumb(breadcrumb),
     transport: (options) => Sentry.createTransport(options, async (request) => {
@@ -136,7 +142,13 @@ describe("client tracing privacy (M-3)", () => {
       const client = sdk.getClient();
       expect(client).toBeDefined();
       const options = client?.getOptions() as Parameters<typeof sdk.init>[0];
-      expect(options?.sendDefaultPii).toBe(false);
+      expect(options?.dataCollection).toEqual({
+        userInfo: false,
+        cookies: false,
+        httpHeaders: false,
+        httpBodies: [],
+        urlQueryParams: false,
+      });
       expect(options?.replaysSessionSampleRate).toBe(0);
       expect(options?.replaysOnErrorSampleRate).toBe(0);
       expect(client?.getIntegrationByName("Replay")).toBeUndefined();

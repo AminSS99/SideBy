@@ -86,7 +86,7 @@ describe("redis hardening", () => {
     expect(count).toBe(4);
     expect(mocks.redisEval).toHaveBeenCalledTimes(1);
     expect(mocks.redisEval).toHaveBeenCalledWith(
-      expect.stringContaining('redis.call("incrby"'),
+      expect.stringMatching(/redis\.call\("incrby"/i),
       ["rl:user_1:compare"],
       [1, 86400],
     );
