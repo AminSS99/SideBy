@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { eq } from "drizzle-orm";
 import { requireAuth } from "../_lib/auth.js";
+import { lookupClerkEmailVerification } from "../_lib/clerk-email.js";
 import { resolveSnapSolveWorkspaceSession } from "../_lib/snapsolve-core.js";
 import { sendJson } from "../_lib/sideby.js";
 import { logger } from "../_lib/log.js";
@@ -36,9 +37,13 @@ export default async function handler(request: VercelRequest, response: VercelRe
       .where(eq(users.id, auth.userId))
       .limit(1);
 
+    const dbEmail = dbUser?.email ?? null;
+    const verified = await lookupClerkEmailVerification(auth.userId, dbEmail);
+
     const session = await resolveSnapSolveWorkspaceSession({
       clerkUserId: auth.userId,
-      email: dbUser?.email ?? null,
+      email: dbEmail ?? verified.email,
+      ...(verified.emailVerified ? { emailVerified: true } : {}),
     });
 
     return sendJson(response, { session });

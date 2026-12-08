@@ -1,7 +1,13 @@
 import { eq } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import { users } from "../../src/db/schema.js";
-import { checkSnapSolveEntitlement, resolveSnapSolveWorkspaceSession } from "./snapsolve-core.js";
+import { lookupClerkEmailVerification } from "./clerk-email.js";
+import {
+  checkSnapSolveEntitlement,
+  resolveSnapSolveWorkspaceSession,
+  type SnapSolveCoreV2WorkspaceResolution,
+  type SnapSolveEntitlement,
+} from "./snapsolve-core.js";
 import { logger } from "./log.js";
 import { dailyLimitsFor } from "./plan-limits.js";
 
@@ -24,13 +30,30 @@ export type SubscriptionFeature =
   | "knowledgeUpload"
   | "team";
 
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "paused"
+  | "expired"
+  | "inactive"
+  | "free"
+  | "unknown";
+
 export type SubscriptionState = {
   plan: BillingPlan;
   source: SubscriptionSource;
-  status: "active" | "trialing" | "inactive" | "unknown";
+  status: SubscriptionStatus;
   isUnlimited: boolean;
   billingConfigured: boolean;
   billingProvider: "dodo" | "snapsolve" | "none";
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  graceEndsAt: string | null;
+  cancelAtPeriodEnd: boolean;
+  canManageBilling: boolean;
+  ecosystemProducts: unknown[];
   entitlement: {
     allowed: boolean;
     feature: string;
@@ -105,10 +128,37 @@ export function mapSnapSolvePlan(plan: string | null | undefined): BillingPlan {
   }
 }
 
+const KNOWN_STATUSES = new Set<SubscriptionStatus>([
+  "active",
+  "trialing",
+  "past_due",
+  "canceled",
+  "paused",
+  "expired",
+  "inactive",
+  "free",
+  "unknown",
+]);
+
+function normalizeEntitlementStatus(rawStatus: string | null | undefined, authorized: boolean): SubscriptionStatus {
+  const normalized = (rawStatus ?? "").trim().toLowerCase();
+  if (normalized === "cancelled") return "canceled";
+  if (KNOWN_STATUSES.has(normalized as SubscriptionStatus)) {
+    return normalized as SubscriptionStatus;
+  }
+  return authorized ? "active" : "inactive";
+}
+
 function buildState(args: {
   plan: BillingPlan;
   source: SubscriptionSource;
   status?: SubscriptionState["status"];
+  trialEndsAt?: string | null;
+  currentPeriodEnd?: string | null;
+  graceEndsAt?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  canManageBilling?: boolean;
+  ecosystemProducts?: unknown[];
   entitlement?: SubscriptionState["entitlement"];
   snapsolveWorkspace?: SubscriptionState["snapsolveWorkspace"];
 }): SubscriptionState {
@@ -122,6 +172,12 @@ function buildState(args: {
     status: args.status ?? (isPaid ? "active" : "unknown"),
     isUnlimited: false,
     ...billing,
+    trialEndsAt: args.trialEndsAt ?? null,
+    currentPeriodEnd: args.currentPeriodEnd ?? null,
+    graceEndsAt: args.graceEndsAt ?? null,
+    cancelAtPeriodEnd: args.cancelAtPeriodEnd ?? false,
+    canManageBilling: args.canManageBilling ?? true,
+    ecosystemProducts: args.ecosystemProducts ?? [],
     entitlement: args.entitlement ?? null,
     snapsolveWorkspace: args.snapsolveWorkspace ?? null,
     limits,
@@ -131,7 +187,8 @@ function buildState(args: {
   };
 }
 
-async function getUserEmail(userId: string): Promise<string | null> {
+async function getUserIdentity(userId: string): Promise<{ email: string | null; emailVerified: boolean }> {
+  let dbEmail: string | null = null;
   try {
     const db = createDbClient();
     const [row] = await db
@@ -139,51 +196,135 @@ async function getUserEmail(userId: string): Promise<string | null> {
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
-    return row?.email ?? null;
+    dbEmail = row?.email ?? null;
   } catch (error) {
     logger.warn("Unable to load user email for subscription resolution", {
       error: error instanceof Error ? error.message : String(error),
       userId,
     });
-    return null;
   }
+
+  const clerkClaim = await lookupClerkEmailVerification(userId, dbEmail);
+  return {
+    email: dbEmail ?? clerkClaim.email,
+    emailVerified: clerkClaim.emailVerified,
+  };
+}
+
+function isCoreV2WorkspaceResolution(value: unknown): value is SnapSolveCoreV2WorkspaceResolution {
+  return Boolean(
+    value
+    && typeof value === "object"
+    && "workspaces" in value
+    && Array.isArray((value as { workspaces?: unknown }).workspaces),
+  );
+}
+
+function stateFromEntitlement(args: {
+  entitlement: SnapSolveEntitlement;
+  feature: SubscriptionFeature;
+  source: SubscriptionSource;
+  snapsolveWorkspace?: SubscriptionState["snapsolveWorkspace"];
+  canManageBilling?: boolean;
+}): SubscriptionState {
+  const { entitlement } = args;
+  const authorized = entitlement.allowed === true
+    && entitlement.product === "sideby"
+    && (entitlement.feature === args.feature || entitlement.feature === "*");
+  const plan = authorized ? mapSnapSolvePlan(entitlement.plan) : "free";
+  return buildState({
+    plan,
+    source: args.source,
+    status: normalizeEntitlementStatus(entitlement.subscription_status, authorized),
+    trialEndsAt: entitlement.trial_ends_at ?? null,
+    currentPeriodEnd: entitlement.current_period_end ?? entitlement.expires_at ?? null,
+    graceEndsAt: entitlement.grace_ends_at ?? null,
+    cancelAtPeriodEnd: entitlement.cancel_at_period_end === true,
+    canManageBilling: args.canManageBilling ?? true,
+    entitlement: {
+      allowed: authorized,
+      feature: entitlement.feature,
+      plan: entitlement.plan,
+      reason: entitlement.reason ?? null,
+      source: entitlement.source,
+      workspaceId: entitlement.workspace_id,
+    },
+    snapsolveWorkspace: args.snapsolveWorkspace ?? null,
+  });
 }
 
 async function resolveSnapSolveState(args: {
   userId: string;
   email: string | null;
+  emailVerified: boolean;
   feature: SubscriptionFeature;
 }): Promise<SubscriptionState | null> {
   const entitlement = await checkSnapSolveEntitlement({
     clerkUserId: args.userId,
     email: args.email,
+    emailVerified: args.emailVerified,
     feature: args.feature,
   });
 
-  if (entitlement) {
-    const authorized = entitlement.allowed === true
-      && entitlement.product === "sideby"
-      && (entitlement.feature === args.feature || entitlement.feature === "*");
-    const plan = authorized ? mapSnapSolvePlan(entitlement.plan) : "free";
-    return buildState({
-      plan,
+  const needsWorkspaceResolution = Boolean(
+    entitlement
+    && entitlement.allowed !== true
+    && entitlement.workspace_id === null
+    && (entitlement.reason === "workspace_required" || entitlement.reason === "workspace_membership_required"),
+  );
+
+  if (entitlement && !needsWorkspaceResolution) {
+    return stateFromEntitlement({
+      entitlement,
+      feature: args.feature,
       source: "snapsolve_entitlement",
-      status: authorized ? "active" : "inactive",
-      entitlement: {
-        allowed: authorized,
-        feature: entitlement.feature,
-        plan: entitlement.plan,
-        reason: entitlement.reason ?? null,
-        source: entitlement.source,
-        workspaceId: entitlement.workspace_id,
-      },
     });
   }
 
   const session = await resolveSnapSolveWorkspaceSession({
     clerkUserId: args.userId,
     email: args.email,
+    emailVerified: args.emailVerified,
+    autoLinkPersonal: true,
   });
+
+  if (isCoreV2WorkspaceResolution(session)) {
+    const selected =
+      session.workspaces.find((ws) => ws.workspace_id === session.default_workspace_id)
+      ?? session.workspaces.find((ws) => ws.role === "owner")
+      ?? session.workspaces[0];
+
+    if (!selected || selected.product_enabled !== true) {
+      return null;
+    }
+
+    const canManageBilling = selected.role === "owner" || selected.role === "admin";
+    const workspaceSummary = {
+      id: selected.workspace_id,
+      name: selected.name,
+      slug: selected.slug,
+      plan: selected.plan,
+    };
+
+    const workspaceEntitlement = await checkSnapSolveEntitlement({
+      clerkUserId: args.userId,
+      email: args.email,
+      emailVerified: args.emailVerified,
+      workspaceId: selected.workspace_id,
+      feature: args.feature,
+    });
+
+    if (workspaceEntitlement) {
+      return stateFromEntitlement({
+        entitlement: workspaceEntitlement,
+        feature: args.feature,
+        source: "snapsolve_workspace",
+        snapsolveWorkspace: workspaceSummary,
+        canManageBilling,
+      });
+    }
+    return null;
+  }
 
   const workspace = session?.workspace ?? null;
   const sidebyProduct = Array.isArray(session?.products) ? session.products.find((product) => product.slug === "sideby") : undefined;
@@ -251,10 +392,11 @@ export async function resolveSubscriptionState(args: {
     return buildState({ plan: "free", source: "free_fallback", status: "unknown" });
   }
 
-  const email = await getUserEmail(args.userId);
+  const identity = await getUserIdentity(args.userId);
   const snapsolveState = await resolveSnapSolveState({
     userId: args.userId,
-    email,
+    email: identity.email,
+    emailVerified: identity.emailVerified,
     feature: args.feature ?? "comparison",
   });
   if (snapsolveState) return snapsolveState;
