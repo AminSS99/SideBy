@@ -1,5 +1,5 @@
 /**
- * GET /api/seo/page?path=/...
+ * GET /api/seo/page?pagePath=/...
  * Crawler & AI-bot HTML renderer for indexable public SideBy pages.
  * Serves full semantic HTML, canonical links, Open Graph metadata, and
  * structured JSON-LD without executing client JS, while preserving strict
@@ -165,7 +165,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     return response.status(405).end("Method Not Allowed");
   }
 
-  const rawPath = Array.isArray(request.query.path) ? request.query.path[0] : request.query.path;
+  const rawPath = Array.isArray(request.query.pagePath) ? request.query.pagePath[0] : request.query.pagePath;
   const trimmedPath = (rawPath ?? "").replace(/^\/+|\/+$/g, "");
   const cleanPath = trimmedPath ? `/${trimmedPath}` : "/";
 
