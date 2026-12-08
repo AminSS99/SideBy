@@ -100,6 +100,16 @@ const distinctiveNeedle = (value: string, label: string): RegExp | null => {
   return null;
 };
 
+const mentionsExactEntity = (normalized: string, aliases: string[]): boolean => aliases.some(alias => {
+  const needle = ` ${alias} `;
+  const index = normalized.indexOf(needle);
+  if (index < 0) return false;
+  const remainder = normalized.slice(index + needle.length).trim();
+  const next = remainder.split(" ")[0] ?? "";
+  const measuredValue = /^\d+(?: \d{3})* (mah|wh|g|grams?|kg|lbs?|oz)\b/.test(remainder);
+  return measuredValue || /^(has|have|with|weighs?|weight|battery|contains|features|offers|uses|includes|supports|comes|provides|packs|is|)$/.test(next);
+});
+
 export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"> & Partial<Pick<InsightResult, "entities">>): VerificationSummary => {
   const facts = allFacts(result);
   const groups = new Map<string, typeof facts>();
@@ -114,7 +124,7 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
     }
   }
   const aliases = (key: "a" | "b") => {
-    const full = normalizeLabel(result.entities?.[key]?.name ?? "");
+    const full = normalizeLabel((result.entities?.[key]?.name ?? "").replace(/[()]/g, " "));
     const parts = full.split(" ");
     return [full, ...(parts.length >= 3 ? [parts.slice(1).join(" ")] : [])].filter(value => value.length > 2);
   };
@@ -159,8 +169,8 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
         const owners = sourceEntities.get(summary.url);
         if (owners?.size !== 1 || !owners.has(fact.entity)) continue;
         const supported = summary.text.split(/(?<=[.!?])\s+|[;\n]/).some(passage => {
-          const normalized = ` ${normalizeLabel(passage)} `;
-          return ownAliases.some(alias => normalized.includes(` ${alias} `))
+          const normalized = ` ${normalizeLabel(passage.replace(/[()]/g, " "))} `;
+          return mentionsExactEntity(normalized, ownAliases)
             && !opposingAliases.some(alias => normalized.includes(` ${alias} `))
             && !/\b(accessory|case|charger|headphones?|not|unknown|uncertain)\b/i.test(passage)
             && needle.test(passage)

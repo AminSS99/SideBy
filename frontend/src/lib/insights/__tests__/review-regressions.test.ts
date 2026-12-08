@@ -41,6 +41,10 @@ describe("affirmative must-have evidence", () => {
     expect(checkMustHaves(result([fact("a", "SSO", "Supported"), fact("a", "SSO", "Not supported", sourceB)]), "a", ["SSO"])[0].met).toBe(false);
   });
 
+  it("does not satisfy offline from an explicit lack of offline support", () => {
+    expect(checkMustHaves(result([fact("a", "Offline support", "Does not support offline mode")]), "a", ["offline"])[0].met).toBe(false);
+  });
+
   it("keeps an explicitly unsupported higher-scoring option outside the eligible pool", () => {
     const comparison = result([fact("a", "SSO", "Not supported"), fact("b", "SSO", "Supported", sourceB)]);
     const criteria = deriveCriteria(comparison);
@@ -68,6 +72,28 @@ describe("entity- and criterion-bound corroboration", () => {
     ]) {
       expect(verifyFacts(result(facts, "Pixel 9 has a 5000 mAh battery.")).facts[0].status).toBe("single_source");
     }
+  });
+
+  it.each(["Pro", "Ultra", "XL", "Max", "Plus", "a", "10", "Edition", "Pro XL", "(Pro)"])("does not borrow a matching battery value from Pixel 9 %s", suffix => {
+    const verification = verifyFacts(result([
+      fact("a", "Battery capacity", "5000 mAh"), fact("a", "Weight", "198 g", sourceB),
+    ], `Pixel 9 ${suffix} has a 5000 mAh battery.`));
+    expect(verification.facts[0].status).toBe("single_source");
+    expect(verification.corroborationsBySource[sourceB]).toBeUndefined();
+  });
+
+  it("preserves base-model measurements immediately after the entity name", () => {
+    expect(verifyFacts(result([
+      fact("a", "Battery capacity", "5000 mAh"), fact("a", "Weight", "198 g", sourceB),
+    ], "Pixel 9: 5000 mAh, 50 MP main camera.")).facts[0].status).toBe("corroborated");
+  });
+
+  it("permits a variant when it is the actual compared entity", () => {
+    const comparison = result([
+      fact("a", "Battery capacity", "5000 mAh"), fact("a", "Weight", "198 g", sourceB),
+    ], "Pixel 9 Pro has a 5000 mAh battery.");
+    comparison.entities.a.name = "Google Pixel 9 Pro";
+    expect(verifyFacts(comparison).facts[0].status).toBe("corroborated");
   });
 
   it.each([
