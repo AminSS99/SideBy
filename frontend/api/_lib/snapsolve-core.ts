@@ -130,6 +130,10 @@ export class SnapSolveCoreHttpError extends Error {
   }
 }
 
+export function isSnapSolveCoreV2Enabled(): boolean {
+  return process.env.SNAPSOLVE_CORE_BRIDGE_V2_ENABLED?.trim() === "true";
+}
+
 export type SnapSolveProductWorkspace = {
   status: "linked" | "pending_cockpit_identity" | "disabled";
   workspace_id: string | null;
@@ -323,6 +327,14 @@ export async function resolveSnapSolveWorkspaceSession(args: {
 }): Promise<SnapSolveWorkspaceSession | null> {
   const emailVerified = Boolean(args.email) && args.emailVerified === true;
   try {
+    if (!isSnapSolveCoreV2Enabled()) {
+      return await postSignedJson<SnapSolveWorkspaceSession>("/api/core/v1/workspaces/resolve", {
+        clerk_user_id: args.clerkUserId,
+        email: args.email ?? null,
+        email_verified: emailVerified,
+        product_user_id: args.clerkUserId,
+      });
+    }
     const resolved = await postSignedJsonV2<SnapSolveWorkspaceSession>("workspaces/resolve", {
       clerk_user_id: args.clerkUserId,
       email: args.email ?? null,
@@ -346,17 +358,13 @@ export async function resolveSnapSolveWorkspaceSession(args: {
       return resolved;
     }
   } catch (error) {
-    if (!args.autoLinkPersonal) {
-      logger.warn("SnapSolve workspace session unavailable", {
-        error: error instanceof Error ? error.message : String(error),
-        userId: args.clerkUserId,
-      });
-      return null;
-    }
+    logger.warn("SnapSolve workspace session unavailable", {
+      error: error instanceof Error ? error.message : String(error),
+      userId: args.clerkUserId,
+    });
+    return null;
   }
 
-  // Personal SideBy user has no linked workspace yet (or v2 returned 403 prior to product_local binding).
-  // Auto-link personal workspace via Core /api/core/v1/workspaces using session-derived clerkUserId + real email_verified.
   const linked = await createOrLinkSnapSolveWorkspace({
     clerkUserId: args.clerkUserId,
     email: args.email ?? null,
@@ -382,7 +390,7 @@ export async function resolveSnapSolveWorkspaceSession(args: {
       return reResolved;
     }
   } catch {
-    // Fall back to the freshly linked workspace summary below if v2 flag is disabled.
+    return null;
   }
 
   return {
@@ -419,15 +427,8 @@ export async function checkSnapSolveEntitlement(args: {
   };
 
   try {
-    if (args.workspaceId && UUID_PATTERN.test(args.workspaceId)) {
-      try {
-        return await postSignedJsonV2<SnapSolveEntitlement>("entitlements/check", payload);
-      } catch (error) {
-        if (error instanceof SnapSolveCoreHttpError && error.status === 404) {
-          return await postSignedJson<SnapSolveEntitlement>("/api/core/v1/entitlements/check", payload);
-        }
-        throw error;
-      }
+    if (isSnapSolveCoreV2Enabled() && args.workspaceId && UUID_PATTERN.test(args.workspaceId)) {
+      return await postSignedJsonV2<SnapSolveEntitlement>("entitlements/check", payload);
     }
     return await postSignedJson<SnapSolveEntitlement>("/api/core/v1/entitlements/check", payload);
   } catch (error) {

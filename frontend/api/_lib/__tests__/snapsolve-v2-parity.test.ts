@@ -43,6 +43,7 @@ describe("SideBy Core v2 parity, personal workspace auto-link & real email verif
     vi.clearAllMocks();
     vi.stubEnv("SNAPSOLVE_CORE_URL", "https://core.example.test");
     vi.stubEnv("SNAPSOLVE_SIDEBY_SECRET", "super-secret-for-hkdf-v2-tests");
+    vi.stubEnv("SNAPSOLVE_CORE_BRIDGE_V2_ENABLED", "true");
     vi.stubEnv("CLERK_SECRET_KEY", "sk_test_clerk");
     vi.stubEnv("SIDEBY_COMPED_BUSINESS_USER_IDS", "");
     state.dbSelect.mockReturnValue({
@@ -187,7 +188,11 @@ describe("SideBy Core v2 parity, personal workspace auto-link & real email verif
         if (u.endsWith("/api/core/v2/workspaces/resolve")) {
           const priorResolutions = urls.filter((x) => x.endsWith("/api/core/v2/workspaces/resolve")).length;
           if (priorResolutions === 1) {
-            return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+            return new Response(JSON.stringify({
+              snapsolve_user_id: "ss_u_1",
+              default_workspace_id: null,
+              workspaces: [],
+            }), { status: 200 });
           }
           return new Response(
             JSON.stringify({

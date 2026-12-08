@@ -10,6 +10,7 @@ import {
   cancelSnapSolveSubscription,
   createSnapSolveLifecyclePortal,
   getSnapSolveLifecycleState,
+  isSnapSolveCoreV2Enabled,
   resolveSnapSolveWorkspaceSession,
   SnapSolveCoreHttpError,
   submitSnapSolveExitFeedback,
@@ -120,6 +121,10 @@ export default async function handler(
 
     if (!isBillingConfigured().billingConfigured) {
       return sendJson(response, { error: "SnapSolve billing is not configured." }, 503);
+    }
+
+    if (!isSnapSolveCoreV2Enabled()) {
+      return sendJson(response, { error: "Subscription lifecycle requires an enabled, compatible Core bridge rollout." }, 503);
     }
 
     if (action !== "state") {

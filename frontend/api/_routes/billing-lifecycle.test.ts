@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getMonthlyUsageStatus: vi.fn(),
   resolveSubscriptionState: vi.fn(),
   isBillingConfigured: vi.fn(),
+  isSnapSolveCoreV2Enabled: vi.fn(),
   lookupClerkEmailVerification: vi.fn(),
   resolveSnapSolveWorkspaceSession: vi.fn(),
   getSnapSolveLifecycleState: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock("../_lib/snapsolve-core.js", () => ({
     }
   },
   resolveSnapSolveWorkspaceSession: mocks.resolveSnapSolveWorkspaceSession,
+  isSnapSolveCoreV2Enabled: mocks.isSnapSolveCoreV2Enabled,
   getSnapSolveLifecycleState: mocks.getSnapSolveLifecycleState,
   submitSnapSolveExitFeedback: mocks.submitSnapSolveExitFeedback,
   cancelSnapSolveSubscription: mocks.cancelSnapSolveSubscription,
@@ -116,6 +118,7 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
     mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
     mocks.assertRedisAvailable.mockResolvedValue(undefined);
     mocks.isBillingConfigured.mockReturnValue({ billingConfigured: true, billingProvider: "snapsolve" });
+    mocks.isSnapSolveCoreV2Enabled.mockReturnValue(true);
     mocks.lookupClerkEmailVerification.mockResolvedValue({ email: "user@example.test", emailVerified: true });
     mocks.dbSelect.mockReturnValue({
       from: () => ({
@@ -175,6 +178,26 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
       billingProvider: "snapsolve",
       sourceProduct: "sideby",
     });
+  });
+
+  it.each(["state", "cancel", "portal", "exit-feedback"])("keeps %s dormant without an enabled compatible Core rollout", async (action) => {
+    mocks.isSnapSolveCoreV2Enabled.mockReturnValue(false);
+    const response = makeRes();
+    await lifecycleHandler({
+      method: action === "state" ? "GET" : "POST",
+      query: { action },
+      headers: {},
+      body: {},
+    } as unknown as VercelRequest, response.res);
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({
+      error: "Subscription lifecycle requires an enabled, compatible Core bridge rollout.",
+    });
+    expect(mocks.resolveSnapSolveWorkspaceSession).not.toHaveBeenCalled();
+    expect(mocks.cancelSnapSolveSubscription).not.toHaveBeenCalled();
+    expect(mocks.getSnapSolveLifecycleState).not.toHaveBeenCalled();
+    expect(mocks.submitSnapSolveExitFeedback).not.toHaveBeenCalled();
+    expect(mocks.createSnapSolveLifecyclePortal).not.toHaveBeenCalled();
   });
 
   it("propagates subscription.entitlement and full lifecycle fields from GET /api/usage", async () => {
