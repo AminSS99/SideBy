@@ -84,31 +84,26 @@ export const numberPattern = (value: number): string => {
   return fraction ? `${intPattern}[.,]${fraction}` : intPattern;
 };
 
-/** The distinctive part of a value worth searching for in another source's text. */
-const distinctiveNeedle = (value: string, label: string): RegExp | null => {
+/** The leading measured value of an entity-attributed claim. */
+const leadingMeasurementPattern = (value: string, label: string): RegExp | null => {
   const measure = parseMeasure(value, label);
   if (measure) {
     const number = numberPattern(measure.value);
-    return new RegExp(`(^|[^\\d.,])${number}\\s?${measure.unit.replace(/[.*+?^${}()|[\]\\/"]/g, "\\$&")}(?![a-z])`, "i");
-  }
-  const amount = findAmounts(value)[0];
-  if (amount && amount.amount > 0) {
-    // Only a currency-marked amount counts; a bare "10" proves nothing.
-    const n = numberPattern(amount.amount);
-    return new RegExp(`(?:[$€£¥₹₼₽₩₺]\\s?${n}|\\b${amount.currency}\\s?${n}|${n}\\s?${amount.currency}\\b)(?![\\d])`, "i");
+    return new RegExp(`^${number}\\s?${measure.unit.replace(/[.*+?^${}()|[\]\\/"]/g, "\\$&")}(?![a-z])`, "i");
   }
   return null;
 };
 
-const mentionsExactEntity = (normalized: string, aliases: string[]): boolean => aliases.some(alias => {
-  const needle = ` ${alias} `;
-  const index = normalized.indexOf(needle);
-  if (index < 0) return false;
-  const remainder = normalized.slice(index + needle.length).trim();
-  const next = remainder.split(" ")[0] ?? "";
-  const measuredValue = /^\d+(?: \d{3})* (mah|wh|g|grams?|kg|lbs?|oz)\b/.test(remainder);
-  return measuredValue || /^(has|have|with|weighs?|weight|battery|contains|features|offers|uses|includes|supports|comes|provides|packs|is|)$/.test(next);
-});
+const entityClaimValues = (normalized: string, aliases: string[]): string[] => {
+  if (aliases.length === 0) return [];
+  const mentions = [...normalized.matchAll(new RegExp(`(?:^| )(${aliases.join("|")})(?= |$)`, "g"))];
+  return mentions.map((mention, index) =>
+    normalized.slice(mention.index + mention[0].length, mentions[index + 1]?.index).trim().replace(
+      /^(?:has|have|with|weighs?|weight|mass|battery|capacity|contains|features|offers|uses|includes|supports|comes|provides|packs|is)\s+(?:(?:a|an|the|of|at|rated|typical|battery|capacity|weight|mass|is|has|with)\s+)*/,
+      "",
+    ),
+  );
+};
 
 export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"> & Partial<Pick<InsightResult, "entities">>): VerificationSummary => {
   const facts = allFacts(result);
@@ -157,7 +152,7 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
         conflicting.add(root);
       }
     }
-    const needle = distinctiveNeedle(fact.value, fact.label);
+    const needle = leadingMeasurementPattern(fact.value, fact.label);
     const measure = parseMeasure(fact.value, fact.label);
     const batteryCapacity = /\bbattery\b/i.test(fact.label) && (measure?.dimension === "charge" || measure?.dimension === "energy");
     const weight = /\b(weight|mass)\b/i.test(fact.label) && measure?.dimension === "mass";
@@ -168,12 +163,13 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
         if (!summary.root || summary.root === ownRoot || supporting.has(summary.root)) continue;
         const owners = sourceEntities.get(summary.url);
         if (owners?.size !== 1 || !owners.has(fact.entity)) continue;
-        const supported = summary.text.split(/(?<=[.!?])\s+|[;\n]/).some(passage => {
+        const supported = summary.text.split(/(?<=[.!?])\s+|[;\n]|,(?!\d)|\b(?:and|but|while|whereas|versus|vs)\b/i).some(passage => {
           const normalized = ` ${normalizeLabel(passage.replace(/[()]/g, " "))} `;
-          return mentionsExactEntity(normalized, ownAliases)
+          const claims = entityClaimValues(normalized, ownAliases);
+          return claims.length > 0
             && !opposingAliases.some(alias => normalized.includes(` ${alias} `))
             && !/\b(accessory|case|charger|headphones?|not|unknown|uncertain)\b/i.test(passage)
-            && needle.test(passage)
+            && claims.some(claim => needle.test(claim))
             && (!weight || /\b(weighs?|weight|mass)\b/i.test(passage));
         });
         if (supported) {

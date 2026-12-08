@@ -97,6 +97,38 @@ describe("entity- and criterion-bound corroboration", () => {
   });
 
   it.each([
+    "Pixel 9 Pro has 4700 mAh, while Pixel 9 has 5000 mAh.",
+    "Pixel 9 Pro has 4700 mAh; Pixel 9: 5000 mAh.",
+    "Pixel 9 Pro has 4700 mAh. Pixel 9 has 5000 mAh.",
+    "Pixel 9 Pro has 4700 mAh, Pixel 9 has 5000 mAh.",
+    "Pixel 9 has 5000 mAh, while Pixel 9 Pro has 4700 mAh.",
+    "Pixel 9: 5,000 mAh, while Pixel 9 Pro has 4700 mAh.",
+    "Pixel 9 Pro has 4700 mAh Pixel 9 has 5000 mAh.",
+    "Google Pixel 9 Pro has 4700 mAh Google Pixel 9 has 5000 mAh.",
+  ])("finds the attributed base-model clause in %s", summary => {
+    expect(verifyFacts(result([
+      fact("a", "Battery capacity", "5000 mAh"), fact("a", "Weight", "198 g", sourceB),
+    ], summary)).facts[0].status).toBe("corroborated");
+  });
+
+  it.each([
+    "Pixel 9 has 8 GB RAM, while Pixel 9 Pro has a 5000 mAh battery.",
+    "Pixel 9 has 8 GB RAM and Pixel 9 Pro has a 5000 mAh battery.",
+    "Pixel 9 has 8 GB RAM Pixel 9 Pro has a 5000 mAh battery.",
+    "Pixel 9 Pro has 5000 mAh, while Pixel 9 has 4700 mAh.",
+    "Pixel 9 weighs 198 g, whereas Pixel 9 Pro has a 5000 mAh battery.",
+    "Pixel 9 Pro has 5000 mAh, Pixel 9 has 8 GB RAM.",
+    "Pixel 9 has 8 GB RAM Samsung Galaxy S24 has a 5000 mAh battery.",
+    "Pixel 9 has x5000 mAh rather than a measured battery specification.",
+  ])("does not move another clause's measurement onto the base model in %s", summary => {
+    const verification = verifyFacts(result([
+      fact("a", "Battery capacity", "5000 mAh"), fact("a", "Weight", "198 g", sourceB),
+    ], summary));
+    expect(verification.facts[0].status).toBe("single_source");
+    expect(verification.corroborationsBySource[sourceB]).toBeUndefined();
+  });
+
+  it.each([
     ["Storage", "8 GB", "Pixel 9 has 8 GB RAM."],
     ["Main camera", "48 MP", "Pixel 9 has a 48 MP front camera."],
     ["Starting price", "$10 per month", "Pixel 9 accessory costs $10 per month."],
