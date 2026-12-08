@@ -129,7 +129,7 @@ test.describe("SideBy Production Hardening E2E Tests", () => {
 
     const sharedPlansLink = page.getByRole("link", { name: "Open SnapSolve Plans" });
     await expect(sharedPlansLink).toBeVisible();
-    await expect(sharedPlansLink).toHaveAttribute("href", "https://snapsolve.ink/cockpit/#/subscription");
+    await expect(sharedPlansLink).toHaveAttribute("href", "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby");
   });
 
   // Test 6: Paid shared subscription management
@@ -156,6 +156,6 @@ test.describe("SideBy Production Hardening E2E Tests", () => {
     await expect(page.getByText("Pulse Plan")).toBeVisible();
     const manageLink = page.getByRole("link", { name: "Manage in SnapSolve" });
     await expect(manageLink).toBeVisible();
-    await expect(manageLink).toHaveAttribute("href", "https://snapsolve.ink/cockpit/#/subscription");
+    await expect(manageLink).toHaveAttribute("href", "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby");
   });
 });

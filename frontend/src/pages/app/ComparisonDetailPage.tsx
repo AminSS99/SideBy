@@ -715,13 +715,13 @@ const ComparisonDetailPage = () => {
             {job.status === "completed" && (
               <>
                 <AddToCollectionButton comparisonId={job.id} className="min-h-11 text-[10px] font-bold uppercase tracking-wider" />
-                <Link
+                {viewedHistoricalVersionNumber === undefined && <Link
                   to={`/app/comparisons/${job.id}/report`}
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-4 text-[10px] font-bold uppercase tracking-wider text-white/70 transition-colors hover:border-yellow-400/30 hover:text-yellow-200"
                 >
                   <FileText className="h-4 w-4" />
                   {t("st.report.open")}
-                </Link>
+                </Link>}
               </>
             )}
           </div>
