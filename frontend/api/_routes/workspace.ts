@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { requireAuth } from "../_lib/auth.js";
 import { canAccessWorkspace, getAccessibleWorkspaces } from "../_lib/db-auth.js";
 import { createOrLinkSnapSolveWorkspace } from "../_lib/snapsolve-core.js";
+import { lookupClerkEmailVerification } from "../_lib/clerk-email.js";
 import { sendJson } from "../_lib/sideby.js";
 import { logger } from "../_lib/log.js";
 import { createDbClient } from "../../src/db/index.js";
@@ -227,9 +228,13 @@ async function handleWorkspaces(
           .where(eq(users.id, auth.userId))
           .limit(1);
 
+        const email = user?.email ?? null;
+        const verified = await lookupClerkEmailVerification(auth.userId, email);
+
         const snapSolveWorkspace = await createOrLinkSnapSolveWorkspace({
           clerkUserId: auth.userId,
-          email: user?.email ?? null,
+          email: email ?? verified.email,
+          emailVerified: verified.emailVerified,
           externalOwnerId: ownerId,
           externalWorkspaceId: workspace.id,
           workspaceName: name,

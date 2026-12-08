@@ -565,9 +565,33 @@ export default async function handler(
         source: publicSource,
         status: subscription.status,
         billingProvider: subscription.billingProvider,
+        entitlement: subscription.entitlement
+          ? {
+              allowed: subscription.entitlement.allowed,
+              feature: subscription.entitlement.feature,
+              plan: subscription.entitlement.plan,
+              reason: subscription.entitlement.reason,
+              source: subscription.entitlement.source,
+              workspaceId: subscription.entitlement.workspaceId,
+            }
+          : null,
+        trialEndsAt: subscription.trialEndsAt ?? null,
+        trial_ends_at: subscription.trialEndsAt ?? null,
+        currentPeriodEnd: subscription.currentPeriodEnd ?? null,
+        current_period_end: subscription.currentPeriodEnd ?? null,
+        graceEndsAt: subscription.graceEndsAt ?? null,
+        grace_ends_at: subscription.graceEndsAt ?? null,
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd ?? false,
+        cancel_at_period_end: subscription.cancelAtPeriodEnd ?? false,
+        canManageBilling: subscription.canManageBilling ?? true,
+        can_manage_billing: subscription.canManageBilling ?? true,
+        ecosystemProducts: subscription.ecosystemProducts ?? [],
+        ecosystem_products: subscription.ecosystemProducts ?? [],
         snapsolveWorkspace: subscription.snapsolveWorkspace
           ? {
+              id: subscription.snapsolveWorkspace.id,
               name: subscription.snapsolveWorkspace.name,
+              slug: subscription.snapsolveWorkspace.slug,
               plan: subscription.snapsolveWorkspace.plan,
             }
           : null,

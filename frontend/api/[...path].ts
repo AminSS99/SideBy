@@ -50,6 +50,7 @@ import webhooksSubscriptionsId from "./_routes/webhooks/subscriptions/[id].js";
 
 // Billing routes
 import billingCheckout from "./_routes/billing/checkout.js";
+import billingLifecycle from "./_routes/billing/lifecycle.js";
 import billingPortal from "./_routes/billing/portal.js";
 
 // Other single routes
@@ -272,6 +273,10 @@ async function routeRequest(
   if (segment0 === "billing") {
     if (segment1 === "checkout") return billingCheckout(request, response);
     if (segment1 === "portal") return billingPortal(request, response);
+    if (segment1 === "lifecycle" && segment2 && segment3 === undefined) {
+      request.query.action = segment2;
+      return billingLifecycle(request, response);
+    }
   }
 
   // API Keys

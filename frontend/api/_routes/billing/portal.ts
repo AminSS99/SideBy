@@ -7,7 +7,7 @@ export const config = {
   maxDuration: 20,
 };
 
-const SNAP_SOLVE_BILLING_URL = "https://snapsolve.ink/cockpit/#/subscription";
+const CANONICAL_SNAPSOLVE_PORTAL_FALLBACK = "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby";
 
 export default async function handler(
   request: VercelRequest,
@@ -21,8 +21,9 @@ export default async function handler(
     await requireAuth(request);
 
     return sendJson(response, {
-      url: SNAP_SOLVE_BILLING_URL,
+      url: CANONICAL_SNAPSOLVE_PORTAL_FALLBACK,
       billingProvider: "snapsolve",
+      sourceProduct: "sideby",
     });
   } catch (error) {
     const status =

@@ -1,0 +1,346 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+
+const mocks = vi.hoisted(() => ({
+  requireAuth: vi.fn(),
+  checkRateLimit: vi.fn(),
+  assertRedisAvailable: vi.fn(),
+  getUsageStatus: vi.fn(),
+  getMonthlyUsageStatus: vi.fn(),
+  resolveSubscriptionState: vi.fn(),
+  isBillingConfigured: vi.fn(),
+  lookupClerkEmailVerification: vi.fn(),
+  resolveSnapSolveWorkspaceSession: vi.fn(),
+  getSnapSolveLifecycleState: vi.fn(),
+  submitSnapSolveExitFeedback: vi.fn(),
+  cancelSnapSolveSubscription: vi.fn(),
+  createSnapSolveLifecyclePortal: vi.fn(),
+  dbSelect: vi.fn(),
+}));
+
+vi.mock("../_lib/auth.js", () => ({
+  requireAuth: mocks.requireAuth,
+}));
+
+vi.mock("../_lib/route-guard.js", () => ({
+  getClientIp: () => "127.0.0.1",
+}));
+
+vi.mock("../_lib/rate-limit.js", () => ({
+  checkRateLimit: mocks.checkRateLimit,
+  getUsageStatus: mocks.getUsageStatus,
+  getMonthlyUsageStatus: mocks.getMonthlyUsageStatus,
+}));
+
+vi.mock("../_lib/redis.js", () => ({
+  assertRedisAvailable: mocks.assertRedisAvailable,
+}));
+
+vi.mock("../_lib/sideby.js", () => ({
+  sendJson: (res: VercelResponse, payload: unknown, status = 200) =>
+    res.status(status).json(payload),
+}));
+
+vi.mock("../_lib/subscription.js", () => ({
+  resolveSubscriptionState: mocks.resolveSubscriptionState,
+  isBillingConfigured: mocks.isBillingConfigured,
+}));
+
+vi.mock("../_lib/clerk-email.js", () => ({
+  lookupClerkEmailVerification: mocks.lookupClerkEmailVerification,
+}));
+
+vi.mock("../_lib/snapsolve-core.js", () => ({
+  SnapSolveCoreHttpError: class extends Error {
+    status: number;
+    endpoint: string;
+    constructor(endpoint: string, status: number, message: string) {
+      super(message);
+      this.status = status;
+      this.endpoint = endpoint;
+    }
+  },
+  resolveSnapSolveWorkspaceSession: mocks.resolveSnapSolveWorkspaceSession,
+  getSnapSolveLifecycleState: mocks.getSnapSolveLifecycleState,
+  submitSnapSolveExitFeedback: mocks.submitSnapSolveExitFeedback,
+  cancelSnapSolveSubscription: mocks.cancelSnapSolveSubscription,
+  createSnapSolveLifecyclePortal: mocks.createSnapSolveLifecyclePortal,
+}));
+
+vi.mock("../../src/db/index.js", () => ({
+  createDbClient: () => ({
+    select: mocks.dbSelect,
+  }),
+}));
+
+import checkoutHandler from "./billing/checkout.js";
+import portalHandler from "./billing/portal.js";
+import lifecycleHandler from "./billing/lifecycle.js";
+import usageHandler from "./usage.js";
+
+function makeRes() {
+  const headers: Record<string, string> = {};
+  let statusCode = 200;
+  let body: unknown;
+  const res = {
+    setHeader: (key: string, value: string) => {
+      headers[key] = value;
+    },
+    status: (code: number) => {
+      statusCode = code;
+      return res;
+    },
+    json: (payload: unknown) => {
+      body = payload;
+      return res;
+    },
+  };
+  return {
+    res: res as unknown as VercelResponse,
+    get status() {
+      return statusCode;
+    },
+    get body() {
+      return body;
+    },
+    headers,
+  };
+}
+
+describe("SideBy billing canonical origin, usage entitlement propagation, and lifecycle proxy", () => {
+  const serverWorkspaceId = "11111111-1111-4111-8111-111111111111";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireAuth.mockResolvedValue({ userId: "user_sideby_1", orgId: null, orgRole: null });
+    mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetAt: Date.now() + 60_000 });
+    mocks.assertRedisAvailable.mockResolvedValue(undefined);
+    mocks.isBillingConfigured.mockReturnValue({ billingConfigured: true, billingProvider: "snapsolve" });
+    mocks.lookupClerkEmailVerification.mockResolvedValue({ email: "user@example.test", emailVerified: true });
+    mocks.dbSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: async () => [{ email: "user@example.test" }],
+        }),
+      }),
+    });
+    mocks.resolveSnapSolveWorkspaceSession.mockResolvedValue({
+      snapsolve_user_id: "ss_sideby_1",
+      default_workspace_id: serverWorkspaceId,
+      workspaces: [
+        {
+          workspace_id: serverWorkspaceId,
+          name: "Personal Workspace",
+          slug: "personal",
+          role: "owner",
+          plan: "pulse",
+          product_enabled: true,
+        },
+      ],
+    });
+  });
+
+  it("returns canonical https://www.snapsolve.ink URLs with sourceProduct=sideby on checkout and portal", async () => {
+    const checkoutRes = makeRes();
+    await checkoutHandler(
+      {
+        method: "POST",
+        body: { plan: "core", return_to: "https://evil.example" },
+        headers: {},
+      } as unknown as VercelRequest,
+      checkoutRes.res,
+    );
+
+    expect(checkoutRes.status).toBe(200);
+    expect(checkoutRes.body).toEqual({
+      checkoutUrl: "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby&plan=core",
+      billingProvider: "snapsolve",
+      sourceProduct: "sideby",
+      requestedPlan: "core",
+    });
+
+    const portalRes = makeRes();
+    await portalHandler(
+      {
+        method: "POST",
+        body: { return_to: "https://evil.example" },
+        headers: {},
+      } as unknown as VercelRequest,
+      portalRes.res,
+    );
+
+    expect(portalRes.status).toBe(200);
+    expect(portalRes.body).toEqual({
+      url: "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby",
+      billingProvider: "snapsolve",
+      sourceProduct: "sideby",
+    });
+  });
+
+  it("propagates subscription.entitlement and full lifecycle fields from GET /api/usage", async () => {
+    mocks.resolveSubscriptionState.mockResolvedValue({
+      plan: "pro",
+      source: "snapsolve_workspace",
+      status: "trialing",
+      isUnlimited: false,
+      billingConfigured: true,
+      billingProvider: "snapsolve",
+      trialEndsAt: "2026-12-11T00:00:00.000Z",
+      currentPeriodEnd: "2026-12-20T00:00:00.000Z",
+      graceEndsAt: null,
+      cancelAtPeriodEnd: false,
+      canManageBilling: true,
+      ecosystemProducts: ["sideby", "orizonte", "rallia"],
+      entitlement: {
+        allowed: true,
+        feature: "comparison",
+        plan: "pulse",
+        reason: "enabled",
+        source: "subscription",
+        workspaceId: serverWorkspaceId,
+      },
+      snapsolveWorkspace: {
+        id: serverWorkspaceId,
+        name: "Personal Workspace",
+        slug: "personal",
+        plan: "pulse",
+      },
+      limits: {
+        comparisonsPerDay: 50,
+        followUpsPerDay: 100,
+        refreshesPerDay: 20,
+        exportsPerDay: 50,
+        watchlistsPerDay: 20,
+      },
+      message: "Your SnapSolve plan limits are active.",
+    });
+    mocks.getUsageStatus.mockResolvedValue({ comparison: { used: 1, limit: 50, remaining: 49 } });
+    mocks.getMonthlyUsageStatus.mockResolvedValue({});
+
+    const res = makeRes();
+    await usageHandler(
+      { method: "GET", query: {}, headers: {} } as unknown as VercelRequest,
+      res.res,
+    );
+
+    expect(res.status).toBe(200);
+    expect((res.body as { subscription: Record<string, unknown> }).subscription).toMatchObject({
+      source: "snapsolve",
+      status: "trialing",
+      billingProvider: "snapsolve",
+      trial_ends_at: "2026-12-11T00:00:00.000Z",
+      current_period_end: "2026-12-20T00:00:00.000Z",
+      cancel_at_period_end: false,
+      can_manage_billing: true,
+      ecosystem_products: ["sideby", "orizonte", "rallia"],
+      entitlement: {
+        allowed: true,
+        plan: "pulse",
+        workspaceId: serverWorkspaceId,
+      },
+      snapsolveWorkspace: {
+        id: serverWorkspaceId,
+        name: "Personal Workspace",
+        slug: "personal",
+        plan: "pulse",
+      },
+    });
+  });
+
+  it("proxies authenticated lifecycle state, exit-feedback, cancel, and portal using server-resolved workspaceId", async () => {
+    const spoofedWorkspaceId = "99999999-9999-4999-8999-999999999999";
+
+    mocks.getSnapSolveLifecycleState.mockResolvedValue({
+      workspace_id: serverWorkspaceId,
+      workspace_name: "Personal Workspace",
+      plan: "pulse",
+      status: "trialing",
+      cancel_at_period_end: false,
+    });
+    const stateRes = makeRes();
+    await lifecycleHandler(
+      {
+        method: "GET",
+        query: { action: "state", workspace_id: spoofedWorkspaceId },
+        headers: {},
+      } as unknown as VercelRequest,
+      stateRes.res,
+    );
+    expect(stateRes.status).toBe(200);
+    expect(mocks.getSnapSolveLifecycleState).toHaveBeenCalledWith({
+      clerkUserId: "user_sideby_1",
+      workspaceId: serverWorkspaceId,
+    });
+
+    const badFb = makeRes();
+    await lifecycleHandler(
+      {
+        method: "POST",
+        query: { action: "exit-feedback" },
+        body: { reasonCode: "invalid_code" },
+        headers: {},
+      } as unknown as VercelRequest,
+      badFb.res,
+    );
+    expect(badFb.status).toBe(400);
+    expect(mocks.submitSnapSolveExitFeedback).not.toHaveBeenCalled();
+
+    mocks.submitSnapSolveExitFeedback.mockResolvedValue({ success: true, duplicate: false, feedback_id: "fb_1" });
+    const goodFb = makeRes();
+    await lifecycleHandler(
+      {
+        method: "POST",
+        query: { action: "exit-feedback" },
+        body: { reasonCode: "short_project", comment: "Done researching", workspace_id: spoofedWorkspaceId },
+        headers: {},
+      } as unknown as VercelRequest,
+      goodFb.res,
+    );
+    expect(goodFb.status).toBe(200);
+    expect(mocks.submitSnapSolveExitFeedback).toHaveBeenCalledWith({
+      clerkUserId: "user_sideby_1",
+      workspaceId: serverWorkspaceId,
+      reasonCode: "short_project",
+      comment: "Done researching",
+    });
+
+    mocks.cancelSnapSolveSubscription.mockResolvedValue({
+      mode: "portal_fallback",
+      portal_url: "https://portal.dodo.test/sideby",
+    });
+    const cancelRes = makeRes();
+    await lifecycleHandler(
+      {
+        method: "POST",
+        query: { action: "cancel" },
+        body: { workspace_id: spoofedWorkspaceId, return_to: "https://evil.example" },
+        headers: {},
+      } as unknown as VercelRequest,
+      cancelRes.res,
+    );
+    expect(cancelRes.status).toBe(200);
+    expect(mocks.cancelSnapSolveSubscription).toHaveBeenCalledWith({
+      clerkUserId: "user_sideby_1",
+      workspaceId: serverWorkspaceId,
+    });
+
+    mocks.createSnapSolveLifecyclePortal.mockResolvedValue({
+      portal_url: "https://portal.dodo.test/sideby-portal",
+    });
+    const portalRes = makeRes();
+    await lifecycleHandler(
+      {
+        method: "POST",
+        query: { action: "portal" },
+        body: { workspace_id: spoofedWorkspaceId, return_to: "https://evil.example" },
+        headers: {},
+      } as unknown as VercelRequest,
+      portalRes.res,
+    );
+    expect(portalRes.status).toBe(200);
+    expect(mocks.createSnapSolveLifecyclePortal).toHaveBeenCalledWith({
+      clerkUserId: "user_sideby_1",
+      workspaceId: serverWorkspaceId,
+    });
+  });
+});
