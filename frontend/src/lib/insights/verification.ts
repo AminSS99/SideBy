@@ -4,7 +4,7 @@
  * A fact is "corroborated" only when a second, independent domain (a
  * different root domain) supports the same value — either as another
  * extracted fact for the same entity and label, or because that source's
- * retrieved summary contains the fact's distinctive measured value. Facts
+ * retrieved summary attributes the same measured criterion to that entity. Facts
  * without a retrievable URL are "unsourced". Nothing here upgrades a claim
  * the record does not support.
  */
@@ -14,6 +14,7 @@ import { findAmounts } from "./pricing.js";
 import {
   allFacts,
   isRetrievableUrl,
+  isEntityKey,
   normalizeLabel,
   round,
   toEvidence,
@@ -99,13 +100,25 @@ const distinctiveNeedle = (value: string, label: string): RegExp | null => {
   return null;
 };
 
-export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources">): VerificationSummary => {
+export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"> & Partial<Pick<InsightResult, "entities">>): VerificationSummary => {
   const facts = allFacts(result);
   const groups = new Map<string, typeof facts>();
+  const sourceEntities = new Map<string, Set<string>>();
   for (const fact of facts) {
-    const key = `${fact.entity}::${normalizeLabel(fact.label)}`;
+    const key = `${fact.entity}::${normalizeLabel(fact.category)}::${normalizeLabel(fact.label)}`;
     groups.set(key, [...(groups.get(key) ?? []), fact]);
+    if (isRetrievableUrl(fact.sourceUrl)) {
+      const entities = sourceEntities.get(fact.sourceUrl) ?? new Set<string>();
+      entities.add(fact.entity);
+      sourceEntities.set(fact.sourceUrl, entities);
+    }
   }
+  const aliases = (key: "a" | "b") => {
+    const full = normalizeLabel(result.entities?.[key]?.name ?? "");
+    const parts = full.split(" ");
+    return [full, ...(parts.length >= 3 ? [parts.slice(1).join(" ")] : [])].filter(value => value.length > 2);
+  };
+  const entityAliases = { a: aliases("a"), b: aliases("b") };
   const summaries = (result.sources ?? [])
     .filter((source) => isRetrievableUrl(source.url) && source.summary)
     .map((source) => ({ url: source.url, root: rootDomainOf(hostnameOf(source.url) ?? ""), text: source.summary as string }));
@@ -122,7 +135,7 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
     const supporting = new Set<string>([ownRoot]);
     const conflicting = new Set<string>();
     const supporterUrls = new Set<string>();
-    const siblings = groups.get(`${fact.entity}::${normalizeLabel(fact.label)}`) ?? [];
+    const siblings = groups.get(`${fact.entity}::${normalizeLabel(fact.category)}::${normalizeLabel(fact.label)}`) ?? [];
     for (const sibling of siblings) {
       if (sibling === fact || !isRetrievableUrl(sibling.sourceUrl)) continue;
       const root = rootDomainOf(hostnameOf(sibling.sourceUrl) ?? "");
@@ -135,10 +148,25 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
       }
     }
     const needle = distinctiveNeedle(fact.value, fact.label);
-    if (needle) {
+    const measure = parseMeasure(fact.value, fact.label);
+    const batteryCapacity = /\bbattery\b/i.test(fact.label) && (measure?.dimension === "charge" || measure?.dimension === "energy");
+    const weight = /\b(weight|mass)\b/i.test(fact.label) && measure?.dimension === "mass";
+    if (needle && isEntityKey(fact.entity) && (batteryCapacity || weight)) {
+      const ownAliases = entityAliases[fact.entity];
+      const opposingAliases = entityAliases[fact.entity === "a" ? "b" : "a"];
       for (const summary of summaries) {
         if (!summary.root || summary.root === ownRoot || supporting.has(summary.root)) continue;
-        if (needle.test(summary.text)) {
+        const owners = sourceEntities.get(summary.url);
+        if (owners?.size !== 1 || !owners.has(fact.entity)) continue;
+        const supported = summary.text.split(/(?<=[.!?])\s+|[;\n]/).some(passage => {
+          const normalized = ` ${normalizeLabel(passage)} `;
+          return ownAliases.some(alias => normalized.includes(` ${alias} `))
+            && !opposingAliases.some(alias => normalized.includes(` ${alias} `))
+            && !/\b(accessory|case|charger|headphones?|not|unknown|uncertain)\b/i.test(passage)
+            && needle.test(passage)
+            && (!weight || /\b(weighs?|weight|mass)\b/i.test(passage));
+        });
+        if (supported) {
           supporting.add(summary.root);
           supporterUrls.add(summary.url);
         }

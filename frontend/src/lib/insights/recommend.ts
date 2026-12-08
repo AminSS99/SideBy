@@ -2,14 +2,14 @@
  * Personalized recommendation.
  *
  * Combines the weighted ranking with the user's budget and must-have
- * keywords. A must-have is "met" only if a cited fact mentions it; otherwise
+ * keywords. A must-have is "met" only with affirmative cited evidence; otherwise
  * it is reported as "no cited evidence" — absence of evidence is never turned
  * into a claim that the product lacks the feature. The output is labeled as
  * computed from the user's own priorities.
  */
 import type { PriceSummary } from "./pricing.js";
 import type { RankingResult } from "./ranking.js";
-import { allFacts, normalizeLabel, type InsightEntityKey, type InsightResult } from "./types.js";
+import { allFacts, isRetrievableUrl, normalizeLabel, type InsightEntityKey, type InsightResult } from "./types.js";
 
 export type Budget = { amount: number; currency: string; period: "one_time" | "month" | "year" };
 
@@ -58,17 +58,24 @@ export const checkMustHaves = (
   key: InsightEntityKey,
   mustHaves: string[],
 ): EntityFit["mustHaves"] => {
-  const facts = allFacts(result).filter((fact) => fact.entity === key);
+  const facts = allFacts(result).filter((fact) => fact.entity === key && isRetrievableUrl(fact.sourceUrl));
   return mustHaves
     .map((keyword) => keyword.trim())
     .filter(Boolean)
     .slice(0, 12)
     .map((keyword) => {
       const needle = normalizeLabel(keyword);
-      const hit = facts.find((fact) => {
+      const matching = facts.filter((fact) => {
         const haystack = ` ${normalizeLabel(`${fact.label} ${fact.value}`)} `;
-        return needle.length > 0 && haystack.includes(` ${needle}`);
+        return needle.length > 0 && haystack.includes(` ${needle} `);
       });
+      const unsupported = matching.some(fact =>
+        /\b(no|not|never|without|lacks?|unsupported|unavailable|disabled|unknown|unclear|unconfirmed|unverified|uncertain|pending|planned|maybe|may|might|could|tbd|varies|depends|if|only|limited|requires?)\b|n['’]t\b|\bcoming soon\b/i.test(`${fact.label} ${fact.value}`),
+      );
+      const hit = unsupported ? undefined : matching.find(fact =>
+        ` ${normalizeLabel(fact.value)} `.includes(` ${needle} `)
+        || /\b(yes|supports?|supported|available|included|enabled|built.in|native|offers?|provides?)\b/i.test(fact.value),
+      );
       return { keyword, met: Boolean(hit), evidenceLabel: hit ? hit.label : null };
     });
 };

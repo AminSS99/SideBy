@@ -115,7 +115,7 @@ export type PriceSummary = {
   byEntity: Record<InsightEntityKey, EntityPricing>;
   comparable: boolean;
   /** Why the two entry prices can't be compared, when they can't. */
-  reason: "missing_price" | "currency_mismatch" | "period_mismatch" | null;
+  reason: "missing_price" | "currency_mismatch" | "period_mismatch" | "unit_mismatch" | null;
   cheaper: InsightEntityKey | "tie" | null;
   /** How much more the pricier entry costs, in percent of the cheaper one. */
   differencePct: number | null;
@@ -180,9 +180,9 @@ export const extractPricing = (result: Pick<InsightResult, "categories">): Price
     if (!pair) return { byEntity, comparable: false, reason: "currency_mismatch", cheaper: null, differencePct: null };
     byEntity.a.entry = pair[0];
     byEntity.b.entry = pair[1];
-  } else if (comparableBasis(a) !== comparableBasis(b) || a.period === "unknown") {
+  } else if (comparableBasis(a) !== comparableBasis(b) || a.period === "unknown" || a.perSeat !== b.perSeat) {
     const pair = findComparablePair(byEntity.a.points, byEntity.b.points);
-    if (!pair) return { byEntity, comparable: false, reason: "period_mismatch", cheaper: null, differencePct: null };
+    if (!pair) return { byEntity, comparable: false, reason: a.perSeat !== b.perSeat ? "unit_mismatch" : "period_mismatch", cheaper: null, differencePct: null };
     byEntity.a.entry = pair[0];
     byEntity.b.entry = pair[1];
   }
@@ -199,6 +199,7 @@ const findComparablePair = (left: PricePoint[], right: PricePoint[]): [PricePoin
   for (const l of left) {
     for (const r of right) {
       if (l.currency !== r.currency) continue;
+      if (l.perSeat !== r.perSeat) continue;
       if (l.period === "unknown" || r.period === "unknown") continue;
       if (comparableBasis(l) !== comparableBasis(r)) continue;
       if (!best || basisAmount(l) + basisAmount(r) < basisAmount(best[0]) + basisAmount(best[1])) best = [l, r];

@@ -121,24 +121,60 @@ for (const width of [390, 1440]) {
       await studio.scrollIntoViewIfNeeded();
       await expect(studio.getByRole("heading", { name: "Decide with evidence" })).toBeVisible();
       await expect(studio.getByText("Best fit for your priorities")).toBeVisible();
-      await page.waitForTimeout(900);
-      await studio.screenshot(SHOTS ? { path: `${SHOTS}/studio-fit-${width}.png` } : undefined);
+      if (SHOTS) {
+        await page.waitForTimeout(900);
+        await studio.screenshot({ path: `${SHOTS}/studio-fit-${width}.png` });
+      }
 
       await studio.getByRole("tab", { name: "Specs" }).click();
       await expect(studio.getByRole("rowheader", { name: /Weight/ })).toBeVisible();
-      await page.waitForTimeout(900);
-      await studio.screenshot(SHOTS ? { path: `${SHOTS}/studio-specs-${width}.png` } : undefined);
+      if (SHOTS) {
+        await page.waitForTimeout(900);
+        await studio.screenshot({ path: `${SHOTS}/studio-specs-${width}.png` });
+      }
 
       await studio.getByRole("tab", { name: "Price & value" }).click();
       await expect(studio.getByText("Total cost of ownership")).toBeVisible();
-      await page.waitForTimeout(900);
-      await studio.screenshot(SHOTS ? { path: `${SHOTS}/studio-value-${width}.png` } : undefined);
+      if (SHOTS) {
+        await page.waitForTimeout(900);
+        await studio.screenshot({ path: `${SHOTS}/studio-value-${width}.png` });
+      }
 
       await studio.getByRole("tab", { name: "Trust" }).click();
       await expect(studio.getByText("Transparency ledger")).toBeVisible();
-      await page.waitForTimeout(1300);
-      await studio.screenshot(SHOTS ? { path: `${SHOTS}/studio-trust-${width}.png` } : undefined);
+      if (SHOTS) {
+        await page.waitForTimeout(1300);
+        await studio.screenshot({ path: `${SHOTS}/studio-trust-${width}.png` });
+      }
       await noHorizontalScroll(page);
+    });
+
+    test("mixed seat and flat subscription prices remain non-comparable", async ({ page }) => {
+      const mixed = {
+        ...RESULT,
+        categories: [{
+          name: "Pricing",
+          winner: "tie",
+          verdict: "",
+          facts: [
+            { entity: "a", label: "Entry price", value: "$10 per user per month", sourceUrl: "https://seat.example/pricing", confidence: 0.9 },
+            { entity: "b", label: "Entry price", value: "$30 per month", sourceUrl: "https://flat.example/pricing", confidence: 0.9 },
+          ],
+        }],
+      };
+      await page.route(`**/api/comparisons/${CMP_ID}`, route => json(route, {
+        id: CMP_ID, status: "completed", query: mixed.query, result: mixed, visibility: "private", activity: [],
+      }));
+      await page.goto(`/app/comparisons/${CMP_ID}`);
+      if (width < 1024) await page.getByRole("tab", { name: /Matrix|Intelligence/i }).first().click();
+      const studio = page.locator("#research-studio");
+      await studio.getByRole("tab", { name: "Price & value" }).click();
+      await expect(studio.getByText("Per-seat and flat-rate prices need the same seat basis before they can be compared.")).toBeVisible();
+      await expect(studio.getByText("Lower price", { exact: true })).toHaveCount(0);
+      await studio.getByLabel("Seats").fill("10");
+      await expect(studio.getByText("Lower price", { exact: true })).toHaveCount(0);
+      await noHorizontalScroll(page);
+      await shot(page, `studio-unit-basis-${width}`);
     });
 
     test("profile switch changes weights live", async ({ page }) => {

@@ -23,7 +23,7 @@ export function ValueAnalysis({
   const periodLabel = (point: PricePoint) =>
     ({ one_time: t("st.value.period.oneTime"), month: t("st.value.period.month"), year: t("st.value.period.year"), unknown: t("st.value.period.unknown") })[point.period];
   const reasonLabel = pricing.reason
-    ? { missing_price: t("st.value.reason.missing"), currency_mismatch: t("st.value.reason.currency"), period_mismatch: t("st.value.reason.period") }[pricing.reason]
+    ? { missing_price: t("st.value.reason.missing"), currency_mismatch: t("st.value.reason.currency"), period_mismatch: t("st.value.reason.period"), unit_mismatch: t("st.value.reason.unit") }[pricing.reason]
     : null;
   const anyPerSeat = pricing.byEntity.a.entry?.perSeat || pricing.byEntity.b.entry?.perSeat;
 
