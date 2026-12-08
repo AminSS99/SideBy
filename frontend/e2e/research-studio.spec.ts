@@ -169,10 +169,13 @@ for (const width of [390, 1440]) {
       if (width < 1024) await page.getByRole("tab", { name: /Matrix|Intelligence/i }).first().click();
       const studio = page.locator("#research-studio");
       await studio.getByRole("tab", { name: "Price & value" }).click();
-      await expect(studio.getByText("Per-seat and flat-rate prices need the same seat basis before they can be compared.")).toBeVisible();
+      const warning = studio.getByText("Per-seat and flat-rate prices need the same seat basis before they can be compared.");
+      await expect(warning).toBeVisible();
       await expect(studio.getByText("Lower price", { exact: true })).toHaveCount(0);
       await studio.getByLabel("Seats").fill("10");
       await expect(studio.getByText("Lower price", { exact: true })).toHaveCount(0);
+      await warning.scrollIntoViewIfNeeded();
+      await expect(warning).toBeInViewport();
       await noHorizontalScroll(page);
       await shot(page, `studio-unit-basis-${width}`);
     });
