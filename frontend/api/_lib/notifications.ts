@@ -10,6 +10,7 @@ import type { DbClient } from "../../src/db/index.js";
 import { notifications } from "../../src/db/schema.js";
 import { notifyUserOfComparisonEvent, type PushNotificationType } from "./push.js";
 import { logger } from "./log.js";
+import { canAccessComparisonAsMember } from "./db-auth.js";
 
 export type NotificationKind = "price_alert" | "team_vote" | "fact_flag" | "collection_shared" | "system";
 
@@ -31,6 +32,10 @@ const truncate = (value: string, max: number) => (value.length <= max ? value : 
 
 /** Returns true when a new row was written (false when deduplicated). */
 export async function createNotification(db: DbClient, input: NewNotification): Promise<boolean> {
+  const comparisonId = input.push?.comparisonId ?? (
+    typeof input.metadata?.comparisonId === "string" ? input.metadata.comparisonId : null
+  );
+  if (comparisonId && !(await canAccessComparisonAsMember(db, input.userId, comparisonId))) return false;
   const link = safeLink(input.link);
   const inserted = await db
     .insert(notifications)

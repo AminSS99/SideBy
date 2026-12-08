@@ -18,6 +18,7 @@ import { currentEntryPrice, evaluateAlerts } from "../_lib/price-alerts.js";
 import { httpError, isUuid, methodNotAllowed, queryParam, requireUuidParam, sendRouteError } from "../_lib/route-utils.js";
 import { createDbClient } from "../../src/db/index.js";
 import { comparisons, priceAlerts } from "../../src/db/schema.js";
+import { canAccessComparisonAsMember } from "../_lib/db-auth.js";
 
 const MAX_ALERTS = 30;
 
@@ -96,8 +97,12 @@ export default async function handler(request: VercelRequest, response: VercelRe
           )
           .orderBy(desc(priceAlerts.createdAt))
           .limit(MAX_ALERTS);
+        const accessible = [];
+        for (const row of rows) {
+          if (await canAccessComparisonAsMember(db, auth.userId, row.alert.comparisonId)) accessible.push(row);
+        }
         return sendJson(response, {
-          alerts: rows.map((row) => {
+          alerts: accessible.map((row) => {
             const result = row.result as { entities?: { a?: { name?: string }; b?: { name?: string } } } | null;
             const title = result?.entities?.a?.name && result?.entities?.b?.name ? `${result.entities.a.name} vs ${result.entities.b.name}` : row.query.slice(0, 80);
             return serialize(row.alert, title);
@@ -145,6 +150,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (!row) throw httpError(404, "Alert not found.");
 
     if (request.method === "PATCH") {
+      await requireMemberComparison(db, auth.userId, row.comparisonId);
       const body = UpdateSchema.parse(request.body ?? {});
       const condition = body.condition ?? row.condition;
       const targetAmount = body.targetAmount !== undefined ? body.targetAmount : row.targetAmount === null ? null : Number(row.targetAmount);

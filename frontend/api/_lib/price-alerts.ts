@@ -13,6 +13,7 @@ import { comparisons, comparisonVersions, priceAlerts } from "../../src/db/schem
 import { extractPricing, formatMoney, type InsightResult, type PricePoint } from "../../src/lib/insights/index.js";
 import { createNotification } from "./notifications.js";
 import { logger } from "./log.js";
+import { canAccessComparisonAsMember } from "./db-auth.js";
 
 export type AlertRule = {
   condition: "below" | "above" | "any_change";
@@ -80,11 +81,20 @@ const describeTrigger = (row: AlertRow, evaluation: AlertEvaluation) => {
 /** Evaluate the given alerts against their comparisons' current records and persist the outcome. */
 export async function evaluateAlerts(db: DbClient, rows: AlertRow[]): Promise<{ checked: number; triggered: number }> {
   if (rows.length === 0) return { checked: 0, triggered: 0 };
-  const ids = [...new Set(rows.map((row) => row.comparisonId))];
+  const accessible: AlertRow[] = [];
+  for (const row of rows) {
+    if (await canAccessComparisonAsMember(db, row.userId, row.comparisonId)) {
+      accessible.push(row);
+    } else {
+      await db.update(priceAlerts).set({ status: "paused", updatedAt: new Date() }).where(eq(priceAlerts.id, row.id));
+    }
+  }
+  if (accessible.length === 0) return { checked: 0, triggered: 0 };
+  const ids = [...new Set(accessible.map((row) => row.comparisonId))];
   const results = await db.select({ id: comparisons.id, result: comparisons.result }).from(comparisons).where(inArray(comparisons.id, ids));
   const byId = new Map(results.map((row) => [row.id, (row.result as InsightResult | null) ?? null]));
   let triggered = 0;
-  for (const row of rows) {
+  for (const row of accessible) {
     const entry = currentEntryPrice(byId.get(row.comparisonId) ?? null, row.entity);
     const evaluation = evaluateAlertRule(ruleFromRow(row), entry);
     const now = new Date();
@@ -117,7 +127,7 @@ export async function evaluateAlerts(db: DbClient, rows: AlertRow[]): Promise<{ 
       }).catch((error) => logger.warn("Price alert notification failed", { error: error instanceof Error ? error.message : String(error) }));
     }
   }
-  return { checked: rows.length, triggered };
+  return { checked: accessible.length, triggered };
 }
 
 /** Cron entry: active alerts whose comparison changed since the last check. */

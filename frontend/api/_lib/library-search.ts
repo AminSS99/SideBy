@@ -9,6 +9,7 @@
 import { sql } from "drizzle-orm";
 import { embedText, toVectorLiteral } from "./embeddings.js";
 import type { DbClient } from "../../src/db/index.js";
+import { getAccessibleWorkspaces } from "./db-auth.js";
 
 /** Below this cosine similarity, semantic hits are noise rather than matches. */
 export const MIN_SEMANTIC_SIMILARITY = 0.35;
@@ -51,11 +52,11 @@ export function escapeLikePattern(value: string): string {
 
 type LibraryAuth = { userId: string; orgId?: string | null };
 
-/** Own rows, the caller's team rows, and properly published public rows only. */
-function libraryAccessFilter(auth: LibraryAuth) {
+async function libraryAccessFilter(db: DbClient, auth: LibraryAuth) {
+  const workspaceIds = (await getAccessibleWorkspaces(db, auth.userId)).map(workspace => workspace.id);
   return sql`(
-    clerk_user_id = ${auth.userId}
-    ${auth.orgId ? sql`or (clerk_org_id = ${auth.orgId} and visibility = 'team')` : sql``}
+    (workspace_id is null and clerk_user_id = ${auth.userId})
+    ${workspaceIds.length ? sql`or workspace_id in (${sql.join(workspaceIds.map(id => sql`${id}`), sql`, `)})` : sql``}
     or (visibility = 'public' and input_scope = 'public')
   )`;
 }
@@ -66,7 +67,7 @@ export async function searchComparisonLibrary(
   query: string,
   limit: number,
 ): Promise<LibraryHit[]> {
-  const accessFilter = libraryAccessFilter(auth);
+  const accessFilter = await libraryAccessFilter(db, auth);
 
   // 1. Keyword matches: what people expect when they type an entity name.
   const keywordRows = getRows<Row>(await db.execute(sql`
@@ -133,13 +134,14 @@ type StoredResult = {
  */
 export async function loadComparisonDigests(db: DbClient, auth: LibraryAuth, ids: string[]): Promise<string> {
   if (ids.length === 0) return "";
+  const accessFilter = await libraryAccessFilter(db, auth);
   // Re-applies the library access filter: callers must not be trusted to pass
   // only ids that searchComparisonLibrary returned (L-3).
   const rows = getRows<{ id: string; query: string; result: unknown }>(await db.execute(sql`
     select id, query, result
     from comparisons
     where id in ${ids.slice(0, 20)}
-      and ${libraryAccessFilter(auth)}
+      and ${accessFilter}
   `));
 
   return rows

@@ -3,6 +3,10 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
 const embedTextMock = vi.fn();
+const accessibleWorkspacesMock = vi.fn();
+vi.mock("../db-auth.js", () => ({
+  getAccessibleWorkspaces: (...args: unknown[]) => accessibleWorkspacesMock(...args),
+}));
 vi.mock("../embeddings.js", () => ({
   embedText: (...args: unknown[]) => embedTextMock(...args),
   toVectorLiteral: () => "[0.1,0.2]",
@@ -12,6 +16,7 @@ import { loadComparisonDigests, MIN_SEMANTIC_SIMILARITY, searchComparisonLibrary
 import type { DbClient } from "../../../src/db/index.js";
 
 const dialect = new PgDialect();
+beforeEach(() => accessibleWorkspacesMock.mockReset().mockResolvedValue([]));
 const row = (id: string, similarity: number, owner = "user_me") => ({
   id, query: `Query ${id}`, slug: id, status: "completed", source_count: 4, overall_confidence: "0.8",
   updated_at: "2026-11-01T00:00:00.000Z", clerk_user_id: owner, similarity,
@@ -63,16 +68,29 @@ describe("searchComparisonLibrary", () => {
     await searchComparisonLibrary(db, { userId: "user_me" }, "go", 5);
     expect(embedTextMock).not.toHaveBeenCalled();
   });
+
+  it("uses current workspace access for both search paths, not creator or token org alone", async () => {
+    accessibleWorkspacesMock.mockResolvedValue([{ id: "workspace_current" }]);
+    const { db, queries } = fakeDb([[], []]);
+    await searchComparisonLibrary(db, { userId: "user_me", orgId: "org_stale" }, "react", 5);
+    expect(accessibleWorkspacesMock).toHaveBeenCalledWith(db, "user_me");
+    for (const query of queries) {
+      expect(query).toContain("workspace_id is null and clerk_user_id");
+      expect(query).toContain("workspace_id in (");
+      expect(query).not.toContain("clerk_org_id =");
+    }
+  });
 });
 
 describe("loadComparisonDigests (L-3)", () => {
-  type Stored = { id: string; query: string; result: unknown; clerk_user_id: string; clerk_org_id: string | null; visibility: string; input_scope: string };
+  type Stored = { id: string; query: string; result: unknown; clerk_user_id: string; clerk_org_id: string | null; visibility: string; input_scope: string; workspace_id?: string | null };
   const table: Stored[] = [
     { id: "own", query: "Own", result: {}, clerk_user_id: "user_me", clerk_org_id: null, visibility: "private", input_scope: "private" },
     { id: "foreign", query: "Foreign private", result: { verdict: { summary: "secret" } }, clerk_user_id: "user_other", clerk_org_id: null, visibility: "private", input_scope: "private" },
     { id: "foreign-public-derivative", query: "Derivative", result: {}, clerk_user_id: "user_other", clerk_org_id: null, visibility: "public", input_scope: "private" },
     { id: "public", query: "Public", result: {}, clerk_user_id: "user_other", clerk_org_id: null, visibility: "public", input_scope: "public" },
-    { id: "team", query: "Team", result: {}, clerk_user_id: "user_other", clerk_org_id: "org_1", visibility: "team", input_scope: "private" },
+    { id: "team", query: "Team", result: {}, clerk_user_id: "user_other", clerk_org_id: "org_1", visibility: "team", input_scope: "private", workspace_id: "workspace_team" },
+    { id: "revoked-creator", query: "Revoked", result: { verdict: { summary: "later team refresh" } }, clerk_user_id: "user_me", clerk_org_id: "org_1", visibility: "team", input_scope: "private", workspace_id: "workspace_revoked" },
   ];
 
   /** Evaluates the statement like Postgres would for this table: id list plus the access predicate when present. */
@@ -84,12 +102,11 @@ describe("loadComparisonDigests (L-3)", () => {
         statements.push({ sql: query.sql, params: query.params });
         const idList = /id in \(([^)]*)\)/.exec(query.sql)?.[1].split(",").length ?? 0;
         const ids = query.params.slice(0, idList) as string[];
-        const [userId, orgId] = query.params.slice(idList) as string[];
+        const [userId, ...workspaceIds] = query.params.slice(idList) as string[];
         const hasFilter = query.sql.includes("visibility = 'public' and input_scope = 'public'");
-        const orgClause = query.sql.includes("clerk_org_id =");
         const rows = table.filter((row) => ids.includes(row.id)).filter((row) => !hasFilter
-          || row.clerk_user_id === userId
-          || (orgClause && row.clerk_org_id === orgId && row.visibility === "team")
+          || (row.workspace_id == null && row.clerk_user_id === userId)
+          || (row.workspace_id != null && workspaceIds.includes(row.workspace_id))
           || (row.visibility === "public" && row.input_scope === "public"));
         return { rows };
       }),
@@ -105,6 +122,7 @@ describe("loadComparisonDigests (L-3)", () => {
   });
 
   it("still returns own, team and properly public rows", async () => {
+    accessibleWorkspacesMock.mockResolvedValue([{ id: "workspace_team" }]);
     const { db } = evaluatingDb();
     const digest = await loadComparisonDigests(db, { userId: "user_me", orgId: "org_1" }, ["own", "team", "public", "foreign"]);
     expect(digest).toContain("[comparison: Own]");
@@ -112,6 +130,13 @@ describe("loadComparisonDigests (L-3)", () => {
     expect(digest).toContain("[comparison: Public]");
     expect(digest).not.toContain("Foreign private");
     expect(digest).not.toContain("secret");
+  });
+
+  it("does not load a departed creator's workspace record even with a matching org claim", async () => {
+    const { db, statements } = evaluatingDb();
+    expect(await loadComparisonDigests(db, { userId: "user_me", orgId: "org_1" }, ["revoked-creator", "team"])).toBe("");
+    expect(statements[0].sql).toContain("workspace_id is null and clerk_user_id");
+    expect(statements[0].sql).not.toContain("clerk_org_id =");
   });
 
   it("skips the database for an empty id list", async () => {
