@@ -129,6 +129,47 @@ describe("entity- and criterion-bound corroboration", () => {
   });
 
   it.each([
+    ["Weight", "1.37 kg", "Pixel 9 weighs 1.37 kg."],
+    ["Weight", "1.37 kg", "Pixel 9 weighs 1,37 kg."],
+    ["Battery energy", "59.5 Wh", "Pixel 9 has a 59.5 Wh battery."],
+    ["Battery energy", "59.5 Wh", "Pixel 9 has a 59,5 Wh battery."],
+    ["Battery capacity", "5000.5 mAh", "Pixel 9 has a 5,000.5 mAh battery."],
+    ["Weight", "1.37 kg", "Pixel 9 Pro weighs 1.5 kg, while Pixel 9 weighs 1.37 kg."],
+  ])("preserves decimal corroboration for %s / %s in %s", (label, value, summary) => {
+    const verification = verifyFacts(result([
+      fact("a", label, value), fact("a", "Specification page", "Available", sourceB),
+    ], summary));
+    expect(verification.facts[0].status).toBe("corroborated");
+    expect(verification.corroborationsBySource[sourceB]).toBe(1);
+  });
+
+  it.each([
+    ["Weight", "1.37 kg", "Pixel 9 weighs 13.7 kg."],
+    ["Weight", "1.37 kg", "Pixel 9 weighs 11.37 kg."],
+    ["Weight", "1.37 kg", "Pixel 9 Pro weighs 1.37 kg."],
+    ["Weight", "1.37 kg", "Pixel 9 has 8 GB RAM, while Pixel 9 Pro weighs 1.37 kg."],
+    ["Weight", "1.37 kg", "Pixel 9 weighs 1 kg; 37 kg is another measurement."],
+    ["Battery energy", "59.5 Wh", "Pixel 9 has 8 GB RAM and Samsung Galaxy S24 has a 59.5 Wh battery."],
+  ])("does not borrow a decimal measurement for %s / %s from %s", (label, value, summary) => {
+    const verification = verifyFacts(result([
+      fact("a", label, value), fact("a", "Specification page", "Available", sourceB),
+    ], summary));
+    expect(verification.facts[0].status).toBe("single_source");
+    expect(verification.corroborationsBySource[sourceB]).toBeUndefined();
+  });
+
+  it.each([
+    ["Pixel 9.5 weighs 1.37 kg.", "corroborated"],
+    ["Pixel 9x5 weighs 1.37 kg.", "single_source"],
+  ])("matches punctuation in model names literally in %s", (summary, status) => {
+    const comparison = result([
+      fact("a", "Weight", "1.37 kg"), fact("a", "Specification page", "Available", sourceB),
+    ], summary);
+    comparison.entities.a.name = "Google Pixel 9.5";
+    expect(verifyFacts(comparison).facts[0].status).toBe(status);
+  });
+
+  it.each([
     ["Storage", "8 GB", "Pixel 9 has 8 GB RAM."],
     ["Main camera", "48 MP", "Pixel 9 has a 48 MP front camera."],
     ["Starting price", "$10 per month", "Pixel 9 accessory costs $10 per month."],

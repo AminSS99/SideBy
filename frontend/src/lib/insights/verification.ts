@@ -84,6 +84,14 @@ export const numberPattern = (value: number): string => {
   return fraction ? `${intPattern}[.,]${fraction}` : intPattern;
 };
 
+const normalizeClaimText = (text: string): string =>
+  text.toLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/(?<!\d)[.,]|[.,](?!\d)/g, " ")
+    .replace(/[^a-z0-9а-яёəğıöüşç.,]+/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** The leading measured value of an entity-attributed claim. */
 const leadingMeasurementPattern = (value: string, label: string): RegExp | null => {
   const measure = parseMeasure(value, label);
@@ -96,7 +104,8 @@ const leadingMeasurementPattern = (value: string, label: string): RegExp | null 
 
 const entityClaimValues = (normalized: string, aliases: string[]): string[] => {
   if (aliases.length === 0) return [];
-  const mentions = [...normalized.matchAll(new RegExp(`(?:^| )(${aliases.join("|")})(?= |$)`, "g"))];
+  const names = aliases.map(alias => alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const mentions = [...normalized.matchAll(new RegExp(`(?:^| )(${names})(?= |$)`, "g"))];
   return mentions.map((mention, index) =>
     normalized.slice(mention.index + mention[0].length, mentions[index + 1]?.index).trim().replace(
       /^(?:has|have|with|weighs?|weight|mass|battery|capacity|contains|features|offers|uses|includes|supports|comes|provides|packs|is)\s+(?:(?:a|an|the|of|at|rated|typical|battery|capacity|weight|mass|is|has|with)\s+)*/,
@@ -119,7 +128,7 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
     }
   }
   const aliases = (key: "a" | "b") => {
-    const full = normalizeLabel((result.entities?.[key]?.name ?? "").replace(/[()]/g, " "));
+    const full = normalizeClaimText(result.entities?.[key]?.name ?? "");
     const parts = full.split(" ");
     return [full, ...(parts.length >= 3 ? [parts.slice(1).join(" ")] : [])].filter(value => value.length > 2);
   };
@@ -164,7 +173,7 @@ export const verifyFacts = (result: Pick<InsightResult, "categories" | "sources"
         const owners = sourceEntities.get(summary.url);
         if (owners?.size !== 1 || !owners.has(fact.entity)) continue;
         const supported = summary.text.split(/(?<=[.!?])\s+|[;\n]|,(?!\d)|\b(?:and|but|while|whereas|versus|vs)\b/i).some(passage => {
-          const normalized = ` ${normalizeLabel(passage.replace(/[()]/g, " "))} `;
+          const normalized = ` ${normalizeClaimText(passage)} `;
           const claims = entityClaimValues(normalized, ownAliases);
           return claims.length > 0
             && !opposingAliases.some(alias => normalized.includes(` ${alias} `))
