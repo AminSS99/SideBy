@@ -61,6 +61,9 @@ export const serverEnv = {
 
   // Observability
   sentryDsn: optional("SENTRY_DSN"),
+  sentryAuthToken: optional("SENTRY_AUTH_TOKEN"),
+  sentryOrg: optional("SENTRY_ORG"),
+  sentryProject: optional("SENTRY_PROJECT"),
   posthogKey:
     optional("POSTHOG_KEY") ||
     optional("NEXT_PUBLIC_POSTHOG_KEY") ||

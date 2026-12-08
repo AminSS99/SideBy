@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { Trophy } from "@/components/icons";
+import { AlertCircle, Trophy } from "@/components/icons";
 import { FactCard } from './FactCard';
 import type { Category, Entity, ComparisonFact } from './types';
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import { useT } from "@/i18n";
 
 
@@ -13,7 +14,7 @@ interface CategorySectionProps {
 
 export const CategorySection = ({ category, entities, index }: CategorySectionProps) => {
   const t = useT();
-  const { factsA, factsB } = useMemo(() => {
+  const { evidenceStatus, factsA, factsB } = useMemo(() => {
     const a: ComparisonFact[] = [];
     const b: ComparisonFact[] = [];
     if (category?.facts) {

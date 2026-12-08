@@ -37,7 +37,7 @@ test.describe("installed-app push prompt", () => {
   test("offers notifications in the installed app and snoozes on Not now", async ({ page, browserName }, testInfo) => {
     // Playwright's WebKit has no Push API; real iOS Home Screen apps (16.4+) do.
     test.skip(browserName === "webkit", "Push API unavailable in Playwright WebKit");
-    await seedTestAuth(page);
+    await seedTestAuth(page, undefined, { exposeServiceWorker: true });
     await emulateInstalledApp(page, "default");
     await page.goto("/app");
 
@@ -60,7 +60,7 @@ test.describe("installed-app push prompt", () => {
   });
 
   test("stays hidden in a regular browser tab", async ({ page }) => {
-    await seedTestAuth(page);
+    await seedTestAuth(page, undefined, { exposeServiceWorker: true });
     await page.route("**/api/push/status", (route) =>
       route.fulfill({
         status: 200,

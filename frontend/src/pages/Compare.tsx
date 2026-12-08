@@ -8,7 +8,7 @@ import { brand, buildShareUrl } from "@/config/brand";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { buildApiUrl } from "@/config/env";
 import { apiFetch } from "@/lib/api";
-import { isMissingEvidenceStatement, normalizeComparisonResultData } from "@/lib/evidenceUtils";
+import { isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 
 import {
   type ComparisonData,

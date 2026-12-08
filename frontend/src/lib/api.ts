@@ -1,5 +1,4 @@
 import { envConfig } from "@/config/env";
-import { captureFrontendException } from "@/lib/sentry";
 
 type ClerkSession = {
   getToken: () => Promise<string | null>;

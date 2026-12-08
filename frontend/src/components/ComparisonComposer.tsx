@@ -1,3 +1,4 @@
+import { Sparkles } from "@/components/icons";
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowLeftRight,

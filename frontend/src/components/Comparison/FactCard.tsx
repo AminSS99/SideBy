@@ -1,3 +1,4 @@
+import { isValidHttpUrl, NO_CITATION_LABEL } from "@/lib/evidenceUtils";
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";

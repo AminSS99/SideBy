@@ -354,6 +354,7 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
 
         <div className="grid gap-3 sm:grid-cols-2">
           {topCategories.map((category) => {
+            const evidenceStatus = getCategoryEvidenceStatus(category.facts);
             const winner =
               category.winner === "tie"
                 ? t("res.cat.tie")

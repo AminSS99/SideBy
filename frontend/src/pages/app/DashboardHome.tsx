@@ -280,7 +280,7 @@ const DashboardHome = () => {
                   stat.value
                 )}
               </h2>
-              <p className="mt-2 truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+              <p className="mt-2 truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 {stat.desc}
               </p>
             </GlowCard>
@@ -336,7 +336,7 @@ const DashboardHome = () => {
               </div>
 
               <div className="mb-8">
-                <p className="mb-4 text-[9px] font-bold uppercase tracking-[0.2em] text-[#fdfbf7]/45">
+                <p className="mb-4 text-[9px] font-bold uppercase tracking-[0.2em] text-[#fdfbf7]/60">
                   {t("dash.tryExample")}
                 </p>
                 <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2.5">

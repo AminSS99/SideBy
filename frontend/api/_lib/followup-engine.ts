@@ -3,7 +3,7 @@
  * Answers questions grounded in stored comparison facts.
  */
 import { z } from "zod";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import {
   comparisons,
@@ -74,7 +74,7 @@ function getExecuteRows<T>(result: unknown): T[] {
 
 function keywordTopFacts(facts: RetrievedFact["fact"][], question: string): RetrievedFact[] {
   const questionWords = question.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
-  const scoredFacts = validFacts.map((fact) => {
+  const scoredFacts = facts.filter(fact => !isMissingEvidenceStatement(fact.value)).map((fact) => {
     const text = `${fact.entity || ""} ${fact.category || ""} ${fact.label || ""} ${fact.value || ""}`.toLowerCase();
     const matches = questionWords.filter((word) => text.includes(word)).length;
     return { fact, similarity: matches / Math.max(questionWords.length, 1) };
@@ -140,8 +140,8 @@ async function vectorTopFacts(
 }
 
 export function resolveRetrievedFactSource(
-  fact: RetrievedFact["fact"],
-  sourceMap: Map<string, typeof comparisonSources.$inferSelect>,
+  fact: Pick<RetrievedFact["fact"], "sourceId" | "entity" | "metadata"> & Partial<Pick<RetrievedFact["fact"], "sourceUrl" | "sourceTitle">>,
+  sourceMap: ReadonlyMap<string, { title: string; url: string }>,
   allSources: SourceCandidate[],
   entityAName: string,
   entityBName: string,
@@ -258,7 +258,7 @@ export async function answerFollowUp(
           const id = `snapshot:${facts.length}`;
           snapshotSources.set(id, { title: fact.sourceTitle || "Saved report source", url: fact.sourceUrl });
           facts.push({ id, sourceId: id, entity: snapshot.data.entities?.[fact.entity].name || fact.entity,
-            category: category.name, label: fact.label || category.name, value: fact.value, confidence: String(fact.confidence) });
+            category: category.name, label: fact.label || category.name, value: fact.value, confidence: String(fact.confidence), sourceUrl: fact.sourceUrl, sourceTitle: fact.sourceTitle ?? null, metadata: null });
         }
       }
     }
@@ -289,12 +289,16 @@ export async function answerFollowUp(
     ? await db
         .select()
         .from(comparisonSources)
-        .where(inArray(comparisonSources.id, sourceIds))
+        .where(and(eq(comparisonSources.comparisonId, comparisonId), inArray(comparisonSources.id, sourceIds)))
     : [];
 
   const sourceMap = new Map<string, { title: string; url: string }>([
     ...sources.map((s) => [s.id, s] as const), ...snapshotSources,
   ]);
+
+  const sourceCandidates = [...sourceMap.values()];
+  const entityAName = "";
+  const entityBName = "";
 
   // Step 4: Build grounded prompt
   const factContext = topFacts

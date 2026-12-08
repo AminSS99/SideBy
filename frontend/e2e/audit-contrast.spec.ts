@@ -7,7 +7,7 @@ test('primary surfaces have readable text contrast', async ({ page }) => {
   test.setTimeout(90_000);
   await seedTestAuth(page);
   await page.route('**/api/comparisons/cmp_audit', route => route.fulfill({ json: comparisonJobCompletedResponse('cmp_audit') }));
-  await page.route('**/api/comparisons/by-slug/supabase-vs-firebase', route => route.fulfill({ json: comparisonJobCompletedResponse('cmp_audit') }));
+  await page.route('**/api/comparisons/by-slug/supabase-vs-firebase', route => route.fulfill({ json: { ...comparisonJobCompletedResponse('cmp_audit'), isPublic: true } }));
   for (const path of ['/', '/app', '/app/comparisons', '/app/settings', '/app/comparisons/cmp_audit', '/compare/supabase-vs-firebase']) {
     await page.goto(path);
     await page.locator('main h1').first().waitFor();

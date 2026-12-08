@@ -1,3 +1,4 @@
+import { isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -118,10 +119,6 @@ const ComparisonDetailPage = () => {
   const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
   const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
   const [isDecisionBarDismissed, setIsDecisionBarDismissed] = useState(false);
-  const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
-  const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
-  const activeRecordKey = `${id}:${viewedHistoricalVersionNumber ?? "live"}`;
-  const prevActiveRecordKeyRef = useRef(activeRecordKey);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

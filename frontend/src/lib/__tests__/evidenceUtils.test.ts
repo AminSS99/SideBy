@@ -134,6 +134,7 @@ describe("evidenceUtils — citation attribution & missing-evidence separation",
 
   it("normalizes comparison result data: preserves distinct URLs, clears '#' links, filters 'no facts found', and prevents one-sided category wins", () => {
     const fixture: ComparisonData = {
+      slug: "supabase-vs-firebase", context: "", sourceCount: 2, updatedAt: "", consensus: [], contradictions: [],
       query: "Supabase vs Firebase for a small SaaS team",
       entities: {
         a: { name: "Supabase", subtitle: "Postgres BaaS", mark: "S", hex: "#10b981" },
@@ -278,8 +279,8 @@ describe("evidenceUtils — citation attribution & missing-evidence separation",
     // 1. Legacy row where metadata.citation === "" and source_id defaulted to src-1
     const legacyUnattributed = resolveRetrievedFactSource(
       {
-        entity_name: "Supabase",
-        source_id: "src-1",
+        entity: "Supabase",
+        sourceId: "src-1",
         metadata: { citation: "", label: "Free Tier" },
       },
       sourceById,
@@ -293,8 +294,8 @@ describe("evidenceUtils — citation attribution & missing-evidence separation",
     // 2. Properly attributed row with distinct source_id
     const firebasePricingFact = resolveRetrievedFactSource(
       {
-        entity_name: "Firebase",
-        source_id: "src-2",
+        entity: "Firebase",
+        sourceId: "src-2",
         metadata: { citation: "https://firebase.google.com/pricing", label: "Blaze Plan" },
       },
       sourceById,

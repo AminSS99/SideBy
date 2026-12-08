@@ -7,6 +7,8 @@ import * as Sentry from "@sentry/react";
 import { shouldDropRecoveredChunkError } from "@/lib/chunk-recovery";
 
 declare const __SENTRY_RELEASE__: string;
+const release = typeof __SENTRY_RELEASE__ === "string" ? __SENTRY_RELEASE__ || undefined : undefined;
+let initialized = false;
 
 const dsn = import.meta.env.VITE_SENTRY_DSN || import.meta.env.SENTRY_DSN;
 const enableInDevelopment =

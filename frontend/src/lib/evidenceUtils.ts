@@ -40,6 +40,7 @@ export function isValidHttpUrl(urlStr?: string | null): boolean {
     const parsed = new URL(trimmed);
     return (
       (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      !parsed.username && !parsed.password &&
       parsed.hostname.length > 0 &&
       parsed.hostname.includes(".")
     );
@@ -143,13 +144,7 @@ export function resolveFactSourceAttribution(params: {
   const candidateUrl = extractHttpUrl(rawCitation) || extractHttpUrl(rawSourceUrl);
   if (candidateUrl) {
     const normCandidate = normalizeUrlForMatch(candidateUrl);
-    const exactMatch =
-      validSources.find((s) => normalizeUrlForMatch(s.url) === normCandidate) ||
-      validSources.find(
-        (s) =>
-          candidateUrl.includes(s.url) ||
-          s.url.includes(candidateUrl),
-      );
+    const exactMatch = validSources.find((s) => normalizeUrlForMatch(s.url) === normCandidate);
 
     if (
       isOpposingEntitySource({

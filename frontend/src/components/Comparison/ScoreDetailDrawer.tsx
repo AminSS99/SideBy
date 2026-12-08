@@ -1,11 +1,12 @@
 import React, { useMemo } from "react";
-import { Trophy, Globe, Sparkles, Scale, AlertTriangle, ShieldCheck, HelpCircle } from "@/components/icons";
+import { AlertCircle, Trophy, Globe, Sparkles, Scale, AlertTriangle, ShieldCheck, HelpCircle } from "@/components/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter } from "@/components/ui/drawer";
 import { Badge } from "@/components/ui/badge";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { ComparisonData, ComparisonFact } from "./types";
 import { cn } from "@/lib/utils";
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import { safeHref } from "@/lib/safe-url";
 import { useT } from "@/i18n";
 
@@ -90,13 +91,9 @@ export function ScoreDetailDrawer({
     return (
       <div className="space-y-4">
         {facts.map((fact, idx) => {
-          const hasValidCitation = isValidHttpUrl(fact.sourceUrl);
-          const sourceDisplayLabel = hasValidCitation
-            ? fact.source && fact.source !== "#"
-              ? fact.source
-              : fact.sourceTitle || fact.sourceUrl
-            : NO_CITATION_LABEL;
-
+          return (
+          <div key={idx} className="relative overflow-hidden rounded-sm border border-[#1f1f1f] bg-black/40 p-4">
+            <div className="absolute inset-y-0 left-0 w-0.5" style={{ backgroundColor: hexColor }} />
             <div className="flex items-start justify-between gap-3 border-b border-white/5 pb-2.5 mb-2.5">
               <span className="text-xs font-semibold text-[#fdfbf7]">{fact.label}</span>
               <div className="flex items-center gap-1.5 shrink-0 select-none">
@@ -141,7 +138,8 @@ export function ScoreDetailDrawer({
               </Badge>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     );
   };

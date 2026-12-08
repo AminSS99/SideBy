@@ -29,9 +29,6 @@ export default async function handler(
     return response.status(405).end("Method Not Allowed");
   }
 
-  const baseUrl = (process.env.VITE_APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://sideby.ink")
-    .replace(/\/+$/, "");
-
   if (request.method === "HEAD") {
     response.setHeader("Content-Type", "application/xml");
     response.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=600");

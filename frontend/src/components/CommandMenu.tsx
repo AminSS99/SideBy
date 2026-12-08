@@ -34,6 +34,11 @@ interface SearchResult {
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
+const NAVIGATION_LABELS = [
+  "app.nav.compare", "app.nav.history", "app.nav.sources", "app.nav.team", "app.nav.settings",
+  "app.nav.research", "cmd.studio", "app.nav.analytics", "app.nav.billing",
+  "app.nav.workspaces", "app.nav.projects",
+] as const;
 
 export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.Dispatch<React.SetStateAction<boolean>> }) {
   const t = useT();
@@ -42,11 +47,12 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const trimmed = search.trim();
+  const isNavigationQuery = NAVIGATION_LABELS.some(label => t(label).toLowerCase() === trimmed.toLowerCase());
 
   // Library search: the palette used to only list pages, so typing a
   // comparison name found nothing. Debounced to keep embedding costs down.
   useEffect(() => {
-    if (!open || trimmed.length < 2) {
+    if (!open || isNavigationQuery || trimmed.length < 2) {
       setResults([]);
       setIsSearching(false);
       return;
@@ -71,7 +77,7 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [open, trimmed]);
+  }, [open, isNavigationQuery, trimmed]);
 
   useEffect(() => {
     if (!open) setSearch("");
@@ -107,7 +113,7 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
             {isSearching ? t("cmd.searching") : t("cmd.empty")}
           </CommandEmpty>
 
-          {trimmed.length >= 2 && (
+          {trimmed.length >= 2 && !isNavigationQuery && (
             <CommandGroup heading={t("cmd.results")} className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 px-2 py-3">
               {/* Values include the typed text so cmdk's local filter never hides server results. */}
               <CommandItem

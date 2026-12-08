@@ -84,10 +84,6 @@ import usageHandler from "./_routes/usage.js";
 import watchlistsHandler from "./_routes/watchlists.js";
 import watchlistsRunHandler from "./_routes/watchlists-run.js";
 import workspaceHandler from "./_routes/workspace.js";
-import { captureServerException, initServerSentry, Sentry } from "./_lib/sentry.js";
-import { logger } from "./_lib/log.js";
-
-initServerSentry();
 
 export const config = {
   runtime: "nodejs",

@@ -1719,7 +1719,7 @@ async function runFactStep(
         comparisonId: ctx.comparisonId,
         entityId: entityRow.id,
         categoryId: dimensionRow?.id || null,
-        sourceId: attribution.sourceId,
+        sourceId: sourceRow?.id || null,
         entity: entityName,
         category: dimensionName,
         label: fact.label?.trim() || dimensionName,
@@ -1729,7 +1729,7 @@ async function runFactStep(
         confidence: String(fact.confidence),
         freshnessClass: "product",
         embedding: factEmbeddings[index],
-        metadata: { factHash: fact._hash, citation: attribution.sourceUrl || citation },
+        metadata: { factHash: fact._hash, citation },
       });
     }
 
@@ -2415,7 +2415,6 @@ export function buildResultJson(
     })),
   };
 
-  return normalizeComparisonResultData(rawResult);
 }
 
 // Type helpers for schema references

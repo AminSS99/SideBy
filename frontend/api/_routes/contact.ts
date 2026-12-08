@@ -71,7 +71,7 @@ export default async function handler(
       {
         error:
           error instanceof z.ZodError
-            ? error.errors[0]?.message || "Invalid contact form."
+            ? error.issues[0]?.message || "Invalid contact form."
             : error instanceof Error
               ? error.message
               : "Unable to send your message.",
