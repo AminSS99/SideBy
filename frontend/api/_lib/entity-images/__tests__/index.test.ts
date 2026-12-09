@@ -109,6 +109,13 @@ describe("resolveEntityImages", () => {
     expect(probe).toHaveBeenCalledTimes(1);
   });
 
+  it("probes provider-attested candidates too, rejecting untrusted responses", async () => {
+    const probe = vi.fn(async () => ({ ok: false as const, reason: "too_large" }));
+    const result = await resolveEntityImages({ entities: [{ name: "iPhone 16" }] }, baseDeps({ probe }));
+    expect(result).toEqual([[]]);
+    expect(probe).toHaveBeenCalledTimes(1);
+  });
+
   it("consults stock providers only for generic subjects and only when configured", async () => {
     const stock = vi.fn(async () => [candidate({ origin: "stock", role: "place", source: "Pexels" })]);
     await resolveEntityImages({ entities: [{ name: "iPhone 16", type: "smartphone" }] }, baseDeps({ providers: [provider("Pexels", stock, "stock")] }));

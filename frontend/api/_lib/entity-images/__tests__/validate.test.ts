@@ -12,7 +12,7 @@ const pngHeader = (width: number, height: number) => {
 };
 
 const imageResponse = (body: Uint8Array, headers: Record<string, string> = {}, status = 200) =>
-  new Response(body, { status, headers: { "content-type": "image/png", ...headers } });
+  new Response(body, { status, headers: { "content-type": "image/png", "content-length": String(body.length), ...headers } });
 
 const allowAll = async () => undefined;
 const syntaxOnly = async (url: string) => assertSafeWebhookUrl(url);
@@ -60,6 +60,26 @@ describe("probeImage", () => {
   it("rejects oversized files by content-range or content-length", async () => {
     const big = async () => imageResponse(pngHeader(1200, 800), { "content-range": `bytes 0-31/${6 * 1024 * 1024}` }, 206);
     expect(await probeImage("https://img.example.com/a.png", { fetchImpl: big, assertPublic: allowAll })).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("rejects an image whose total size cannot be established", async () => {
+    const unknown = async () => new Response(pngHeader(1200, 800), { headers: { "content-type": "image/png" } });
+    expect(await probeImage("https://img.example.com/a.png", { fetchImpl: unknown, assertPublic: allowAll })).toEqual({ ok: false, reason: "unknown_size" });
+  });
+
+  it("reserves every redirect request and stops before dispatch when exhausted", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://img.example.com/b.png" } }));
+    let remaining = 1;
+    const result = await probeImage("https://img.example.com/a.png", { fetchImpl, assertPublic: allowAll, beforeFetch: () => remaining-- > 0 });
+    expect(result).toEqual({ ok: false, reason: "budget" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("never fetches once the stage has been canceled", async () => {
+    const fetchImpl = vi.fn();
+    const signal = AbortSignal.abort();
+    expect(await probeImage("https://img.example.com/a.png", { fetchImpl, assertPublic: allowAll, signal })).toEqual({ ok: false, reason: "budget" });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("rejects images below the minimum dimensions", async () => {

@@ -94,30 +94,33 @@ async function readCapped(response: Response, limit: number): Promise<Uint8Array
  */
 export async function probeImage(
   url: string,
-  options: { fetchImpl?: ProbeFetch; assertPublic?: (url: string) => Promise<void> } = {},
+  options: { fetchImpl?: ProbeFetch; assertPublic?: (url: string) => Promise<void>; signal?: AbortSignal; beforeFetch?: () => boolean } = {},
 ): Promise<ProbeResult> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const assertPublic = options.assertPublic ?? assertSafePublicUrl;
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     try {
-      if (new URL(current).protocol !== "https:") throw new Error("https only");
+      const parsed = new URL(current);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("https only");
       await assertPublic(current);
     } catch {
       return { ok: false, reason: "unsafe_url" };
     }
     let response: Response;
     try {
+      if (options.signal?.aborted || options.beforeFetch?.() === false) return { ok: false, reason: "budget" };
       response = await fetchImpl(current, {
         method: "GET",
         redirect: "manual",
         headers: { Range: `bytes=0-${PROBE_BYTES - 1}`, Accept: "image/jpeg,image/png,image/webp,image/avif" },
-        signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(PROBE_TIMEOUT_MS)]) : AbortSignal.timeout(PROBE_TIMEOUT_MS),
       });
     } catch {
       return { ok: false, reason: "network" };
     }
     if (response.status >= 300 && response.status < 400) {
+      void response.body?.cancel().catch(() => undefined);
       const location = response.headers.get("location");
       if (!location || hop === MAX_REDIRECTS) return { ok: false, reason: "redirects" };
       try {
@@ -127,12 +130,21 @@ export async function probeImage(
       }
       continue;
     }
-    if (response.status !== 200 && response.status !== 206) return { ok: false, reason: `status_${response.status}` };
+    if (response.status !== 200 && response.status !== 206) {
+      void response.body?.cancel().catch(() => undefined);
+      return { ok: false, reason: `status_${response.status}` };
+    }
     const type = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    if (!ALLOWED_TYPES.has(type)) return { ok: false, reason: "content_type" };
+    if (!ALLOWED_TYPES.has(type)) {
+      void response.body?.cancel().catch(() => undefined);
+      return { ok: false, reason: "content_type" };
+    }
     const range = response.headers.get("content-range");
     const total = range ? Number(range.split("/")[1]) : Number(response.headers.get("content-length") ?? NaN);
-    if (Number.isFinite(total) && total > MAX_IMAGE_BYTES) return { ok: false, reason: "too_large" };
+    if (!Number.isSafeInteger(total) || total <= 0 || total > MAX_IMAGE_BYTES) {
+      void response.body?.cancel().catch(() => undefined);
+      return { ok: false, reason: Number.isFinite(total) && total > MAX_IMAGE_BYTES ? "too_large" : "unknown_size" };
+    }
     const head = await readCapped(response, PROBE_BYTES).catch(() => null);
     if (!head) return { ok: false, reason: "network" };
     const size = readImageSize(head);

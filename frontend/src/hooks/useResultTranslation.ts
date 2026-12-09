@@ -98,7 +98,16 @@ export function useResultTranslation(comparisonId: string | undefined, original:
     enable,
     disable,
     retry,
-    displayed: supported && wanted && status === "done" && translated ? translated : original ?? null,
+    displayed: supported && wanted && status === "done" && translated && original
+      ? {
+          ...translated,
+          imagesCheckedAt: original.imagesCheckedAt,
+          entities: {
+            a: { ...translated.entities.a, images: original.entities.a.images },
+            b: { ...translated.entities.b, images: original.entities.b.images },
+          },
+        }
+      : original ?? null,
     isTranslated: supported && wanted && status === "done" && translated !== null,
   };
 }

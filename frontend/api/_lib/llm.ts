@@ -164,7 +164,7 @@ const callAnthropic = async (messages: LLMMessage[], modelOverride?: string): Pr
   return data.content.find((c) => c.type === "text")?.text || "";
 };
 
-const callGemini = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
+const callGemini = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.GEMINI_API_KEY!;
   const model = modelOverride || process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
 
@@ -202,7 +202,7 @@ const callGemini = async (messages: LLMMessage[], modelOverride?: string): Promi
         thinkingConfig: { thinkingLevel: "low" },
       },
     }),
-    signal: AbortSignal.timeout(20_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
   });
 
   if (!response.ok) {
@@ -215,13 +215,14 @@ const callGemini = async (messages: LLMMessage[], modelOverride?: string): Promi
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 };
 
-const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
+const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.DEEPSEEK_API_KEY!;
   const url = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";
   const model = modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-flash";
 
   const response = await fetch(url, {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${key}`,
@@ -343,7 +344,7 @@ const callOpenAICompatibleStream = async (
 
 const providers: Record<
   LLMProvider,
-  (messages: LLMMessage[], modelOverride?: string) => Promise<string>
+  (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal) => Promise<string>
 > = {
   openai: callOpenAI,
   azure: callAzureOpenAI,
@@ -354,7 +355,7 @@ const providers: Record<
 
 export const llmChat = async (
   messages: LLMMessage[],
-  opts?: { modelId?: string },
+  opts?: { modelId?: string; signal?: AbortSignal; allowFallback?: boolean },
 ): Promise<LLMResponse> => {
   const resolved = resolveProviderAndModel(opts?.modelId);
   if (!resolved) {
@@ -366,10 +367,10 @@ export const llmChat = async (
   const { provider, modelOverride } = resolved;
   let content: string;
   try {
-    content = await providers[provider](messages, modelOverride);
+    content = await providers[provider](messages, modelOverride, opts?.signal);
   } catch (error) {
     // Gemini is capped and can be overloaded: fall back to DeepSeek Flash instead of failing the request.
-    if (provider === "gemini" && isKeyConfigured(process.env.DEEPSEEK_API_KEY)) {
+    if (opts?.allowFallback !== false && !opts?.signal?.aborted && provider === "gemini" && isKeyConfigured(process.env.DEEPSEEK_API_KEY)) {
       const fallbackContent = await providers.deepseek(messages);
       return { content: fallbackContent, model: process.env.DEEPSEEK_MODEL || "deepseek-flash", provider: "deepseek" };
     }

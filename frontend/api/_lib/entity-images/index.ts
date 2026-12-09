@@ -50,7 +50,7 @@ export type ResolveDeps = {
   cacheSet: (key: string, value: unknown, ttlSeconds: number) => Promise<void>;
   budget: (name: string, cap: number) => Promise<{ allowed: boolean }>;
   generate: SelectionDeps["generate"] | null;
-  probe: (url: string) => Promise<ProbeResult>;
+  probe: (url: string, options?: Parameters<typeof probeImage>[1]) => Promise<ProbeResult>;
   env: (name: string) => string | undefined;
 };
 
@@ -82,24 +82,25 @@ function defaultDeps(): ResolveDeps {
     cacheSet: (key, value, ttl) => redisSet(key, value, ttl),
     budget: async (name, cap) => (await import("../rate-limit.js")).checkGlobalDailyBudget(name, cap),
     generate: null,
-    probe: (url) => probeImage(url),
+    probe: (url, options) => probeImage(url, options),
     env: (name) => process.env[name],
   };
 }
 
 /** Only the allowed models (deepseek-flash, gemini-4-hydrogen), only when their key exists, never any other configured provider. */
-function defaultGenerate(env: ResolveDeps["env"]): NonNullable<ResolveDeps["generate"]> {
+function defaultGenerate(env: ResolveDeps["env"], signal: AbortSignal): NonNullable<ResolveDeps["generate"]> {
   return async (messages) => {
     let lastError: unknown = new Error("No allowed image-selection model is configured.");
     for (const model of MODELS) {
       if (!env(model.keyName)?.trim()) continue;
       try {
         const { llmChat } = await import("../llm.js");
-        const response = await llmChat(messages, { modelId: model.id });
+        const response = await llmChat(messages, { modelId: model.id, signal, allowFallback: false });
         if (response.provider !== model.provider) throw new Error("Unexpected model provider.");
         return response.content;
       } catch (error) {
         lastError = error;
+        break;
       }
     }
     throw lastError;
@@ -144,11 +145,12 @@ export async function resolveEntityImages(input: ResolveInput, overrides: Partia
       now: deps.now,
       signal: deadline,
       fetchJson: async (url, init) => {
-        if (state.fetches >= MAX_FETCHES_PER_COMPARISON) return null;
+        if (deadline.aborted || state.fetches >= MAX_FETCHES_PER_COMPARISON) return null;
         state.fetches++;
         try {
           assertSafeWebhookUrl(url);
           if (!PROVIDER_HOSTS.has(new URL(url).hostname)) return null;
+          if (!(await deps.budget("entity_image_provider", providerCap)).allowed || deadline.aborted) return null;
           const response = await deps.fetchImpl(url, {
             headers: { "User-Agent": "SideBy/1.0 (+https://sideby.ink)", Accept: "application/json", ...init?.headers },
             redirect: "error",
@@ -168,8 +170,8 @@ export async function resolveEntityImages(input: ResolveInput, overrides: Partia
       if (state.modelCalls >= MAX_MODEL_CALLS_PER_COMPARISON) throw new Error("Per-comparison model budget exhausted.");
       state.modelCalls++;
       const budget = await deps.budget("entity_image_model", modelCap);
-      if (!budget.allowed) throw new Error("Daily image model cap reached.");
-      return (deps.generate ?? defaultGenerate(deps.env))(messages);
+      if (!budget.allowed || deadline.aborted) throw new Error("Daily image model cap reached.");
+      return (deps.generate ?? defaultGenerate(deps.env, deadline))(messages);
     };
 
     const resolveOne = async (entity: ImageEntity): Promise<EntityImage[]> => {
@@ -182,8 +184,7 @@ export async function resolveEntityImages(input: ResolveInput, overrides: Partia
       const search = async (provider: ImageProvider) => {
         if (provider.kind === "stock" && (!generic || !provider.isConfigured())) return;
         if (!provider.isConfigured() || deadline.aborted) return;
-        const budget = await deps.budget("entity_image_provider", providerCap);
-        if (!budget.allowed) return;
+        if (!(await deps.budget("entity_image_provider_admission", providerCap)).allowed) return;
         state.providerSearches++;
         try {
           candidates.push(...(await provider.search(entity, ctx)));
@@ -196,18 +197,22 @@ export async function resolveEntityImages(input: ResolveInput, overrides: Partia
       if (candidates.filter((candidate) => candidate.origin !== "stock").length < 4) await Promise.all(deferred.map(search));
 
       const selection = await selectImages(entity, candidates, max, { generate });
+      if (deadline.aborted) return [];
       const images: EntityImage[] = [];
       const fetchedAt = deps.now().toISOString();
       for (const pick of selection.picks) {
         if (!structurallyValid(pick)) continue;
-        let size: { width?: number; height?: number } | undefined;
-        if (!pick.verified) {
-          if (state.fetches >= MAX_FETCHES_PER_COMPARISON || deadline.aborted) continue;
-          state.fetches++;
-          const probe = await deps.probe(pick.url).catch((): ProbeResult => ({ ok: false, reason: "error" }));
-          if (!probe.ok) continue;
-          size = { width: probe.width, height: probe.height };
-        }
+        if (state.fetches >= MAX_FETCHES_PER_COMPARISON || deadline.aborted) break;
+        const probe = await deps.probe(pick.url, {
+          signal: deadline,
+          beforeFetch: () => {
+            if (deadline.aborted || state.fetches >= MAX_FETCHES_PER_COMPARISON) return false;
+            state.fetches++;
+            return true;
+          },
+        }).catch((): ProbeResult => ({ ok: false, reason: "error" }));
+        if (!probe.ok || deadline.aborted) continue;
+        const size = { width: probe.width, height: probe.height };
         if (images.length === 0 && pick.role === "logo") continue;
         images.push(toEntityImage(entity.name, pick, fetchedAt, size));
         if (pick.trackUrl && state.fetches < MAX_FETCHES_PER_COMPARISON) {
@@ -217,7 +222,7 @@ export async function resolveEntityImages(input: ResolveInput, overrides: Partia
           }
         }
       }
-      await deps.cacheSet(cacheKey, { images }, images.length > 0 ? CACHE_TTL_FOUND : CACHE_TTL_NONE).catch(() => undefined);
+      if (!deadline.aborted) await deps.cacheSet(cacheKey, { images }, images.length > 0 ? CACHE_TTL_FOUND : CACHE_TTL_NONE).catch(() => undefined);
       return images;
     };
 

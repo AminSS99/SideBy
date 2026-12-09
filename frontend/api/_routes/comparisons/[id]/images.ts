@@ -8,6 +8,7 @@ import { requireAuth } from '../../../_lib/auth.js';
 import { canAccessComparison } from '../../../_lib/db-auth.js';
 import { imagesEnabled, resolveEntityImages } from '../../../_lib/entity-images/index.js';
 import { redisAcquireLock } from '../../../_lib/redis.js';
+import { withRateLimit } from '../../../_lib/route-guard.js';
 import { sendJson } from '../../../_lib/sideby.js';
 import { httpError, methodNotAllowed, requireUuidParam, sendRouteError } from '../../../_lib/route-utils.js';
 
@@ -39,14 +40,15 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (!imagesEnabled() || result.imagesCheckedAt || existing.a.length + existing.b.length > 0) {
       return sendJson(response, { comparisonId: id, status: 'skipped', images: existing });
     }
-    if (!(await redisAcquireLock(`images-backfill:${id}`, 90))) {
-      return sendJson(response, { comparisonId: id, status: 'busy', images: existing });
-    }
+    return await withRateLimit(request, response, 'entityImages', async () => {
+      if (!(await redisAcquireLock(`images-backfill:${id}`, 90))) {
+        return sendJson(response, { comparisonId: id, status: 'busy', images: existing });
+      }
 
-    const category = typeof result.taxonomy?.category === 'string' ? result.taxonomy.category : undefined;
-    const [imagesA, imagesB] = await resolveEntityImages({
-      entities: [{ name: nameA, category }, { name: nameB, category }],
-      userId: auth.userId,
+      const category = typeof result.taxonomy?.category === 'string' ? result.taxonomy.category : undefined;
+      const [imagesA, imagesB] = await resolveEntityImages({
+        entities: [{ name: nameA, category }, { name: nameB, category }],
+        userId: auth.userId,
     });
     const checkedAt = new Date().toISOString();
     let patched = sql`jsonb_set(${comparisons.result}, '{imagesCheckedAt}', to_jsonb(${checkedAt}::text))`;
@@ -56,8 +58,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
     };
     set('a', imagesA ?? []);
     set('b', imagesB ?? []);
-    await db.update(comparisons).set({ result: patched }).where(and(eq(comparisons.id, id), eq(comparisons.status, 'completed')));
+    await db.update(comparisons).set({ result: patched }).where(and(eq(comparisons.id, id), eq(comparisons.status, 'completed'), sql`${comparisons.result} = ${JSON.stringify(row.result)}::jsonb`));
     return sendJson(response, { comparisonId: id, status: 'resolved', images: { a: imagesA ?? [], b: imagesB ?? [] } });
+    });
   } catch (error) {
     return sendRouteError(response, error, 'Unable to load comparison images.');
   }
