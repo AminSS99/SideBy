@@ -7,7 +7,7 @@ export function getJobLimits() {
     maxCostUsd: Number.isFinite(cost) && cost >= 0 ? cost : 0.5,
     maxTimeMs: configuredQuota("MAX_JOB_TIME_MS", 300_000),
     maxSearchCalls: configuredQuota("MAX_SEARCH_CALLS", 12),
-    maxAiCalls: configuredQuota("MAX_AI_CALLS", 6),
+    maxAiCalls: configuredQuota("MAX_AI_CALLS", 10),
   };
 }
 

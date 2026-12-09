@@ -103,7 +103,7 @@ The 8-step pipeline in `job-engine.ts`:
 7. Generate verdict
 8. Build result JSON and finalize
 
-Guardrails per job: $0.50 cost, 5 minutes, 12 searches, 6 AI calls.
+Guardrails per job: $0.50 cost, 5 minutes, 12 searches, 10 AI calls.
 
 ## Rate Limits (Free Plan)
 

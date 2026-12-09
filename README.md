@@ -139,7 +139,7 @@ User Query
 [8] Build Result JSON → Sources, facts, scores, verdict
 ```
 
-**Guardrails per job:** $0.50 cost, 5 minutes, 12 searches, 6 AI calls.
+**Guardrails per job:** $0.50 cost, 5 minutes, 12 searches, 10 AI calls.
 
 ---
 
