@@ -64,14 +64,14 @@ export const LIQUID_METAL_TINTS: Record<LiquidMetalTint, LiquidMetalTintPreset> 
     colorBack: "#130b20",
   },
   sideby: {
-    rimTint: "rgba(251, 146, 60, 0.58)",
-    focusRingColor: "#fb923c",
+    rimTint: "rgba(250, 204, 21, 0.62)",
+    focusRingColor: "#facc15",
     focusRingOffset: "#070605",
     focusRingClass:
-      "focus-visible:ring-[#fb923c] focus-visible:ring-offset-[#070605]",
+      "focus-visible:ring-[#facc15] focus-visible:ring-offset-[#070605]",
     shiftRed: 0.42,
     shiftBlue: -0.3,
-    colorBack: "#181006",
+    colorBack: "#181305",
   },
 };
 

@@ -52,8 +52,8 @@ export function BottomNavBar({ className, defaultIndex = 0, activeIndex: control
         const Icon = item.icon;
         const active = activeIndex === index;
         const classes = cn(
-          "relative flex min-h-11 min-w-11 flex-1 items-center justify-center overflow-hidden rounded-full px-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300",
-          active ? "bg-orange-400/10 text-orange-300" : "text-white/60 hover:bg-white/5 hover:text-white",
+          "relative flex min-h-11 min-w-11 flex-1 items-center justify-center overflow-hidden rounded-full px-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300",
+          active ? "bg-yellow-300/10 text-yellow-300" : "text-white/60 hover:bg-white/5 hover:text-white",
         );
         const content = <>
           <Icon className="h-[22px] w-[22px] shrink-0" aria-hidden="true" />

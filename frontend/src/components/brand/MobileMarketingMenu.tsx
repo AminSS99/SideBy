@@ -30,7 +30,7 @@ export function MobileMarketingMenu({ items }: { items: TubelightNavItem[] }) {
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
           type="button"
           aria-label={t("menu.open")}
-          className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-[#fffaf1] transition duration-200 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 md:hidden"
+          className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-[#fffaf1] transition duration-200 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 md:hidden"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
         </motion.button>
@@ -50,7 +50,7 @@ export function MobileMarketingMenu({ items }: { items: TubelightNavItem[] }) {
               whileTap={{ scale: 0.9 }}
               type="button"
               aria-label={t("menu.close")}
-              className="absolute right-4 top-5 grid h-11 w-11 place-items-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              className="absolute right-4 top-5 grid h-11 w-11 place-items-center rounded-full border border-white/10 text-white/70 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </motion.button>
@@ -62,12 +62,12 @@ export function MobileMarketingMenu({ items }: { items: TubelightNavItem[] }) {
                 <Dialog.Close key={url} asChild>
                   <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", stiffness: 400, damping: 25 }}>
                     <Link to={url} aria-current={active ? "page" : undefined} className={cn(
-                      "group flex min-h-14 items-center gap-3.5 rounded-2xl border px-4 py-3 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
-                      active ? "border-orange-300/15 bg-orange-400/[0.08] text-orange-200" : "border-transparent text-white/75 hover:border-white/[0.06] hover:bg-white/[0.04]",
+                      "group flex min-h-14 items-center gap-3.5 rounded-2xl border px-4 py-3 text-base font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300",
+                      active ? "border-yellow-300/20 bg-yellow-300/[0.08] text-yellow-200" : "border-transparent text-white/75 hover:border-white/[0.06] hover:bg-white/[0.04]",
                     )}>
                       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                       <span>{name}</span>
-                      {active ? <span className="ml-auto text-[10px] font-semibold uppercase tracking-widest">{t("menu.current")}</span> : <ArrowUpRight className="ml-auto h-4 w-4 text-white/30" aria-hidden="true" />}
+                      {active ? <span className="ml-auto text-[10px] font-semibold uppercase tracking-widest">{t("menu.current")}</span> : <ArrowUpRight className="ml-auto h-4 w-4 text-white/50" aria-hidden="true" />}
                     </Link>
                   </motion.div>
                 </Dialog.Close>
@@ -75,12 +75,12 @@ export function MobileMarketingMenu({ items }: { items: TubelightNavItem[] }) {
             })}
           </nav>
           <div className="mt-5">
-            <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/45">{t("menu.language")}</p>
+            <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">{t("menu.language")}</p>
             <LanguageSwitcher variant="list" />
           </div>
           <Dialog.Close asChild>
             <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", stiffness: 400, damping: 25 }}>
-              <Link to="/app" className="mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 text-sm font-semibold text-black shadow-[0_8px_28px_rgba(250,204,21,.15)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200">
+              <Link to="/app" className="mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-yellow-300 to-yellow-400 px-5 py-3 text-sm font-semibold text-black shadow-[0_8px_28px_rgba(250,204,21,.15)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-200">
                 {t("nav.openWorkbench")} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </motion.div>

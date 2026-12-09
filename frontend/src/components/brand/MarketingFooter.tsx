@@ -1,3 +1,4 @@
+import { SideByMark } from "@/components/brand/SideByMark";
 import { ArrowUpRight, Mail } from "@/components/icons";
 import { Link } from "react-router-dom";
 import { FooterBackgroundGradient, TextHoverEffect } from "@/components/ui/hover-footer";
@@ -47,9 +48,7 @@ export function MarketingFooter() {
         <div className="grid gap-12 border-b border-white/[0.08] pb-12 lg:grid-cols-[1.25fr_1fr] lg:gap-20 lg:pb-16">
           <div className="max-w-md">
             <Link to="/" aria-label={t("nav.homeAria")} className="inline-flex items-center gap-3 text-[#fffaf1]">
-              <span className="relative h-9 w-9 shrink-0 overflow-hidden" aria-hidden="true">
-                <img src="/sideby-mark.png" alt="" className="absolute -left-[30px] -top-[25px] h-24 w-24 max-w-none object-contain" />
-              </span>
+              <SideByMark className="h-10 w-10" />
               <span className="font-serif text-2xl tracking-[-0.03em]">SideBy</span>
             </Link>
             <p className="mt-5 text-sm leading-6 text-white/65">
@@ -57,9 +56,9 @@ export function MarketingFooter() {
             </p>
             <a
               href="mailto:snapsolvework@gmail.com"
-              className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.035] px-4 text-sm text-white/65 transition hover:border-orange-300/25 hover:text-white"
+              className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.035] px-4 text-sm text-white/65 transition hover:border-yellow-300/25 hover:text-white"
             >
-              <Mail className="h-4 w-4 text-orange-300" />
+              <Mail className="h-4 w-4 text-yellow-300" />
               snapsolvework@gmail.com
             </a>
           </div>

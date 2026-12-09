@@ -1,19 +1,10 @@
-import React from "react";
-import { cn } from "@/lib/utils";
+import { SideByMark } from "@/components/brand/SideByMark";
 
 interface LogoProps {
   className?: string;
   alt?: string;
 }
 
-export const Logo = ({ className, alt = "SideBy" }: LogoProps) => (
-  <img
-    src="/sideby-mark.png"
-    alt={alt}
-    className={cn("object-contain", className)}
-    loading="eager"
-    decoding="async"
-  />
-);
+export const Logo = ({ className, alt = "SideBy" }: LogoProps) => <SideByMark className={className} title={alt} />;
 
 export default Logo;

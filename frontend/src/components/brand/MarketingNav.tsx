@@ -1,8 +1,8 @@
-import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
 import { Link, useLocation } from "react-router-dom";
+import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
+import { SideByMark } from "@/components/brand/SideByMark";
 import { ArrowUpRight, BookOpenText, CircleDollarSign, House, Sparkles, UsersRound } from "@/components/icons";
 import { TubelightNavbar, type TubelightNavItem } from "@/components/ui/tubelight-navbar";
-import { MobileMarketingMenu } from "@/components/brand/MobileMarketingMenu";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useT } from "@/i18n";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
@@ -25,15 +25,9 @@ export const MarketingNav = () => {
           <Link
             to="/"
             aria-label={t("nav.homeAria")}
-            className="group inline-flex min-h-11 items-center gap-3 rounded-lg text-[#fffaf1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050403]"
+            className="group inline-flex min-h-11 items-center gap-3 rounded-lg text-[#fffaf1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050403]"
           >
-            <span className="relative h-8 w-8 shrink-0 overflow-hidden" aria-hidden="true">
-              <img
-                src="/sideby-mark.png"
-                alt=""
-                className="absolute -left-[26px] -top-[22px] h-[84px] w-[84px] max-w-none object-contain transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-              />
-            </span>
+            <SideByMark className="h-9 w-9 transition-transform duration-500 ease-out group-hover:scale-[1.06] group-hover:-rotate-3" />
             <span className="font-serif text-[1.35rem] tracking-[-0.025em]">SideBy</span>
           </Link>
 
@@ -48,10 +42,8 @@ export const MarketingNav = () => {
               <span className="hidden sm:inline">{t("nav.openWorkbench")}</span>
               <ArrowUpRight className="transition-transform duration-300 group-hover:-translate-y-px group-hover:translate-x-px" />
             </LiquidMetalButton>
-            <MobileMarketingMenu items={navItems} />
           </div>
         </div>
-        <TubelightNavbar items={navItems} />
       </header>
       <BottomNavBar
         stickyBottom

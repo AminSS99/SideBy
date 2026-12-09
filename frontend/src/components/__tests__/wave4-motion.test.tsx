@@ -144,7 +144,7 @@ describe("Wave 4 — SideBy LiquidMetalButton & Corbel motion", () => {
     expect(link.getAttribute("href")).toBe("/compare/react-vs-vue");
     expect(link.className).toContain("h-11");
     expect(link.className).toContain("w-11");
-    expect(LIQUID_METAL_TINTS.sideby.focusRingColor).toBe("#fb923c");
+    expect(LIQUID_METAL_TINTS.sideby.focusRingColor).toBe("#facc15");
     expect(LIQUID_METAL_TINTS.sideby.focusRingOffset).toBe("#070605");
 
     const loadingBtn = screen.getByRole("button", { name: "Installing" }) as HTMLButtonElement;
@@ -197,7 +197,7 @@ describe("Wave 4 — SideBy LiquidMetalButton & Corbel motion", () => {
 
     expect(cssSrc).toContain("@layer components");
     expect(cssSrc).toContain(".lm-btn:focus-visible");
-    expect(cssSrc).toContain("--lm-focus-ring, #fb923c");
+    expect(cssSrc).toContain("--lm-focus-ring, #facc15");
     expect(cssSrc).toContain("--lm-focus-offset, #070605");
   });
 });
