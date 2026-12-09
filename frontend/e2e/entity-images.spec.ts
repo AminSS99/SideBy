@@ -1,0 +1,99 @@
+import { test, expect, type Page } from "@playwright/test";
+import { seedTestAuth, mockAppApi, WORKSPACE_JSON, usageJson, comparisonJobCompletedResponse } from "./fixtures";
+
+const COMPARISON_ID = "cmp_images_001";
+const SHOT_DIR = process.env.PRODUCT_IMAGES_SHOTS;
+
+const svg = (label: string, fill: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900"><rect width="1200" height="900" fill="${fill}"/><text x="600" y="470" font-size="96" text-anchor="middle" fill="#fff">${label}</text></svg>`;
+
+const image = (name: string, role: string, extra: Record<string, unknown> = {}) => ({
+  url: `https://images.example.test/${name}`,
+  role,
+  alt: `${name} ${role}`,
+  source: "Wikimedia Commons",
+  sourceUrl: `https://commons.wikimedia.org/wiki/File:${name}`,
+  width: 1200,
+  height: 900,
+  license: "CC BY-SA 4.0",
+  attribution: "Jane Doe · CC BY-SA 4.0",
+  fetchedAt: "2026-12-09T00:00:00.000Z",
+  ...extra,
+});
+
+function responseWith(images: { a?: unknown[]; b?: unknown[] }) {
+  const job = comparisonJobCompletedResponse(COMPARISON_ID);
+  const result = JSON.parse(JSON.stringify(job.result));
+  if (images.a) result.entities.a.images = images.a;
+  if (images.b) result.entities.b.images = images.b;
+  result.imagesCheckedAt = "2026-12-09T00:00:00.000Z";
+  return { ...job, result };
+}
+
+async function setup(page: Page, body: unknown) {
+  await seedTestAuth(page);
+  await mockAppApi(page);
+  await page.route("**/api/workspaces", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKSPACE_JSON) }));
+  await page.route("**/api/usage", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(usageJson("free")) }));
+  await page.route("https://images.example.test/**", (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    if (name.startsWith("missing")) return route.fulfill({ status: 404, body: "not found" });
+    return route.fulfill({ status: 200, contentType: "image/svg+xml", body: svg(name, name.startsWith("b") ? "#2a4d69" : "#7a3b1d") });
+  });
+  await page.route(`**/api/comparisons/${COMPARISON_ID}`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }));
+}
+
+async function assertNoHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+test.use({ serviceWorkers: "block" });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+  test.describe(`entity images at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test("shows a hero with attribution, a keyboard operable gallery and no overflow", async ({ page }) => {
+      await setup(page, responseWith({ a: [image("a-hero.svg", "product"), image("a-pcb.svg", "internals", { attribution: undefined, license: "CC0" })], b: [image("b-hero.svg", "product")] }));
+      await page.goto(`/app/comparisons/${COMPARISON_ID}`);
+
+      const galleries = page.getByTestId("entity-gallery");
+      await expect(galleries).toHaveCount(2);
+      const hero = galleries.first().getByRole("button", { name: /Enlarge image/ }).locator("img");
+      await expect(hero).toBeVisible();
+      await expect(hero).toHaveAttribute("alt", /Supabase product photo/);
+      await expect(hero).toHaveAttribute("referrerpolicy", "no-referrer");
+      await expect(galleries.first().getByRole("link", { name: /Jane Doe/ })).toHaveAttribute("href", /commons\.wikimedia\.org/);
+
+      const thumbs = galleries.first().getByRole("button", { name: /Show image/ });
+      await expect(thumbs).toHaveCount(2);
+      await thumbs.nth(1).focus();
+      await page.keyboard.press("Enter");
+      await expect(galleries.first().getByRole("button", { name: /Enlarge image/ }).locator("img")).toHaveAttribute("alt", /Supabase internals/);
+      await expect(galleries.first().getByRole("link", { name: /Source: Wikimedia Commons/ })).toBeVisible();
+
+      await galleries.first().getByRole("button", { name: /Enlarge image/ }).focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("ArrowLeft");
+      await expect(dialog.locator("img").first()).toHaveAttribute("alt", /Supabase product photo/);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      await assertNoHorizontalOverflow(page);
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/with-images-${viewport.width}.png`, fullPage: false });
+    });
+
+    test("falls back to the logo or monogram when an image 404s or is absent", async ({ page }) => {
+      await setup(page, responseWith({ a: [image("missing-a.svg", "product")] }));
+      await page.goto(`/app/comparisons/${COMPARISON_ID}`);
+      await expect(page.getByText("Supabase", { exact: true }).first()).toBeVisible();
+      await expect(page.getByTestId("entity-gallery")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /Enlarge image/ })).toHaveCount(0);
+      await assertNoHorizontalOverflow(page);
+      if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/fallback-${viewport.width}.png`, fullPage: false });
+    });
+  });
+}
