@@ -1,8 +1,8 @@
 import { buildAzureChatCompletionsUrl, isAzureOpenAIConfigured } from "./providers/azure.js";
 import { checkGlobalDailyBudget, configuredQuota } from "./rate-limit.js";
 
-/** Gemini is deliberately tiny: pinned cheap model, hard daily call cap, short outputs. */
-const GEMINI_DEFAULT_MODEL = "gemini-3.1-flash-lite";
+/** Gemini is deliberately tiny: pinned model with low thinking, hard daily call cap, short outputs. */
+const GEMINI_DEFAULT_MODEL = "gemini-4-hydrogen";
 
 type LLMProvider = "openai" | "azure" | "anthropic" | "gemini" | "deepseek";
 
@@ -197,7 +197,9 @@ const callGemini = async (messages: LLMMessage[], modelOverride?: string): Promi
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: Math.min(configuredQuota("GEMINI_MAX_OUTPUT_TOKENS", 800), 2000),
+        maxOutputTokens: Math.min(configuredQuota("GEMINI_MAX_OUTPUT_TOKENS", 1000), 2000),
+        // Gemini 4 thinks by default; keep it shallow so thoughts never eat the visible answer.
+        thinkingConfig: { thinkingLevel: "low" },
       },
     }),
     signal: AbortSignal.timeout(20_000),
@@ -362,7 +364,17 @@ export const llmChat = async (
   }
 
   const { provider, modelOverride } = resolved;
-  const content = await providers[provider](messages, modelOverride);
+  let content: string;
+  try {
+    content = await providers[provider](messages, modelOverride);
+  } catch (error) {
+    // Gemini is capped and can be overloaded: fall back to DeepSeek Flash instead of failing the request.
+    if (provider === "gemini" && isKeyConfigured(process.env.DEEPSEEK_API_KEY)) {
+      const fallbackContent = await providers.deepseek(messages);
+      return { content: fallbackContent, model: process.env.DEEPSEEK_MODEL || "deepseek-flash", provider: "deepseek" };
+    }
+    throw error;
+  }
 
   const models: Record<LLMProvider, string> = {
     openai: modelOverride || process.env.OPENAI_MODEL || "gpt-4o-mini",
