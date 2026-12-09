@@ -3,6 +3,14 @@ import { readFile } from "node:fs/promises";
 import { canonicalOrigin, publicPageIntros, publicPages } from "../src/lib/public-page-seo.js";
 
 const read = (name: string) => readFile(name, "utf8");
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]!);
 const { headers, rewrites } = JSON.parse(await read("vercel.json")) as {
   rewrites: { source: string; destination: string }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
@@ -24,24 +32,28 @@ for (const route of [...Object.keys(publicPages), "/compare/example"]) {
 const sitemap = await read("dist/sitemap.xml");
 for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   const { pathname } = new URL(loc);
-  if (!pathname.startsWith("/compare/")) assert.ok(Object.hasOwn(publicPages, pathname), `${pathname} should stay indexable after React starts`);
+  if (!pathname.startsWith("/compare/") && !pathname.startsWith("/collections/")) {
+    assert.ok(Object.hasOwn(publicPages, pathname), `${pathname} should stay indexable after React starts`);
+  }
 }
 
 for (const [path, { heading, answer }] of Object.entries(publicPageIntros)) {
   const routed = rewrites.slice(0, shellIndex).some(({ source, destination }) => {
     if (!destination.startsWith("/public-pages/")) return false;
-    const match = new RegExp(`^${source.replace(":page", "")}$`).exec(path);
-    return match && destination.replace(":page", match[1]) === `/public-pages${path}/index.html`;
+    const match = new RegExp(`^${source.replace(":page", "").replace(":category", "([^/]+)")}$`).exec(path);
+    if (!match) return false;
+    const resolved = destination.replace(":page", match[1]).replace(":category", match[1]);
+    return resolved === `/public-pages${path}/index.html`;
   });
   assert.ok(routed, `${path} must resolve to its generated HTML before the SPA fallback`);
   const html = await read(`dist/public-pages${path}/index.html`);
   const { title } = publicPages[path];
-  assert.ok(html.includes(`<title>${title}</title>`), `${path}: missing title`);
+  assert.ok(html.includes(`<title>${escapeHtml(title)}</title>`), `${path}: missing title`);
   assert.equal(html.match(/rel="canonical"/g)?.length, 1, `${path}: check canonical count`);
   assert.ok(html.includes(`href="${canonicalOrigin}${path}"`), `${path}: wrong canonical`);
   assert.ok(html.includes(`property="og:url" content="${canonicalOrigin}${path}"`), `${path}: wrong OG URL`);
-  assert.ok(html.includes(`<h1>${heading}</h1>`), `${path}: missing heading`);
-  assert.ok(html.includes(`<p>${answer.replaceAll("'", "&#39;")}</p>`), `${path}: missing answer`);
+  assert.ok(html.includes(`<h1>${escapeHtml(heading)}</h1>`), `${path}: missing heading`);
+  assert.ok(html.includes(`<p>${escapeHtml(answer)}</p>`), `${path}: missing answer`);
   assert.doesNotMatch(html, /name="robots"[^>]*noindex/);
 }
 

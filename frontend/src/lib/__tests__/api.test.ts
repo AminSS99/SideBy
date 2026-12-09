@@ -113,4 +113,19 @@ describe("apiFetch Sentry filtering", () => {
   it("reports unexpected network failures", () => {
     expect(shouldReportApiError(new TypeError("Failed to fetch"))).toBe(true);
   });
+
+  it("does not report browser network failures while the device is offline (SIDEBY-B class)", () => {
+    const onLine = Object.getOwnPropertyDescriptor(globalThis.navigator, "onLine");
+    Object.defineProperty(globalThis.navigator, "onLine", { value: false, configurable: true });
+    try {
+      for (const message of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {
+        expect(shouldReportApiError(new TypeError(message))).toBe(false);
+      }
+      // Programming errors are still reported even offline.
+      expect(shouldReportApiError(new TypeError("x is not a function"))).toBe(true);
+    } finally {
+      if (onLine) Object.defineProperty(globalThis.navigator, "onLine", onLine);
+      else delete (globalThis.navigator as { onLine?: boolean }).onLine;
+    }
+  });
 });

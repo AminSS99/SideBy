@@ -43,7 +43,7 @@ export const ConsensusPanel = ({ result }: { result: ComparisonData }) => {
           </div>
           <div>
             <h3 className="font-serif text-2xl text-[#fdfbf7]">{t("res.cons.title")}</h3>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-500/60">{t("res.cons.sub")}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">{t("res.cons.sub")}</p>
           </div>
         </div>
         <ul className="space-y-4">
@@ -64,7 +64,7 @@ export const ConsensusPanel = ({ result }: { result: ComparisonData }) => {
           </div>
           <div>
             <h3 className="font-serif text-2xl text-[#fdfbf7]">{t("res.contra.title")}</h3>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-500/60">{t("res.contra.sub")}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-300">{t("res.contra.sub")}</p>
           </div>
         </div>
         <ul className="space-y-4">

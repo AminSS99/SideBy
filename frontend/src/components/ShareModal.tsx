@@ -8,6 +8,7 @@ import { copyText } from "@/lib/clipboard";
 import { projectPublicResult } from "@/lib/publicComparison";
 import type { ComparisonData } from "@/components/Comparison/types";
 import { useT } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 import {
   Dialog,
   DialogClose,
@@ -134,7 +135,7 @@ const ShareModal = ({ opens, onClose, entityA, entityB, slug, comparisonId, isPu
     } catch (error) {
       setSnapshotState("error");
       setSnapshotError(
-        error instanceof Error ? error.message : t("share.snapshot.failed"),
+        error instanceof Error ? localizeServerMessage(t, error.message) : t("share.snapshot.failed"),
       );
     } finally {
       snapshotWorkingRef.current = false;

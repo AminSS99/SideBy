@@ -86,8 +86,8 @@ export const en = {
   "ins.research.tryQuery": "Try a research query",
   "ins.research.starter1": "Neon vs Supabase pricing 2026",
   "ins.research.starter2": "Cursor vs Windsurf enterprise security",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers cold start",
-  "ins.research.starter4": "Linear vs Jira API rate limits",
+  "ins.research.starter3": "Real Madrid vs Barcelona form this season",
+  "ins.research.starter4": "Oat milk vs almond milk nutrition",
 
   "ins.eco.kicker": "Snap workspace",
   "ins.eco.bannerTitle": "Your first comparison is complete.",
@@ -120,7 +120,7 @@ export const en = {
   "ins.eco.askAccess": "Ask about access",
 
   "ins.chat.welcome":
-    "Hello! I'm the SideBy Research Engine. I'm connected and ready to help you analyze products, architectures, or development tools.",
+    "Hello! I'm Meridian, SideBy's research assistant. Ask me to compare products, dig into your sources, or explain a result.",
   "ins.chat.loadFilesError": "Unable to load knowledge files.",
   "ins.chat.noResponseError": "Sorry, I couldn't generate a response.",
   "ins.chat.orchestratorError":
@@ -237,8 +237,8 @@ export const az: Record<Keys, string> = {
   "ins.research.tryQuery": "Tədqiqat sorğusu sınayın",
   "ins.research.starter1": "Neon vs Supabase qiymətləri 2026",
   "ins.research.starter2": "Cursor vs Windsurf korporativ təhlükəsizlik",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers soyuq başlanğıc",
-  "ins.research.starter4": "Linear vs Jira API limitləri",
+  "ins.research.starter3": "Real Madrid vs Barcelona bu mövsümün forması",
+  "ins.research.starter4": "Yulaf südü vs badam südü qida dəyəri",
 
   "ins.eco.kicker": "Snap iş sahəsi",
   "ins.eco.bannerTitle": "İlk müqayisəniz tamamlandı.",
@@ -271,7 +271,7 @@ export const az: Record<Keys, string> = {
   "ins.eco.askAccess": "Giriş barədə soruş",
 
   "ins.chat.welcome":
-    "Salam! Mən SideBy Tədqiqat Mühərrikiyəm. Məhsulları, arxitekturaları və ya inkişaf alətlərini təhlil etməkdə sizə kömək etməyə hazıram.",
+    "Salam! Mən Meridian, SideBy-ın tədqiqat köməkçisiyəm. Məndən məhsulları müqayisə etməyi, mənbələrinizi araşdırmağı və ya nəticəni izah etməyi istəyin.",
   "ins.chat.loadFilesError": "Bilik fayllarını yükləmək mümkün olmadı.",
   "ins.chat.noResponseError": "Üzr istəyirəm, cavab yaratmaq mümkün olmadı.",
   "ins.chat.orchestratorError":
@@ -386,8 +386,8 @@ export const ru: Record<Keys, string> = {
   "ins.research.tryQuery": "Попробуйте запрос",
   "ins.research.starter1": "Neon vs Supabase цены 2026",
   "ins.research.starter2": "Cursor vs Windsurf корпоративная безопасность",
-  "ins.research.starter3": "Vercel vs Cloudflare Workers холодный старт",
-  "ins.research.starter4": "Linear vs Jira лимиты API",
+  "ins.research.starter3": "Реал Мадрид vs Барселона форма в этом сезоне",
+  "ins.research.starter4": "Овсяное молоко vs миндальное молоко пищевая ценность",
 
   "ins.eco.kicker": "Рабочая область Snap",
   "ins.eco.bannerTitle": "Ваше первое сравнение завершено.",
@@ -420,7 +420,7 @@ export const ru: Record<Keys, string> = {
   "ins.eco.askAccess": "Запросить доступ",
 
   "ins.chat.welcome":
-    "Здравствуйте! Я исследовательский движок SideBy. Я подключён и готов помочь вам с анализом продуктов, архитектур и инструментов разработки.",
+    "Здравствуйте! Я Meridian, исследовательский ассистент SideBy. Попросите меня сравнить продукты, разобраться в источниках или объяснить результат.",
   "ins.chat.loadFilesError": "Не удалось загрузить файлы базы знаний.",
   "ins.chat.noResponseError": "Извините, не удалось сформировать ответ.",
   "ins.chat.orchestratorError":

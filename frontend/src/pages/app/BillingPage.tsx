@@ -116,10 +116,10 @@ const BillingPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".bill-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".bill-card", { y: 20, opacity: 0, stagger: 0.15, duration: 0.8, ease: "power3.out" }, "-=0.6")
-      .from(".bill-sidebar", { x: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.6");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".bill-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".bill-card", { y: 14, stagger: 0.08, duration: 0.5, ease: "power3.out" }, "-=0.35")
+      .from(".bill-sidebar", { x: 14, duration: 0.5, ease: "power3.out" }, "-=0.35");
   }, { scope: containerRef });
 
   const loadUsage = useCallback(async () => {
@@ -366,7 +366,7 @@ const BillingPage = () => {
           {/* Plan Settings Card */}
           <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-8">
             <div className="flex items-center gap-3 mb-6">
-              <AlertCircle className="h-5 w-5 text-[#fdfbf7]/40" />
+              <AlertCircle className="h-5 w-5 text-[#fdfbf7]/70" />
               <h3 className="font-serif text-xl text-[#fdfbf7]">
                 {usage?.plan && usage.plan !== "free" ? t("billing.sidebar.managePlan") : t("billing.sidebar.availablePlans")}
               </h3>
@@ -395,7 +395,7 @@ const BillingPage = () => {
                 {isSnapSolveManaged ? (
                   <a
                     href={brand.billingUrl}
-                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-600 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-700"
+                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {t("billing.sidebar.manageInSnapSolve")}
@@ -404,7 +404,7 @@ const BillingPage = () => {
                   <button
                     onClick={manageSubscription}
                     disabled={portalLoading}
-                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-600 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600 disabled:opacity-50"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {portalLoading ? t("billing.sidebar.opening") : t("billing.sidebar.customerPortal")}

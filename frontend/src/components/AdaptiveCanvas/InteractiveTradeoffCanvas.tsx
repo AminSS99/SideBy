@@ -103,7 +103,7 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
         <div
           className={`relative overflow-hidden rounded-xl border p-3.5 sm:p-4 transition-all duration-300 ${
             currentOutcome.winner === "a" && !currentOutcome.isCloseResult
-              ? "border-orange-500/40 bg-orange-500/[0.06] shadow-[0_0_25px_rgba(249,115,22,0.1)]"
+              ? "border-orange-500/40 bg-orange-500/[0.06] shadow-[0_0_25px_rgba(250,204,21,0.1)]"
               : "border-white/15 bg-white/[0.03]"
           }`}
         >
@@ -111,7 +111,7 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
             <div className="flex min-w-0 max-w-full items-center gap-2">
               <span
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-xs font-bold text-white shadow"
-                style={{ backgroundColor: entities.a.hex || "#ea580c" }}
+                style={{ backgroundColor: entities.a.hex || "#ca8a04" }}
               >
                 {entities.a.mark}
               </span>
@@ -137,7 +137,7 @@ export const InteractiveTradeoffCanvas: React.FC<InteractiveTradeoffCanvasProps>
                 animate={{ width: `${Math.min(100, Math.max(0, currentOutcome.scoreA))}%` }}
                 transition={barTransition}
                 style={{
-                  backgroundColor: entities.a.hex || "#ea580c",
+                  backgroundColor: entities.a.hex || "#ca8a04",
                 }}
               />
             </div>

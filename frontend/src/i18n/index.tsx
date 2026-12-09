@@ -153,6 +153,14 @@ export const formatDate = (value: string | number | Date, lang: Lang): string =>
   return new Intl.DateTimeFormat(intlLocale[lang], { year: "numeric", month: "short", day: "numeric" }).format(date);
 };
 
+/** UTC calendar date ("Dec 2, 2026" / "2 dek 2026") for ISO YYYY-MM-DD / UTC timestamps without local-tz drift. */
+export const formatUtcDate = (value: string | number | Date, lang: Lang): string => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  if (lang === "az") return `${date.getUTCDate()} ${AZ_MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return new Intl.DateTimeFormat(intlLocale[lang], { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(date);
+};
+
 export const formatDateTime = (value: string | number | Date, lang: Lang): string => {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return "";

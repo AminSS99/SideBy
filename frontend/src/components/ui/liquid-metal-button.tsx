@@ -19,6 +19,8 @@ import {
 export type LiquidMetalTint = "cockpit" | "orizonte" | "rallia" | "sideby";
 export type LiquidMetalMode = "webgl" | "css" | "auto";
 export type LiquidMetalViewMode = "text" | "icon";
+export type LiquidMetalSize = "sm" | "md" | "lg";
+export type LiquidMetalTone = "chrome" | "gold";
 
 export interface LiquidMetalTintPreset {
   rimTint: string;
@@ -37,47 +39,46 @@ export const LIQUID_METAL_TINTS: Record<LiquidMetalTint, LiquidMetalTintPreset> 
     focusRingOffset: "#090910",
     focusRingClass:
       "focus-visible:ring-[#f87171] focus-visible:ring-offset-[#090910]",
-    shiftRed: 0.42,
-    shiftBlue: 0.18,
-    colorBack: "#09090d",
+    shiftRed: 0.48,
+    shiftBlue: -0.25,
+    colorBack: "#180a0b",
   },
   orizonte: {
-    rimTint: "rgba(204, 255, 0, 0.50)",
-    focusRingColor: "#ccff00",
-    focusRingOffset: "#070c08",
+    rimTint: "rgba(96, 165, 250, 0.55)",
+    focusRingColor: "#60a5fa",
+    focusRingOffset: "#05070e",
     focusRingClass:
-      "focus-visible:ring-[#ccff00] focus-visible:ring-offset-[#070c08]",
-    shiftRed: 0.24,
-    shiftBlue: 0.14,
-    colorBack: "#070c08",
+      "focus-visible:ring-[#60a5fa] focus-visible:ring-offset-[#05070e]",
+    shiftRed: -0.2,
+    shiftBlue: 0.45,
+    colorBack: "#091024",
   },
   rallia: {
-    rimTint: "rgba(155, 140, 255, 0.55)",
-    focusRingColor: "#b8aeff",
-    focusRingOffset: "#09090f",
+    rimTint: "rgba(192, 132, 252, 0.55)",
+    focusRingColor: "#c084fc",
+    focusRingOffset: "#070709",
     focusRingClass:
-      "focus-visible:ring-[#b8aeff] focus-visible:ring-offset-[#09090f]",
-    shiftRed: 0.22,
-    shiftBlue: 0.48,
-    colorBack: "#09090f",
+      "focus-visible:ring-[#c084fc] focus-visible:ring-offset-[#070709]",
+    shiftRed: 0.3,
+    shiftBlue: 0.4,
+    colorBack: "#130b20",
   },
   sideby: {
-    rimTint: "rgba(251, 146, 60, 0.55)",
+    rimTint: "rgba(251, 146, 60, 0.58)",
     focusRingColor: "#fb923c",
     focusRingOffset: "#070605",
     focusRingClass:
       "focus-visible:ring-[#fb923c] focus-visible:ring-offset-[#070605]",
-    shiftRed: 0.46,
-    shiftBlue: 0.22,
-    colorBack: "#070605",
+    shiftRed: 0.42,
+    shiftBlue: -0.3,
+    colorBack: "#181006",
   },
 };
 
-const IDLE_SPEED = 0.55;
-const HOVER_SPEED = 1.0;
-const CLICK_SPEED = 2.2;
-const CLICK_PULSE_MS = 280;
-const RIPPLE_MS = 500;
+const IDLE_SPEED = 0.08;
+const HOVER_SPEED = 0.14;
+const RIPPLE_DURATION_MS = 500;
+const CLICK_PULSE_DURATION_MS = 220;
 
 interface RippleState {
   id: number;
@@ -93,11 +94,22 @@ function prefersSaveData(): boolean {
   return Boolean(conn?.saveData);
 }
 
+const SIZE_CLASSES: Record<LiquidMetalSize, string> = {
+  sm: "min-h-11 px-4 py-2 text-xs sm:px-5",
+  md: "min-h-11 px-4 py-2.5 text-xs sm:px-5 sm:text-sm",
+  lg: "min-h-[52px] px-6 py-3 text-sm sm:px-7",
+};
+
 export interface LiquidMetalButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   mode?: LiquidMetalMode;
   tint?: LiquidMetalTint;
   viewMode?: LiquidMetalViewMode;
+  size?: LiquidMetalSize;
+  /** Backwards-compatible tone alias; `gold` aligns with SideBy amber accents. */
+  tone?: LiquidMetalTone;
+  label?: string;
+  contentClassName?: string;
   icon?: React.ReactNode;
   trailingIcon?: React.ReactNode;
   loading?: boolean;
@@ -113,7 +125,11 @@ export const LiquidMetalButton = React.forwardRef<
 >(function LiquidMetalButton(
   {
     mode = "css",
-    tint = "sideby",
+    tint,
+    tone,
+    size = "md",
+    label,
+    contentClassName,
     viewMode = "text",
     icon,
     trailingIcon,
@@ -137,9 +153,10 @@ export const LiquidMetalButton = React.forwardRef<
   },
   forwardedRef,
 ) {
+  const resolvedTint: LiquidMetalTint = tint ?? "sideby";
   const slotId = useId();
   const reducedMotion = useCorbelReducedMotion();
-  const preset = LIQUID_METAL_TINTS[tint];
+  const preset = LIQUID_METAL_TINTS[resolvedTint];
   const isDisabled = disabled || loading;
 
   const elementRef = useRef<HTMLElement | null>(null);
@@ -324,74 +341,64 @@ export const LiquidMetalButton = React.forwardRef<
         shaderMountRef.current = null;
       }
     };
-  }, [
-    wantsWebGL,
-    hasWebGLSlot,
-    preset.colorBack,
-    preset.shiftRed,
-    preset.shiftBlue,
-    slotId,
-  ]);
+  }, [wantsWebGL, hasWebGLSlot, preset.colorBack, preset.shiftRed, preset.shiftBlue, slotId]);
 
-  // Cleanup all timers on unmount.
   useEffect(() => {
-    const rippleTimers = rippleTimersRef.current;
+    const timers = rippleTimersRef.current;
     return () => {
       if (clickPulseTimerRef.current !== null) {
         window.clearTimeout(clickPulseTimerRef.current);
       }
-      rippleTimers.forEach((timerId) => window.clearTimeout(timerId));
-      rippleTimers.clear();
+      for (const timer of timers) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
     };
   }, []);
 
-  const triggerPulseAndRipple = (clientX?: number, clientY?: number) => {
-    if (reducedMotion) return;
+  const triggerPulseAndRipple = useCallback(
+    (clientX?: number, clientY?: number) => {
+      if (reducedMotion || isDisabled) return;
 
-    const mount = shaderMountRef.current;
-    if (mount) {
-      mount.setSpeed(CLICK_SPEED);
-      if (clickPulseTimerRef.current !== null) {
-        window.clearTimeout(clickPulseTimerRef.current);
-      }
-      clickPulseTimerRef.current = window.setTimeout(() => {
-        clickPulseTimerRef.current = null;
-        if (shaderMountRef.current && document.visibilityState !== "hidden") {
-          shaderMountRef.current.setSpeed(
-            hoveredRef.current ? HOVER_SPEED : IDLE_SPEED,
-          );
+      const mount = shaderMountRef.current;
+      if (mount) {
+        if (clickPulseTimerRef.current !== null) {
+          window.clearTimeout(clickPulseTimerRef.current);
         }
-      }, CLICK_PULSE_MS);
-    }
+        mount.setSpeed(0.28);
+        clickPulseTimerRef.current = window.setTimeout(() => {
+          clickPulseTimerRef.current = null;
+          if (shaderMountRef.current) {
+            shaderMountRef.current.setSpeed(
+              hoveredRef.current ? HOVER_SPEED : IDLE_SPEED,
+            );
+          }
+        }, CLICK_PULSE_DURATION_MS);
+      }
 
-    const rect = elementRef.current?.getBoundingClientRect();
-    const x =
-      rect && typeof clientX === "number" && clientX > 0
-        ? clientX - rect.left
-        : (rect?.width ?? 44) / 2;
-    const y =
-      rect && typeof clientY === "number" && clientY > 0
-        ? clientY - rect.top
-        : (rect?.height ?? 44) / 2;
-    const nextId = ++rippleIdRef.current;
-    setRipples((prev) => [...prev.slice(-2), { id: nextId, x, y }]);
-    const timerId = window.setTimeout(() => {
-      rippleTimersRef.current.delete(timerId);
-      setRipples((prev) => prev.filter((item) => item.id !== nextId));
-    }, RIPPLE_MS);
-    rippleTimersRef.current.add(timerId);
-  };
+      const el = elementRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const x =
+        clientX !== undefined && clientX > 0 ? clientX - rect.left : rect.width / 2;
+      const y =
+        clientY !== undefined && clientY > 0 ? clientY - rect.top : rect.height / 2;
+
+      const id = ++rippleIdRef.current;
+      setRipples((prev) => [...prev.slice(-3), { id, x, y }]);
+      const timer = window.setTimeout(() => {
+        rippleTimersRef.current.delete(timer);
+        setRipples((prev) => prev.filter((item) => item.id !== id));
+      }, RIPPLE_DURATION_MS);
+      rippleTimersRef.current.add(timer);
+    },
+    [reducedMotion, isDisabled],
+  );
 
   const handlePointerEnter = (event: React.PointerEvent<HTMLElement>) => {
-    if (event.pointerType === "mouse" && !isDisabled) {
-      hoveredRef.current = true;
-      if (
-        shaderMountRef.current &&
-        !reducedMotion &&
-        document.visibilityState !== "hidden"
-      ) {
-        shaderMountRef.current.setSpeed(HOVER_SPEED);
-      }
+    hoveredRef.current = true;
+    if (!reducedMotion && shaderMountRef.current) {
+      shaderMountRef.current.setSpeed(HOVER_SPEED);
     }
     onPointerEnter?.(event as React.PointerEvent<HTMLButtonElement>);
   };
@@ -399,20 +406,14 @@ export const LiquidMetalButton = React.forwardRef<
   const handlePointerLeave = (event: React.PointerEvent<HTMLElement>) => {
     hoveredRef.current = false;
     setIsPressed(false);
-    if (
-      shaderMountRef.current &&
-      !reducedMotion &&
-      document.visibilityState !== "hidden"
-    ) {
+    if (shaderMountRef.current) {
       shaderMountRef.current.setSpeed(IDLE_SPEED);
     }
     onPointerLeave?.(event as React.PointerEvent<HTMLButtonElement>);
   };
 
   const handlePointerDown = (event: React.PointerEvent<HTMLElement>) => {
-    if (!isDisabled) {
-      setIsPressed(true);
-    }
+    if (!isDisabled) setIsPressed(true);
     onPointerDown?.(event as React.PointerEvent<HTMLButtonElement>);
   };
 
@@ -427,14 +428,20 @@ export const LiquidMetalButton = React.forwardRef<
   };
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (!isDisabled && (event.key === "Enter" || event.key === " ")) {
+    if ((event.key === "Enter" || event.key === " ") && !isDisabled) {
       setIsPressed(true);
+      if (event.key === "Enter") {
+        triggerPulseAndRipple();
+      }
     }
     onKeyDown?.(event as React.KeyboardEvent<HTMLButtonElement>);
   };
 
   const handleKeyUp = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.key === " " && !isDisabled) {
+      setIsPressed(false);
+      triggerPulseAndRipple();
+    } else if (event.key === "Enter") {
       setIsPressed(false);
     }
     onKeyUp?.(event as React.KeyboardEvent<HTMLButtonElement>);
@@ -463,10 +470,15 @@ export const LiquidMetalButton = React.forwardRef<
     preset.focusRingClass,
     viewMode === "icon"
       ? "h-11 w-11 shrink-0 p-0"
-      : "min-h-11 px-4 py-2.5 text-xs sm:px-5 sm:text-sm",
+      : SIZE_CLASSES[size],
+    tone === "gold" && "text-amber-100",
     fullWidth && "w-full",
     className,
   );
+
+  const visibleText = children ?? label;
+  const resolvedAriaLabel =
+    rest["aria-label"] ?? (viewMode === "icon" ? label : undefined);
 
   const innerContent = (
     <>
@@ -501,7 +513,7 @@ export const LiquidMetalButton = React.forwardRef<
           />
         ))}
 
-      <span className="relative z-20 inline-flex min-w-0 items-center justify-center gap-2 leading-snug">
+      <span className={cn("relative z-20 inline-flex min-w-0 items-center justify-center gap-2 leading-snug", contentClassName)}>
         {loading ? (
           <span
             className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-white/25 border-t-[#f3f4f6]"
@@ -515,9 +527,9 @@ export const LiquidMetalButton = React.forwardRef<
             {icon}
           </span>
         ) : null}
-        {viewMode === "text" && children ? (
+        {viewMode === "text" && visibleText ? (
           <span className="inline-flex min-w-0 items-center justify-center gap-1.5 text-center">
-            {children}
+            {visibleText}
           </span>
         ) : null}
         {viewMode === "text" && trailingIcon ? (
@@ -542,7 +554,7 @@ export const LiquidMetalButton = React.forwardRef<
         data-liquid-metal-button=""
         data-lm-mode={mode}
         data-lm-engine={activeEngine}
-        data-lm-tint={tint}
+        data-lm-tint={resolvedTint}
         data-pressed={isPressed ? "true" : undefined}
         onClick={handleClick}
         onPointerEnter={handlePointerEnter}
@@ -555,7 +567,7 @@ export const LiquidMetalButton = React.forwardRef<
         style={sharedStyle}
         className={sharedClassName}
         title={rest.title}
-        aria-label={rest["aria-label"]}
+        aria-label={resolvedAriaLabel}
       >
         {innerContent}
       </Link>
@@ -571,7 +583,7 @@ export const LiquidMetalButton = React.forwardRef<
       data-liquid-metal-button=""
       data-lm-mode={mode}
       data-lm-engine={activeEngine}
-      data-lm-tint={tint}
+      data-lm-tint={resolvedTint}
       data-pressed={isPressed ? "true" : undefined}
       onClick={handleClick}
       onPointerEnter={handlePointerEnter}
@@ -583,6 +595,7 @@ export const LiquidMetalButton = React.forwardRef<
       onKeyUp={handleKeyUp}
       style={sharedStyle}
       className={sharedClassName}
+      aria-label={resolvedAriaLabel}
       {...rest}
     >
       {innerContent}

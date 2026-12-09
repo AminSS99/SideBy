@@ -14,7 +14,7 @@
  */
 import { sendJobError, sendJson, createPublicSnapshotComparison } from "../../../_lib/sideby.js";
 import { requireAuth } from "../../../_lib/auth.js";
-import { sendAtCapacityResponse, withRateLimit } from "../../../_lib/route-guard.js";
+import { sendGlobalBudgetResponse, withRateLimit } from "../../../_lib/route-guard.js";
 import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundUsage } from "../../../_lib/rate-limit.js";
 import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
@@ -27,9 +27,7 @@ export const config = {
 
 const PublicSnapshotBodySchema = z.object({
   confirmed: z.literal(true, {
-    errorMap: () => ({
-      message: "Explicit approval of the exact option names is required before generating a public snapshot.",
-    }),
+    error: "Explicit approval of the exact option names is required before generating a public snapshot.",
   }),
 });
 
@@ -53,7 +51,7 @@ export default async function handler(
       const globalBudget = await checkGlobalDailyBudget("comparisons", getGlobalComparisonsDailyCap());
       if (!globalBudget.allowed) {
         await refundUsage("user", auth.userId, "comparison");
-        return sendAtCapacityResponse(response, globalBudget.resetAt);
+        return sendGlobalBudgetResponse(response, globalBudget);
       }
 
       // Keep serverless execution alive past response using Vercel waitUntil,
@@ -65,7 +63,7 @@ export default async function handler(
     if (error instanceof z.ZodError) {
       return sendJson(
         response,
-        { error: error.errors[0]?.message || "Invalid public snapshot request." },
+        { error: error.issues[0]?.message || "Invalid public snapshot request." },
         400,
       );
     }

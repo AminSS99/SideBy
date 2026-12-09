@@ -69,7 +69,7 @@ export function StickyDecisionBar({
         <div className="hidden items-center gap-1.5 sm:flex">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
           <div>
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">
               {t("res.bar.confidence")}
             </span>
             <span className="text-xs font-mono font-bold text-white leading-none block mt-0.5">
@@ -82,7 +82,7 @@ export function StickyDecisionBar({
         <div className="hidden items-center gap-1.5 sm:flex">
           <Globe className="h-3.5 w-3.5 text-cyan-400" />
           <div>
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">
               {t("res.bar.sources")}
             </span>
             <span className="text-xs font-mono font-bold text-white leading-none block mt-0.5">
@@ -95,7 +95,7 @@ export function StickyDecisionBar({
         <div className="hidden items-center gap-1.5 sm:flex">
           <Clock className="h-3.5 w-3.5 text-orange-400" />
           <div>
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">
               {t("res.bar.freshness")}
             </span>
             <span className="text-xs font-sans font-bold text-white leading-none block mt-0.5">
@@ -112,7 +112,7 @@ export function StickyDecisionBar({
           whileTap={{ scale: 0.97 }}
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
           onClick={onScrollToEvidence}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-3 text-[9px] font-bold uppercase tracking-wider text-white shadow-md shadow-orange-500/20 transition hover:brightness-110 sm:flex-initial sm:px-4 sm:text-[10px]"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3 text-[9px] font-bold uppercase tracking-wider text-black shadow-md shadow-orange-500/20 transition hover:brightness-110 sm:flex-initial sm:px-4 sm:text-[10px]"
         >
           <span className="max-w-[96px] truncate sm:hidden">{t("res.bar.evidence")}</span><span className="hidden sm:inline">{t("res.bar.scroll")}</span>
           <ArrowDown className="h-3 w-3" />
@@ -122,7 +122,7 @@ export function StickyDecisionBar({
           whileTap={{ scale: 0.9 }}
           onClick={onDismiss}
           aria-label={t("res.bar.dismiss")}
-          className="grid h-11 w-11 place-items-center rounded-xl border border-white/[0.08] bg-transparent text-white/40 transition-colors hover:bg-white/5 hover:text-white"
+          className="grid h-11 w-11 place-items-center rounded-xl border border-white/[0.08] bg-transparent text-white/60 transition-colors hover:bg-white/5 hover:text-white"
           title={t("res.bar.dismiss")}
         >
           <X className="h-3.5 w-3.5" />

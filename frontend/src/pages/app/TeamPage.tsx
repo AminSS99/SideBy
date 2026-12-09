@@ -37,7 +37,7 @@ const RoleIcon = ({ role }: { role: TeamMember["role"] }) => {
     case "owner": return <ShieldAlert className="h-3.5 w-3.5 text-orange-500" />;
     case "admin": return <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />;
     case "member": return <User className="h-3.5 w-3.5 text-blue-500" />;
-    case "viewer": return <Shield className="h-3.5 w-3.5 text-[#fdfbf7]/40" />;
+    case "viewer": return <Shield className="h-3.5 w-3.5 text-[#fdfbf7]/70" />;
   }
 };
 
@@ -59,9 +59,9 @@ const TeamPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".team-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".team-content", { y: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.4");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".team-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".team-content", { y: 14, duration: 0.5, ease: "power3.out" }, "-=0.3");
   }, { scope: containerRef });
 
   const loadTeam = useCallback(async () => {
@@ -249,7 +249,7 @@ const TeamPage = () => {
       </div>
 
       <div className="team-content">
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-8">
           {teamError && (
             <div className="rounded-sm border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200/80">
               {teamError}
@@ -320,13 +320,13 @@ const TeamPage = () => {
 
             <div className="divide-y divide-[#2a2a2a]">
               {directoryMembers.length === 0 ? (
-                <div className="p-10 text-center text-sm text-[#fdfbf7]/40">
+                <div className="p-10 text-center text-sm text-[#fdfbf7]/70">
                   {t("wsp.team.empty")}
                 </div>
               ) : directoryMembers.map((member) => (
                 <div key={member.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:px-8 hover:bg-[#151515] transition-colors group">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] font-serif text-lg text-[#fdfbf7]/50">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-[#1a1a1a] border border-[#333] font-serif text-lg text-[#fdfbf7]/70">
                       {member.name ? member.name.charAt(0).toUpperCase() : member.email.charAt(0).toUpperCase()}
                     </div>
                     <div>
@@ -335,12 +335,12 @@ const TeamPage = () => {
                           {member.name || member.email.split("@")[0]}
                         </p>
                         {member.status === "invited" && (
-                          <span className="rounded-sm border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-500">
+                          <span className="rounded-sm border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-300">
                             {statusLabel(t, "pending")}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#fdfbf7]/40">{member.email}</p>
+                      <p className="text-xs text-[#fdfbf7]/70">{member.email}</p>
                     </div>
                   </div>
 
@@ -378,7 +378,7 @@ const TeamPage = () => {
                               {roleLabel(t, member.role)}
                             </span>
                           </div>
-                          <span className="text-[10px] text-[#fdfbf7]/30">
+                          <span className="text-[10px] text-[#fdfbf7]/70">
                             {member.status === "active"
                               ? t("wsp.team.joinedOn", { date: formatDate(member.joinedAt, lang) })
                               : t("wsp.team.invitedOn", { date: formatDate(member.joinedAt, lang) })}
@@ -396,7 +396,7 @@ const TeamPage = () => {
                             setEditingMember(member.id);
                             setEditRole(member.role === "owner" ? "admin" : member.role);
                           }}
-                          className="flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-[#333] bg-[#0c0b0a] text-[#fdfbf7]/40 hover:text-orange-400 hover:border-orange-500/40 transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:opacity-100 group-focus-within:opacity-100"
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-[#333] bg-[#0c0b0a] text-[#fdfbf7]/70 hover:text-orange-300 hover:border-orange-500/40 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:opacity-100 group-focus-within:opacity-100"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
@@ -404,7 +404,7 @@ const TeamPage = () => {
                           disabled={member.role === "owner"}
                           aria-label={t("wsp.team.removeMemberAria")}
                           onClick={() => void handleRemoveMember(member.id, member.name || member.email)}
-                          className="flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-[#333] bg-[#0c0b0a] text-[#fdfbf7]/40 hover:text-red-400 hover:border-red-500/40 hover:bg-red-500/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:opacity-100 group-focus-within:opacity-100"
+                          className="flex min-h-11 min-w-11 items-center justify-center rounded-sm border border-[#333] bg-[#0c0b0a] text-[#fdfbf7]/70 hover:text-red-300 hover:border-red-500/40 hover:bg-red-500/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:opacity-100 group-focus-within:opacity-100"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

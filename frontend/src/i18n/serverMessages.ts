@@ -26,6 +26,7 @@ const EXACT_SERVER_MESSAGES: Record<string, MessageKey> = {
   "Knowledge search rate limit reached. Please wait a moment and try again.": "server.rateLimit.knowledge",
   "Daily limit reached.": "server.rateLimit.dailyReachedShort",
   "SideBy is at capacity right now. Please try again later.": "server.capacity.atCapacity",
+  "SideBy has reached today's usage limit. Please try again tomorrow.": "server.capacity.dailyLimitReached",
   "Clerk secret key is required.": "server.team.clerkUnavailable",
   "Clerk secret key is required to send invitations.": "server.team.clerkUnavailable",
   "Unable to create billing portal session.": "server.billing.portalFailed",
@@ -80,6 +81,14 @@ const EXACT_SERVER_MESSAGES: Record<string, MessageKey> = {
   "SideBy's service hit a problem. Your work is saved — try again shortly.": "server.api.serverError",
   "You're offline or the connection dropped. Reconnect and try again — nothing was submitted twice.": "server.api.offline",
   "Something went wrong. Please try again.": "server.api.genericError",
+  "Collection not found.": "server.studio.collectionNotFound",
+  "Profile not found.": "server.studio.profileNotFound",
+  "A profile with that name already exists.": "server.studio.profileExists",
+  "Template not found.": "server.studio.templateNotFound",
+  "Alert not found.": "server.studio.alertNotFound",
+  "You already flagged this fact.": "server.studio.alreadyFlagged",
+  "This comparison doesn't cite a price for that option yet, so there is nothing to watch.": "server.studio.noCitedPrice",
+  "Benchmarks are available once research has finished.": "server.studio.benchmarksNotReady",
 };
 
 const PATTERN_SERVER_MESSAGES: Array<{

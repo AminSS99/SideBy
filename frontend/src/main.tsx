@@ -13,6 +13,8 @@ import { I18nProvider, useI18n } from "@/i18n";
 import { clerkAz } from "@/i18n/clerk-az";
 import { envConfig } from "@/config/env";
 import { initServiceWorker } from "@/lib/pwa/register";
+import { installChunkRecovery } from "@/lib/chunk-recovery";
+import { installDomMutationGuard } from "@/lib/dom-mutation-guard";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import App from "./App.tsx";
@@ -25,6 +27,11 @@ ScrollTrigger.config({
   limitCallbacks: true,
   autoRefreshEvents: "visibilitychange,DOMContentLoaded,load"
 });
+
+// Before Sentry: stale-deploy chunk/CSS failures reload once instead of being
+// reported, and third-party DOM edits can no longer crash React commits.
+installChunkRecovery();
+installDomMutationGuard();
 
 // Optional reporting must not block the app shell when its chunk is unavailable offline.
 void import("@/lib/sentry")
@@ -65,12 +72,7 @@ const ClerkWithLanguage = ({ children }: { children: React.ReactNode }) => {
 
 createRoot(document.getElementById("root")!).render(
   <I18nProvider>
-    <BrowserRouter
-      future={{
-        v7_relativeSplatPath: true,
-        v7_startTransition: true,
-      }}
-    >
+    <BrowserRouter>
       {envConfig.hasClerkConfig ? (
         <ClerkWithLanguage>
           <ClerkLoading>

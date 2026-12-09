@@ -72,7 +72,12 @@ export class AzureOpenAIAdapter implements AIProvider {
       responseFormat: "json",
     });
 
-    const data = await validateWithRepair(textResult.raw, schema, this, options?.model);
+    const data = await validateWithRepair(textResult.raw, schema, this, options?.model, options, repair => {
+      textResult.inputTokens += repair.inputTokens;
+      textResult.outputTokens += repair.outputTokens;
+      textResult.estimatedCost += repair.estimatedCost;
+      textResult.latencyMs += repair.latencyMs;
+    });
 
     return {
       ...textResult,
@@ -97,6 +102,7 @@ export class AzureOpenAIAdapter implements AIProvider {
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
+      await options?.beforeRequest?.();
       const response = await fetch(url, {
         method: "POST",
         headers: {
@@ -133,7 +139,7 @@ export class AzureOpenAIAdapter implements AIProvider {
       const actualInputTokens = data.usage?.prompt_tokens || inputTokens;
       const costModel = data.model || activeDeployment;
 
-      return {
+      const result: GenerateResult<string> = {
         data: raw,
         raw,
         model: costModel,
@@ -143,6 +149,8 @@ export class AzureOpenAIAdapter implements AIProvider {
         latencyMs,
         estimatedCost: estimateCost(actualInputTokens, outputTokens, costModel),
       };
+      await options?.onResponse?.(result);
+      return result;
     } catch (error) {
       clearTimeout(timeoutId);
       throw error;

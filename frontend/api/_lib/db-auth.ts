@@ -132,6 +132,7 @@ export async function canAccessProject(
   db: DbClient,
   userId: string,
   projectId: string,
+  requiredWorkspaceId?: string,
 ): Promise<boolean> {
   const proj = await db
     .select()
@@ -140,6 +141,7 @@ export async function canAccessProject(
     .limit(1);
 
   if (proj.length === 0) return false;
+  if (requiredWorkspaceId && proj[0].workspaceId !== requiredWorkspaceId) return false;
 
   return canAccessWorkspace(db, userId, proj[0].workspaceId);
 }
@@ -164,15 +166,14 @@ export async function canAccessComparison(
   if (c.visibility === "public") return true;
   if (!userId) return false;
 
-  // Owns the comparison directly
-  if (c.clerkUserId === userId) return true;
-
-  // Has access via workspace
+  // When scoped to a workspace, enforce current workspace/org membership
+  // rather than allowing a departed creator to bypass org removal.
   if (c.workspaceId) {
     return canAccessWorkspace(db, userId, c.workspaceId);
   }
 
-  return false;
+  // Legacy workspace-less comparison owned directly by the user
+  return c.clerkUserId === userId;
 }
 
 /**
@@ -200,13 +201,11 @@ export async function canAccessComparisonAsMember(
   if (comp.length === 0) return false;
 
   const c = comp[0];
-  if (c.clerkUserId === userId) return true;
-
   if (c.workspaceId) {
     return canAccessWorkspace(db, userId, c.workspaceId);
   }
 
-  return false;
+  return c.clerkUserId === userId;
 }
 
 export async function canMutateComparison(
@@ -224,10 +223,8 @@ export async function canMutateComparison(
 
   const c = comp[0];
 
-  // Owner can always mutate
-  if (c.clerkUserId === userId) return true;
-
-  // Workspace admin/owner can mutate
+  // When scoped to a workspace, enforce current workspace/org membership
+  // before honoring creator or admin permissions.
   if (c.workspaceId) {
     const ws = await db
       .select()
@@ -235,37 +232,48 @@ export async function canMutateComparison(
       .where(eq(workspaces.id, c.workspaceId))
       .limit(1);
 
-    if (ws.length > 0) {
-      const workspace = ws[0];
+    if (ws.length === 0) return false;
+    const workspace = ws[0];
 
-      if (workspace.ownerType === "user" && workspace.ownerId === userId) {
-        return true;
-      }
-
-      if (workspace.ownerType === "org") {
-        const mem = await db
-          .select()
-          .from(memberships)
-          .where(
-            and(
-              eq(memberships.userId, userId),
-              eq(memberships.organizationId, workspace.ownerId),
-            ),
-          )
-          .limit(1);
-
-        if (mem.length > 0) {
-          const role = mem[0].role;
-          if (role === "owner" || role === "admin") return true;
-        }
-      }
+    if (workspace.ownerType === "user") {
+      return workspace.ownerId === userId;
     }
+
+    if (workspace.ownerType === "org") {
+      const mem = await db
+        .select()
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.userId, userId),
+            eq(memberships.organizationId, workspace.ownerId),
+          ),
+        )
+        .limit(1);
+
+      if (mem.length === 0) return false;
+      const role = mem[0].role;
+      return c.clerkUserId === userId || role === "owner" || role === "admin";
+    }
+
+    return false;
   }
 
-  return false;
+  // Legacy workspace-less comparison
+  return c.clerkUserId === userId;
 }
 
 // ─── User Sync ──────────────────────────────────────────────────────────────
+
+/**
+ * Make sure a `users` row exists for an authenticated Clerk user. Tables such
+ * as consent_records reference users(id), but the Clerk webhook that creates
+ * the row can arrive after a brand-new user's first request. Never overwrites
+ * profile fields the webhook already wrote.
+ */
+export async function ensureUserRow(db: DbClient, userId: string): Promise<void> {
+  await db.insert(users).values({ id: userId }).onConflictDoNothing({ target: users.id });
+}
 
 export async function upsertUser(
   db: DbClient,

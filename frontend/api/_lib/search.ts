@@ -1,10 +1,13 @@
+import { createHash } from "node:crypto";
 /**
  * Tavily Search Adapter with Redis caching and source deduplication.
  */
+import { JobBudgetExceededError } from "./job-limits.js";
 import { redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
 import { transliterate } from "../../src/lib/text.js";
 import {
+  extractDomain,
   getComparisonCategoryDefinition,
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
@@ -25,6 +28,8 @@ export interface SearchParams {
   maxResults?: number;
   searchDepth?: "basic" | "advanced";
   includeRawContent?: boolean;
+  /** Reserve one actual network attempt, including provider fallback. */
+  beforeRequest?: () => void | Promise<void>;
 }
 
 const OFFICIAL_DOMAIN_HINTS: Record<string, string[]> = {
@@ -43,16 +48,9 @@ const OFFICIAL_DOMAIN_HINTS: Record<string, string[]> = {
   claude: ["anthropic.com", "support.anthropic.com"],
 };
 
-function hashQuery(query: string): string {
-  let h = 0;
-  for (let i = 0; i < query.length; i++) {
-    h = (Math.imul(31, h) + query.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h).toString(16);
-}
-
-function cacheKey(query: string, maxResults: number, depth: string): string {
-  return `search:${hashQuery(query.toLowerCase().trim())}:${maxResults}:${depth}`;
+function cacheKey(query: string, maxResults: number, depth: string, includeRawContent: boolean): string {
+  const identity = JSON.stringify([query.trim().toLowerCase(), maxResults, depth, includeRawContent]);
+  return `search:v2:${createHash("sha256").update(identity).digest("hex")}`;
 }
 
 async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
@@ -63,6 +61,7 @@ async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
   const maxResults = params.maxResults || 6;
   const depth = params.searchDepth || "basic";
 
+  await params.beforeRequest?.();
   const response = await fetch(TAVILY_API_URL, {
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     method: "POST",
@@ -112,6 +111,7 @@ const PROVIDER_TIMEOUT_MS = 12_000;
 async function fetchExa(params: SearchParams): Promise<SearchResult[]> {
   const key = process.env.EXA_API_KEY;
   if (!key) throw new Error("EXA_API_KEY not configured.");
+  await params.beforeRequest?.();
   const response = await fetch("https://api.exa.ai/search", {
     method: "POST",
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
@@ -145,6 +145,7 @@ async function fetchTinyFish(params: SearchParams): Promise<SearchResult[]> {
   if (!key) throw new Error("TINYFISH_API_KEY not configured.");
   const url = new URL("https://api.search.tinyfish.ai");
   url.searchParams.set("query", params.query);
+  await params.beforeRequest?.();
   const response = await fetch(url, {
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     headers: { "X-API-Key": key },
@@ -168,6 +169,7 @@ async function fetchTinyFish(params: SearchParams): Promise<SearchResult[]> {
 async function fetchParallel(params: SearchParams): Promise<SearchResult[]> {
   const key = process.env.PARALLEL_API_KEY;
   if (!key) throw new Error("PARALLEL_API_KEY not configured.");
+  await params.beforeRequest?.();
   const response = await fetch("https://api.parallel.ai/v1/search", {
     method: "POST",
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
@@ -217,7 +219,7 @@ const providerCooldownUntil = new Map<string, number>();
 export async function searchTavily(params: SearchParams): Promise<SearchResult[]> {
   const maxResults = params.maxResults || 6;
   const depth = params.searchDepth || "basic";
-  const cache = cacheKey(params.query, maxResults, depth);
+  const cache = cacheKey(params.query, maxResults, depth, params.includeRawContent !== false);
 
   const cached = await redisGet<SearchResult[]>(cache);
   if (cached) {
@@ -241,6 +243,7 @@ export async function searchTavily(params: SearchParams): Promise<SearchResult[]
       logger.info("Search completed", { provider: provider.name, query: params.query, results: results.length });
       return results;
     } catch (error) {
+      if (error instanceof JobBudgetExceededError) throw error;
       const message = error instanceof Error ? error.message : String(error);
       failures.push(`${provider.name}: ${message}`);
       if (!/not configured/.test(message)) {
@@ -256,23 +259,17 @@ export async function searchEntitySources(
   entityName: string,
   context?: string,
   category: ComparisonCategory = "general_research",
+  beforeRequest?: () => void | Promise<void>,
 ): Promise<SearchResult[]> {
-  const scopedContext = context?.trim();
-  const quotedEntity = `"${entityName}"`;
-  const definition = getComparisonCategoryDefinition(category);
-  const queryAngles = definition.searchAngles.length > 0
-    ? definition.searchAngles.slice(0, 4)
-    : ["official information", "pricing details", "review comparison"];
-  const queries = queryAngles.map((angle) =>
-    `${quotedEntity} ${scopedContext || ""} ${angle}`.trim(),
-  );
+  const domain = extractDomain(entityName);
+  const queries = buildEntitySearchQueries(entityName, context, category);
 
   const allResults: SearchResult[] = [];
   const seenUrls = new Set<string>();
 
   await Promise.all(queries.map(async (q) => {
     try {
-      const batch = await searchTavily({ query: q, maxResults: 3, searchDepth: "basic" });
+      const batch = await searchTavily({ query: q, maxResults: 3, searchDepth: "basic", beforeRequest });
       for (const r of batch) {
         if (!seenUrls.has(r.url)) {
           seenUrls.add(r.url);
@@ -280,6 +277,7 @@ export async function searchEntitySources(
         }
       }
     } catch (e) {
+      if (e instanceof JobBudgetExceededError) throw e;
       logger.warn("Search query failed", {
         query: q,
         error: e instanceof Error ? e.message : "unknown",
@@ -287,9 +285,77 @@ export async function searchEntitySources(
     }
   }));
 
-  return allResults
-    .sort((a, b) => sourcePriority(entityName, b, category) - sourcePriority(entityName, a, category))
-    .slice(0, 8);
+  // Brand-new websites are often not indexed yet: still read the homepage.
+  if (domain && !allResults.some((result) => hostMatches(result.url, domain))) {
+    allResults.push({ title: domain, url: `https://${domain}/`, content: `Homepage of ${domain}.`, score: 0.5 });
+  }
+
+  const ranked = allResults.sort((a, b) => sourcePriority(entityName, b, category) - sourcePriority(entityName, a, category));
+  if (category !== "ai_tool") return ranked.slice(0, 8);
+  // Reserve coverage for each evaluator and product documentation. One large
+  // leaderboard domain must not consume every extraction slot.
+  const selected: SearchResult[] = [];
+  for (const domain of BENCHMARK_DOMAINS) {
+    selected.push(...ranked.filter(result => {
+      try { const host = new URL(result.url).hostname; return host === domain || host.endsWith(`.${domain}`); }
+      catch { return false; }
+    }).slice(0, 2));
+  }
+  selected.push(...ranked.filter(result => !isPrimaryAiBenchmarkUrl(result.url)).slice(0, 2));
+  for (const result of ranked) {
+    if (selected.length >= 8) break;
+    if (!selected.includes(result)) selected.push(result);
+  }
+  return selected.slice(0, 8);
+}
+
+/** Keep the existing four-query budget while giving AI evaluations primary coverage. */
+export function buildEntitySearchQueries(entityName: string, context?: string, category: ComparisonCategory = "general_research"): string[] {
+  // A quoted name must remain data, even if a user pasted search operators.
+  const quotedEntity = `"${entityName.replace(/["\r\n]/g, " ").trim()}"`;
+  const scopedContext = context?.trim().replace(/[\r\n]/g, " ").slice(0, 400) || "";
+  if (category === "ai_tool") {
+    return [
+      `${quotedEntity} site:artificialanalysis.ai intelligence speed pricing benchmarks`,
+      `${quotedEntity} site:designarena.ai leaderboard design preference evaluation`,
+      `${quotedEntity} site:vals.ai benchmark evaluation results`,
+      `${quotedEntity} ${scopedContext} official pricing model card privacy limits`.trim(),
+    ];
+  }
+  const domain = extractDomain(entityName);
+  if (domain) {
+    return [
+      `site:${domain}`,
+      `site:${domain} pricing features about`,
+      `"${domain}" ${scopedContext} what is it`.trim(),
+      `"${domain.split(".")[0]}" ${domain} review OR launch`,
+    ];
+  }
+  const definition = getComparisonCategoryDefinition(category);
+  const queryAngles = definition.searchAngles.length > 0
+    ? definition.searchAngles.slice(0, 4)
+    : ["official information", "pricing details", "review comparison"];
+  return queryAngles.map((angle) => `${quotedEntity} ${scopedContext} ${angle}`.trim());
+}
+
+const BENCHMARK_DOMAINS = ["artificialanalysis.ai", "designarena.ai", "vals.ai"];
+
+export function isPrimaryAiBenchmarkUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && BENCHMARK_DOMAINS.some(domain => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+  } catch {
+    return false;
+  }
+}
+
+function hostMatches(url: string, domain: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+    return host === domain || host.endsWith(`.${domain}`);
+  } catch {
+    return false;
+  }
 }
 
 function sourcePriority(
@@ -303,7 +369,11 @@ function sourcePriority(
   const title = result.title.toLowerCase();
   let priority = result.score;
 
+  if (category === "ai_tool" && isPrimaryAiBenchmarkUrl(result.url)) priority += 7;
+
   if (hints.some((domain) => url.includes(domain))) priority += 5;
+  const entityDomain = extractDomain(entityName);
+  if (entityDomain && hostMatches(result.url, entityDomain)) priority += 6;
   if (title.includes(entityName.toLowerCase())) priority += 1;
   if (/\/(docs?|documentation|pricing|features|security|trust|compliance|status)\b/.test(url)) priority += 1.5;
   if (/\.(gov|edu)\b/.test(url)) priority += category === "place" || category === "finance_info" || category === "health_fitness" || category === "politics_policy" ? 3 : 1;

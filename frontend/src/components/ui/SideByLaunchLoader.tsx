@@ -60,7 +60,7 @@ export const SideByLaunchLoader: React.FC = () => {
       {/* Subtle ambient editorial glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-[340px] w-[340px] rounded-full bg-[radial-gradient(circle,rgba(249,115,22,0.16)_0%,rgba(244,63,94,0.08)_45%,transparent_72%)] blur-2xl"
+        className="pointer-events-none absolute h-[340px] w-[340px] rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16)_0%,rgba(245,158,11,0.08)_45%,transparent_72%)] blur-2xl"
       />
 
       <div className="relative z-10 flex flex-col items-center gap-7">
@@ -76,7 +76,7 @@ export const SideByLaunchLoader: React.FC = () => {
               key={`${item.char}-${index}`}
               className={`inline-block sideby-letter-in ${
                 item.accent
-                  ? "bg-gradient-to-r from-orange-300 via-rose-300 to-fuchsia-300 bg-clip-text italic text-transparent"
+                  ? "bg-gradient-to-r from-orange-300 via-amber-300 to-fuchsia-300 bg-clip-text italic text-transparent"
                   : "text-[#fffaf1]"
               }`}
               style={{
@@ -90,7 +90,7 @@ export const SideByLaunchLoader: React.FC = () => {
 
         {/* Hairline shimmer bar underneath */}
         <div className="relative h-[2px] w-28 overflow-hidden rounded-full bg-white/10">
-          <div className="sideby-launch-bar h-full w-full rounded-full bg-gradient-to-r from-orange-400 via-rose-400 to-fuchsia-400" />
+          <div className="sideby-launch-bar h-full w-full rounded-full bg-gradient-to-r from-orange-400 via-amber-400 to-fuchsia-400" />
         </div>
       </div>
 

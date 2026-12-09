@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { copyText } from "@/lib/clipboard";
+import { getCategoryEvidenceStatus, isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import { panelClass } from "./constants";
 import type {
   Category,
@@ -121,6 +122,7 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
   const all: FactWithCategory[] = [];
   for (const category of result.categories) {
     for (const fact of category.facts) {
+      if (isMissingEvidenceStatement(fact.value)) continue;
       all.push({ ...fact, category: category.name });
     }
   }
@@ -130,6 +132,8 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
 };
 
 const categoryScore = (category: Category, entity: EntityKey) => {
+  const status = getCategoryEvidenceStatus(category.facts);
+  if (!status.isSufficient) return 68;
   if (category.winner === "tie") return 68;
   if (category.winner === entity) return 82;
   return 54;
@@ -255,7 +259,7 @@ const SectionHeader = ({
         <Icon className="h-5 w-5" />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500/60">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300">
           {eyebrow}
         </p>
         <h3 className="mt-1 font-serif text-xl sm:text-2xl tracking-tight text-[#fdfbf7] break-words">
@@ -337,7 +341,7 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
 
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <div className="rounded-sm border border-orange-500/20 bg-orange-500/10 p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300/70">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300">
             {t("di.brief.currentRec")}
           </p>
           <p className="mt-3 font-serif text-3xl leading-tight text-[#fdfbf7]">
@@ -350,6 +354,7 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
 
         <div className="grid gap-3 sm:grid-cols-2">
           {topCategories.map((category) => {
+            const evidenceStatus = getCategoryEvidenceStatus(category.facts);
             const winner =
               category.winner === "tie"
                 ? t("res.cat.tie")
@@ -359,10 +364,17 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
             return (
               <div key={category.name} className="rounded-sm border border-[#2a2a2a] bg-[#111] p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+                  <p className="truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                     {category.name}
                   </p>
-                  <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2 py-1 text-[9px] font-bold uppercase tracking-widest text-orange-300">
+                  <span
+                    className={cn(
+                      "rounded-sm border px-2 py-1 text-[9px] font-bold uppercase tracking-widest",
+                      !evidenceStatus.isSufficient
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                        : "border-[#333] bg-[#0c0b0a] text-orange-300",
+                    )}
+                  >
                     {winner}
                   </span>
                 </div>
@@ -489,7 +501,7 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
                 key={preset}
                 type="button"
                 onClick={() => applyPreset(preset)}
-                className="rounded-sm border border-[#333] bg-[#111] px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 transition-colors hover:border-orange-500/40 hover:text-orange-400"
+                className="rounded-sm border border-[#333] bg-[#111] px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 transition-colors hover:border-orange-500/40 hover:text-orange-400"
               >
                 {t(PRESET_KEYS[preset])}
               </button>
@@ -499,21 +511,30 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
       />
 
       {metrics.length === 0 || !balanced ? (
-        <div role="note" className="rounded-sm border border-[#2a2a2a] bg-[#111] p-6 text-sm leading-relaxed text-[#fdfbf7]/55">
+        <div role="note" className="rounded-sm border border-[#2a2a2a] bg-[#111] p-6 text-sm leading-relaxed text-[#fdfbf7]/60">
           {t("di.weights.unavailable")}
         </div>
       ) : (
       <div className="grid gap-8 xl:grid-cols-[0.8fr_1.2fr]">
         <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {t("di.weights.winner")}
           </p>
           <p className="mt-3 font-serif text-4xl text-[#fdfbf7]">{winnerName}</p>
+          <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">
+            The overall verdict (<strong className="text-[#fdfbf7]/85">{result.verdict.bestOverall || "Balanced"}</strong>) reflects trade-offs across different scenarios. Under your current priority weights,{" "}
+            <strong className="text-[#fdfbf7]/85">
+              {weighted.winner === "tie"
+                ? `${result.entities.a.name} and ${result.entities.b.name} are tied`
+                : `${winnerName} leads (${weighted.a.toFixed(1)} vs ${weighted.b.toFixed(1)})`}
+            </strong>
+            .
+          </p>
           <div className="mt-6 space-y-4">
             <ScoreBar label={result.entities.a.name} score={weighted.a} color={result.entities.a.hex} />
             <ScoreBar label={result.entities.b.name} score={weighted.b} color={result.entities.b.hex} />
           </div>
-          <p className="mt-6 text-xs leading-relaxed text-[#fdfbf7]/55" aria-live="polite">
+          <p className="mt-6 text-xs leading-relaxed text-[#fdfbf7]/60" aria-live="polite">
             {!hasAdjustedWeights
               ? t("di.weights.msg.original")
               : weighted.winner !== balanced.winner
@@ -577,7 +598,7 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
                 }
                 className="w-full accent-orange-500"
               />
-              <div className="mt-3 grid grid-cols-2 gap-3 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+              <div className="mt-3 grid grid-cols-2 gap-3 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 <span>{result.entities.a.name}: {Math.round(metric.a)}</span>
                 <span>{result.entities.b.name}: {Math.round(metric.b)}</span>
               </div>
@@ -625,7 +646,7 @@ const ChangeTimelinePanel = ({ result }: { result: ComparisonData }) => {
         eyebrow={t("di.changes.eyebrow")}
         title={changedFacts.length > 0 ? t("di.changes.titleDiff") : t("di.changes.titleNone")}
         right={
-          <span className="rounded-sm border border-[#333] bg-[#111] px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+          <span className="rounded-sm border border-[#333] bg-[#111] px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {t("di.changes.count", { count: changedFacts.length })}
           </span>
         }
@@ -639,13 +660,13 @@ const ChangeTimelinePanel = ({ result }: { result: ComparisonData }) => {
               <span className="text-[10px] font-bold uppercase tracking-widest text-orange-300">
                 {fact.category}
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-[#fdfbf7]/30">
+              <span className="text-[10px] uppercase tracking-widest text-[#fdfbf7]/60">
                 {fact.entity === "a" ? result.entities.a.name : result.entities.b.name}
               </span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-[#fdfbf7]/75">{fact.value}</p>
             {fact.previousValue && (
-              <p className="mt-3 text-xs leading-relaxed text-[#fdfbf7]/35 line-through">
+              <p className="mt-3 text-xs leading-relaxed text-[#fdfbf7]/60 line-through">
                 {fact.previousValue}
               </p>
             )}
@@ -676,6 +697,7 @@ const ConfidenceHeatmapPanel = ({ result }: { result: ComparisonData }) => {
           let bSum = 0;
 
           for (const fact of category.facts) {
+            if (isMissingEvidenceStatement(fact.value)) continue;
             if (fact.entity === "a") {
               aCount++;
               aSum += fact.confidence;
@@ -805,7 +827,7 @@ const EvidenceGraphPanel = ({ result }: { result: ComparisonData }) => {
             if (tierNodes.length === 0) return null;
             return (
               <div key={tierType} className="space-y-2">
-                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#fdfbf7]/35">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#fdfbf7]/60">
                   {t(GRAPH_NODE_TYPE_KEYS[tierType])}
                 </p>
                 <div
@@ -828,13 +850,12 @@ const EvidenceGraphPanel = ({ result }: { result: ComparisonData }) => {
                         type="button"
                         onClick={() => setSelectedId(node.id)}
                         className={cn(
-                          "graph-node-btn min-w-0 rounded-lg border bg-[#111]/95 px-3 py-2.5 text-left transition-colors hover:border-orange-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
+                          "graph-node-btn min-w-0 rounded-lg border px-3 py-2.5 text-left opacity-100 transition-colors hover:border-orange-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
                           isSelected
                             ? "border-orange-500/70 bg-orange-500/10 ring-1 ring-orange-500/30"
                             : isRelated
                               ? "border-white/20 bg-white/[0.04]"
-                              : "border-[#262626]",
-                          isDimmed ? "opacity-40 hover:opacity-90" : "opacity-100",
+                              : "border-[#262626] bg-[#0c0b0a] hover:border-white/25",
                         )}
                       >
                         <div className="flex items-center gap-1.5">
@@ -842,11 +863,17 @@ const EvidenceGraphPanel = ({ result }: { result: ComparisonData }) => {
                             className="h-1.5 w-1.5 shrink-0 rounded-full"
                             style={{ backgroundColor: node.color }}
                           />
-                          <span className="truncate text-[9px] font-bold uppercase tracking-widest" style={{ color: node.color }}>
+                          <span className="truncate text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/75">
                             {t(GRAPH_NODE_TYPE_KEYS[node.type])}
                           </span>
                         </div>
-                        <span className="mt-1 block truncate text-xs font-medium text-[#fdfbf7]" title={node.label}>
+                        <span
+                          className={cn(
+                            "mt-1 block truncate text-xs font-medium",
+                            isDimmed ? "text-[#fdfbf7]/75" : "text-[#fdfbf7]",
+                          )}
+                          title={node.label}
+                        >
                           {node.label}
                         </span>
                       </button>
@@ -905,7 +932,7 @@ const buildGraph = (result: ComparisonData, facts: FactWithCategory[], compact: 
     detail: result.verdict.summary,
     x: 50,
     y: 9,
-    color: "#f97316",
+    color: "#facc15",
   });
 
   nodes.push({
@@ -938,7 +965,7 @@ const buildGraph = (result: ComparisonData, facts: FactWithCategory[], compact: 
       y: 24 + index * 11,
       color: "#fdfbf7",
     });
-    edges.push({ from: "verdict", to: id, color: "#f97316" });
+    edges.push({ from: "verdict", to: id, color: "#facc15" });
   });
 
   facts.forEach((fact, index) => {
@@ -1032,7 +1059,7 @@ const ResearchReplayPanel = ({
         eyebrow={t("di.replay.eyebrow")}
         title={t("di.replay.title")}
         right={
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             <span>{index + 1}</span>
             <span>/</span>
             <span>{replaySteps.length}</span>
@@ -1054,12 +1081,12 @@ const ResearchReplayPanel = ({
           <div className="mt-5 flex flex-wrap gap-2">
             <StatusBadge status={active.status} />
             {typeof active.durationMs === "number" && (
-              <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+              <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 {(active.durationMs / 1000).toFixed(1)}s
               </span>
             )}
             {active.estimatedCost !== null && active.estimatedCost !== undefined && (
-              <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+              <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 ${active.estimatedCost.toFixed(4)}
               </span>
             )}
@@ -1068,6 +1095,8 @@ const ResearchReplayPanel = ({
 
         <div className="min-w-0 space-y-5">
           <input
+            aria-label={t("di.replay.title")}
+            aria-valuetext={active.task}
             type="range"
             min="0"
             max={Math.max(0, replaySteps.length - 1)}
@@ -1089,7 +1118,7 @@ const ResearchReplayPanel = ({
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                     {String(stepIndex + 1).padStart(2, "0")}
                   </span>
                   <span
@@ -1103,7 +1132,7 @@ const ResearchReplayPanel = ({
                 <p className="mt-2 line-clamp-2 text-xs sm:text-sm font-serif text-[#fdfbf7]">
                   {localizeReplayStep(t, step.stepName)}
                 </p>
-                <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-[#fdfbf7]/45 break-words">
+                <p className="mt-1 text-[9px] font-semibold uppercase tracking-wider text-[#fdfbf7]/60 break-words">
                   {statusLabel(t, step.status)}
                 </p>
               </button>
@@ -1189,7 +1218,7 @@ const StatusBadge = ({ status }: { status: string }) => {
       status === "completed" && "border-emerald-500/20 bg-emerald-500/10 text-emerald-300",
       status === "running" && "border-orange-500/20 bg-orange-500/10 text-orange-300",
       status === "failed" && "border-red-500/20 bg-red-500/10 text-red-300",
-      !["completed", "running", "failed"].includes(status) && "border-[#333] bg-[#111] text-[#fdfbf7]/40",
+      !["completed", "running", "failed"].includes(status) && "border-[#333] bg-[#111] text-[#fdfbf7]/60",
     )}>
       {statusLabel(t, status)}
     </span>
@@ -1219,7 +1248,7 @@ const SourceQualityPanel = ({ result }: { result: ComparisonData }) => {
           { label: t("di.sources.metric.fresh"), value: `${quality.recent}%` },
         ].map((metric) => (
           <div key={metric.label} className="min-w-0 rounded-sm border border-[#2a2a2a] bg-[#111] p-2.5 sm:p-3">
-            <p className="truncate text-[8px] font-bold uppercase tracking-wider text-[#fdfbf7]/40" title={metric.label}>{metric.label}</p>
+            <p className="truncate text-[8px] font-bold uppercase tracking-wider text-[#fdfbf7]/60" title={metric.label}>{metric.label}</p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-[#fdfbf7]">{metric.value}</p>
           </div>
         ))}
@@ -1235,7 +1264,7 @@ const SourceQualityPanel = ({ result }: { result: ComparisonData }) => {
               "rounded-md border px-2.5 py-2 text-[9px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
               mode === item
                 ? "border-orange-500/50 bg-orange-500/10 text-orange-300"
-                : "border-[#333] bg-[#111] text-[#fdfbf7]/50 hover:border-[#555]",
+                : "border-[#333] bg-[#111] text-[#fdfbf7]/60 hover:border-[#555]",
             )}
           >
             {t(SOURCE_MODE_KEYS[item])}
@@ -1276,13 +1305,13 @@ const SourceQualityPanel = ({ result }: { result: ComparisonData }) => {
                       : source.reliability}
                 </span>
               </div>
-              <p className="mt-2 truncate text-[10px] uppercase tracking-widest text-[#fdfbf7]/30">
+              <p className="mt-2 truncate text-[10px] uppercase tracking-widest text-[#fdfbf7]/60">
                 {safeHostname(source.url)}
               </p>
             </a>
           ))}
           {sources.length === 0 && (
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5 text-sm text-[#fdfbf7]/45">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5 text-sm text-[#fdfbf7]/60">
               {t("di.sources.noMatch")}
             </div>
           )}
@@ -1357,7 +1386,7 @@ const DecisionBoardPanel = ({
 
       <div className="space-y-3">
         <div className="rounded-sm border border-orange-500/20 bg-orange-500/10 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300/70">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300">
             {t("di.board.active")}
           </p>
           <p className="mt-2 font-serif text-xl text-[#fdfbf7]">{result.query}</p>
@@ -1370,12 +1399,12 @@ const DecisionBoardPanel = ({
               <p className="line-clamp-2 text-sm font-serif text-[#fdfbf7]">{record.query}</p>
               <Trophy className="h-4 w-4 shrink-0 text-orange-400" />
             </div>
-            <p className="mt-2 text-[10px] uppercase tracking-widest text-[#fdfbf7]/35">
+            <p className="mt-2 text-[10px] uppercase tracking-widest text-[#fdfbf7]/60">
               {record.winner} | {formatDate(record.savedAt, lang)}
             </p>
           </div>
         )) : (
-          <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5 text-sm leading-relaxed text-[#fdfbf7]/45">
+          <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-5 text-sm leading-relaxed text-[#fdfbf7]/60">
             {t("di.board.empty")}
           </div>
         )}

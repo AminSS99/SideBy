@@ -21,9 +21,9 @@ const WorkspacesPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".ws-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".ws-card", { y: 20, opacity: 0, stagger: 0.15, duration: 0.8, ease: "power3.out" }, "-=0.6");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".ws-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".ws-card", { y: 14, stagger: 0.08, duration: 0.5, ease: "power3.out" }, "-=0.35");
   }, { scope: containerRef, dependencies: [isLoading] });
 
   return (
@@ -81,7 +81,7 @@ const WorkspacesPage = () => {
                     <h2 className="font-serif text-2xl text-[#fdfbf7] group-hover:text-orange-400 transition-colors">
                       {workspace.name}
                     </h2>
-                    <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">
                       {workspace.slug}
                     </p>
                   </div>
@@ -93,11 +93,11 @@ const WorkspacesPage = () => {
               
               <div className="grid grid-cols-2 gap-4 flex-1">
                 <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4">
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mb-1">{t("wsp.workspaces.plan")}</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70 mb-1">{t("wsp.workspaces.plan")}</p>
                   <p className="text-sm text-[#fdfbf7] capitalize">{workspace.plan}</p>
                 </div>
                 <div className="rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] p-4">
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mb-1">{t("wsp.common.created")}</p>
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/70 mb-1">{t("wsp.common.created")}</p>
                   <p className="text-sm text-[#fdfbf7]">{formatDate(workspace.createdAt, lang)}</p>
                 </div>
               </div>

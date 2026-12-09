@@ -32,22 +32,13 @@ export const VerdictPanel = ({ result }: VerdictPanelProps) => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     gsap.from(".vp-row", {
-      x: -30,
-      opacity: 0,
-      stagger: 0.08,
-      duration: 0.8,
+      x: -4,
+      stagger: { amount: 0.1 },
+      duration: 0.2,
       ease: "power3.out",
       clearProps: "transform,opacity",
     });
 
-    // Highlight the "Best Overall" row specifically
-    gsap.from(".vp-overall", {
-      backgroundColor: "rgba(234,88,12,0)",
-      duration: 1,
-      delay: 0.5,
-      ease: "power2.out",
-      clearProps: "transform,opacity",
-    });
   }, { scope: containerRef });
 
   const labelsByCategory: Record<string, Record<string, string>> = {
@@ -93,6 +84,48 @@ export const VerdictPanel = ({ result }: VerdictPanelProps) => {
       powerUsers: "Long-Term Path",
       ecosystem: "Market Demand",
     },
+    sports: {
+      developers: "Head-to-Head",
+      teams: "Squad Depth",
+      students: "Records",
+      powerUsers: "Stats",
+      ecosystem: "Style",
+    },
+    entertainment_media: {
+      developers: "Genre Fit",
+      teams: "Together",
+      students: "Newcomers",
+      powerUsers: "Depth",
+      ecosystem: "Platforms",
+    },
+    food_drink: {
+      developers: "Nutrition",
+      teams: "Family Meals",
+      students: "Budget & Time",
+      powerUsers: "Cooking Skill",
+      ecosystem: "Availability",
+    },
+    science_nature: {
+      developers: "Applications",
+      teams: "Scale",
+      students: "Learning",
+      powerUsers: "Performance",
+      ecosystem: "Environment",
+    },
+    home_lifestyle: {
+      developers: "Daily Routine",
+      teams: "Household",
+      students: "Budget",
+      powerUsers: "Care Effort",
+      ecosystem: "Space",
+    },
+    website: {
+      developers: "Use Case",
+      teams: "Team Workflow",
+      students: "Learning",
+      powerUsers: "Feature Depth",
+      ecosystem: "Integrations",
+    },
   };
   const categoryLabels = labelsByCategory[result.taxonomy?.category || ""] || {};
   const rows = [
@@ -110,15 +143,15 @@ export const VerdictPanel = ({ result }: VerdictPanelProps) => {
       <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-orange-500/[0.08] blur-3xl" />
       <div className="relative mb-5 flex items-center justify-between gap-3">
         <div><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-orange-300">{t("res.guide.kicker")}</p><h3 className="mt-1 font-serif text-2xl tracking-tight text-[#fffaf1]">{t("res.guide.title")}</h3></div>
-        <span className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-1.5 text-[9px] font-semibold text-white/45">{t("res.guide.scenarios", { count: rows.length })}</span>
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-1.5 text-[9px] font-semibold text-white/60">{t("res.guide.scenarios", { count: rows.length })}</span>
       </div>
       <div className="relative space-y-1">
         {rows.map((row) => (
           <div
             key={row.key}
-            className={`vp-row flex min-h-12 flex-col items-start justify-between gap-1 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.035] sm:flex-row sm:items-center sm:gap-4 ${row.highlight ? 'vp-overall border border-orange-300/15 bg-gradient-to-r from-orange-500/[0.12] to-rose-500/[0.05]' : ''}`}
+            className={`vp-row flex min-h-12 flex-col items-start justify-between gap-1 rounded-xl px-3 py-3 transition-colors hover:bg-white/[0.035] sm:flex-row sm:items-center sm:gap-4 ${row.highlight ? 'vp-overall border border-orange-300/15 bg-gradient-to-r from-orange-500/[0.12] to-amber-500/[0.05]' : ''}`}
           >
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${row.highlight ? 'text-orange-500' : 'text-[#fdfbf7]/40'}`}>
+            <span className={`text-[10px] font-bold uppercase tracking-widest ${row.highlight ? 'text-orange-500' : 'text-[#fdfbf7]/60'}`}>
               {row.label}
             </span>
             <span className={`text-sm font-semibold leading-5 sm:max-w-[60%] sm:text-right ${row.highlight ? 'text-orange-300' : 'text-[#fdfbf7]/85'}`}>

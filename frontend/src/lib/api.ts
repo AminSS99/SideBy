@@ -113,6 +113,9 @@ export const describeApiFailure = (error: unknown): string => {
   return "Something went wrong. Please try again.";
 };
 
+/** Chrome/Edge, Safari, Firefox wording for a fetch that never got a response. */
+const NETWORK_FAILURE_PATTERN = /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|Network request failed)$/i;
+
 export const shouldReportApiError = (error: unknown): boolean => {
   if (error instanceof ApiError) {
     // Authentication, validation, missing resources, and rate limits are
@@ -121,6 +124,19 @@ export const shouldReportApiError = (error: unknown): boolean => {
   }
 
   if (error instanceof Error && error.name === "AbortError") {
+    return false;
+  }
+
+  // A fetch that never completed while the browser itself reports being
+  // offline is the user's connection, not our service (SIDEBY-B class). While
+  // online, network failures stay reported: they can reveal CORS/CSP or edge
+  // outages that no server-side signal would catch.
+  if (
+    error instanceof TypeError &&
+    NETWORK_FAILURE_PATTERN.test(error.message.trim()) &&
+    typeof navigator !== "undefined" &&
+    navigator.onLine === false
+  ) {
     return false;
   }
 

@@ -13,6 +13,7 @@ import {
   varchar,
   pgEnum,
   customType,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 
 // ─── Custom Types ───────────────────────────────────────────────────────────
@@ -1039,4 +1040,161 @@ export const pushSubscriptions = pgTable(
     uniqueIndex("push_subscriptions_endpoint_unique_idx").on(table.endpoint),
     index("push_subscriptions_user_idx").on(table.clerkUserId),
   ],
+);
+
+// ─── Research workspace expansion (neon/migrations/021) ─────────────────────
+
+export const collections = pgTable(
+  "collections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerUserId: text("owner_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    color: text("color").default("amber").notNull(),
+    isPublic: boolean("is_public").default(false).notNull(),
+    shareSlug: text("share_slug").unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("collections_owner_idx").on(table.ownerUserId, table.updatedAt),
+    index("collections_workspace_idx").on(table.workspaceId),
+  ],
+);
+
+export const collectionItems = pgTable(
+  "collection_items",
+  {
+    collectionId: uuid("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+    comparisonId: uuid("comparison_id").notNull().references(() => comparisons.id, { onDelete: "cascade" }),
+    addedBy: text("added_by").notNull(),
+    note: text("note"),
+    position: integer("position").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.collectionId, table.comparisonId] }),
+    index("collection_items_comparison_idx").on(table.comparisonId),
+  ],
+);
+
+export type PriorityBudget = { amount: number; currency: string; period: "one_time" | "month" | "year" };
+
+export const priorityProfiles = pgTable(
+  "priority_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    weights: jsonb("weights").$type<Record<string, number>>().default({}).notNull(),
+    mustHaves: jsonb("must_haves").$type<string[]>().default([]).notNull(),
+    budget: jsonb("budget").$type<PriorityBudget | null>(),
+    isDefault: boolean("is_default").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("priority_profiles_user_idx").on(table.userId)],
+);
+
+export const comparisonTemplates = pgTable(
+  "comparison_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    category: text("category").default("general_research").notNull(),
+    queryPattern: text("query_pattern").notNull(),
+    criteria: jsonb("criteria").$type<string[]>().default([]).notNull(),
+    weights: jsonb("weights").$type<Record<string, number>>().default({}).notNull(),
+    mustHaves: jsonb("must_haves").$type<string[]>().default([]).notNull(),
+    sharedWithWorkspace: boolean("shared_with_workspace").default(false).notNull(),
+    usageCount: integer("usage_count").default(0).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("comparison_templates_user_idx").on(table.userId),
+    index("comparison_templates_workspace_idx").on(table.workspaceId),
+  ],
+);
+
+export const comparisonVotes = pgTable(
+  "comparison_votes",
+  {
+    comparisonId: uuid("comparison_id").notNull().references(() => comparisons.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    choice: text("choice").$type<"a" | "b" | "abstain">().notNull(),
+    rationale: text("rationale"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.comparisonId, table.userId] })],
+);
+
+export const factFlags = pgTable(
+  "fact_flags",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    comparisonId: uuid("comparison_id").notNull().references(() => comparisons.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    factKey: text("fact_key").notNull(),
+    entity: text("entity").$type<"a" | "b">().notNull(),
+    factLabel: text("fact_label").notNull(),
+    reason: text("reason").$type<"outdated" | "incorrect" | "unsupported" | "other">().notNull(),
+    note: text("note"),
+    status: text("status").$type<"open" | "resolved">().default("open").notNull(),
+    resolvedBy: text("resolved_by"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("fact_flags_comparison_idx").on(table.comparisonId, table.createdAt)],
+);
+
+export const priceAlerts = pgTable(
+  "price_alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    comparisonId: uuid("comparison_id").notNull().references(() => comparisons.id, { onDelete: "cascade" }),
+    entity: text("entity").$type<"a" | "b">().notNull(),
+    entityName: text("entity_name").notNull(),
+    condition: text("condition").$type<"below" | "above" | "any_change">().notNull(),
+    targetAmount: numeric("target_amount", { precision: 14, scale: 2 }),
+    currency: text("currency"),
+    baselineAmount: numeric("baseline_amount", { precision: 14, scale: 2 }),
+    lastSeenAmount: numeric("last_seen_amount", { precision: 14, scale: 2 }),
+    lastSeenCurrency: text("last_seen_currency"),
+    lastSeenPeriod: text("last_seen_period"),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    triggeredAt: timestamp("triggered_at", { withTimezone: true }),
+    status: text("status").$type<"active" | "triggered" | "paused">().default("active").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("price_alerts_user_idx").on(table.userId, table.createdAt),
+    index("price_alerts_comparison_idx").on(table.comparisonId),
+  ],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    link: text("link"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().default({}).notNull(),
+    dedupeKey: text("dedupe_key"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("notifications_user_idx").on(table.userId, table.createdAt)],
 );

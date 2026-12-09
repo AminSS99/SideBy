@@ -26,6 +26,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { captureEvent } from "@/lib/posthog";
+import { notifyResearchStarted } from "@/lib/background-research";
 import { markFirstComparisonStarted } from "@/lib/onboardingAttribution";
 import { EmptyState } from "@/components/EmptyState";
 import { GlowCard } from "@/components/GlowCard";
@@ -33,6 +34,7 @@ import { ComparisonComposer } from "@/components/ComparisonComposer";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
 import { formatDateTime, statusLabel, useI18n, type Lang, type MessageKey } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 
 type ComparisonStatus = "running" | "completed" | "failed";
 type ComparisonVisibility = "private" | "team" | "public";
@@ -82,9 +84,11 @@ type ComparisonJob = {
 
 type FilterKey = "all" | "favorites" | ComparisonStatus | ComparisonVisibility;
 
-const examples = SUPPORTED_COMPARISON_CATEGORIES
-  .flatMap((category) => category.examples.slice(0, 1))
-  .slice(0, 6);
+// One example from a spread of everyday categories, not just the tech ones.
+const EXAMPLE_CATEGORY_ORDER = ["product", "sports", "food_drink", "software", "entertainment_media", "place"];
+const examples = EXAMPLE_CATEGORY_ORDER
+  .map((id) => SUPPORTED_COMPARISON_CATEGORIES.find((category) => category.id === id)?.examples[0])
+  .filter((example): example is string => Boolean(example));
 
 const filters: Array<{ key: FilterKey; label: MessageKey }> = [
   { key: "all", label: "cmp.filter.all" },
@@ -248,10 +252,9 @@ const ComparisonsPage = () => {
       animatedRef.current = true;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       gsap.from(".comp-row", {
-        y: 20,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.1,
+        y: 6,
+        duration: 0.2,
+        stagger: { each: 0.02, amount: 0.12 },
         ease: "power2.out",
         clearProps: "transform,opacity",
       });
@@ -261,11 +264,10 @@ const ComparisonsPage = () => {
   useGSAP(() => {
     if (!isFirstComparisonFlow || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     gsap.from(".first-flow-step", {
-      y: 18,
-      scale: 0.98,
-      duration: 0.6,
-      stagger: 0.08,
-      ease: "back.out(1.25)",
+      y: 6,
+      duration: 0.2,
+      stagger: 0.03,
+      ease: "power2.out",
       clearProps: "transform,opacity",
     });
   }, { scope: containerRef, dependencies: [isFirstComparisonFlow] });
@@ -415,6 +417,7 @@ const ComparisonsPage = () => {
       }
 
       const job = (await res.json()) as ComparisonJob;
+      notifyResearchStarted();
       const historyItem = jobToHistoryItem(job);
       setItems((current) => {
         const next = [historyItem];
@@ -442,7 +445,7 @@ const ComparisonsPage = () => {
       });
       if (creationError instanceof ApiError && creationError.status === 429) {
         toast.error(t("cmp.toast.limit"), {
-          description: creationError.message || t("cmp.toast.limitTry"),
+          description: localizeServerMessage(t, creationError.message) || t("cmp.toast.limitTry"),
         });
       } else if (creationError instanceof ApiError && creationError.status === 422) {
         toast.error(t("cmp.toast.shape"), {
@@ -471,6 +474,7 @@ const ComparisonsPage = () => {
       });
 
       const results = await Promise.allSettled(fetchPromises);
+      notifyResearchStarted();
       const successfulRuns: BracketRun[] = [];
       const newItems: ComparisonHistoryItem[] = [];
       const failedQueries: string[] = [];
@@ -514,12 +518,12 @@ const ComparisonsPage = () => {
   return (
     <div ref={containerRef} className="space-y-6 sm:space-y-8">
       {isFirstComparisonFlow && (
-        <section className="first-flow-step relative overflow-hidden rounded-[28px] border border-orange-300/20 bg-[radial-gradient(circle_at_90%_0%,rgba(217,70,239,.14),transparent_36%),linear-gradient(135deg,rgba(249,115,22,.12),rgba(255,255,255,.025))] p-5 sm:p-7">
+        <section className="first-flow-step relative overflow-hidden rounded-[28px] border border-orange-300/20 bg-[radial-gradient(circle_at_90%_0%,rgba(168,162,158,.14),transparent_36%),linear-gradient(135deg,rgba(250,204,21,.12),rgba(255,255,255,.025))] p-5 sm:p-7">
           <div className="relative z-10 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
             <div>
               <div className="flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-orange-200"><Sparkles className="h-3.5 w-3.5" /> {t("cmp.first.kicker")}</div>
               <h2 className="mt-3 max-w-2xl font-serif text-3xl leading-tight text-white sm:text-4xl">{t("cmp.first.title")}</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/50">{t("cmp.first.body")}</p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/60">{t("cmp.first.body")}</p>
             </div>
             <button type="button" onClick={() => document.getElementById("comparison-builder")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white px-5 text-xs font-bold text-black transition hover:bg-orange-100">
               {t("cmp.first.build")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -543,7 +547,7 @@ const ComparisonsPage = () => {
           <h1 className="mt-2 font-serif text-3xl tracking-tight text-[#fffaf1] sm:text-4xl">
             {t("cmp.title")}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#fdfbf7]/55">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#fdfbf7]/60">
             {t("cmp.lede")}
           </p>
         </div>
@@ -570,14 +574,14 @@ const ComparisonsPage = () => {
       <div className="rounded-2xl border border-white/[0.09] bg-white/[0.025] p-4 sm:p-5">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#fdfbf7]/30" />
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#fdfbf7]/60" />
             <input
               id="filter-comparisons-input"
               aria-label={t("cmp.searchAria")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t("cmp.searchPlaceholder")}
-              className="h-12 w-full rounded-xl border border-white/10 bg-black/30 pl-11 pr-4 text-sm text-[#fdfbf7] outline-none transition-colors placeholder:text-white/25 focus:border-orange-400/40"
+              className="h-12 w-full rounded-xl border border-white/10 bg-black/30 pl-11 pr-4 text-sm text-[#fdfbf7] outline-none transition-colors placeholder:text-white/60 focus:border-orange-400/40"
             />
           </div>
 
@@ -592,8 +596,8 @@ const ComparisonsPage = () => {
                   className={[
                     "min-h-10 shrink-0 rounded-full border px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors",
                     active
-                      ? "border-orange-300/20 bg-gradient-to-r from-orange-500 to-rose-500 text-white"
-                      : "border-white/[0.08] bg-black/20 text-white/45 hover:border-white/15 hover:text-white",
+                      ? "border-orange-300/20 bg-gradient-to-r from-orange-500 to-amber-500 text-black"
+                      : "border-white/[0.08] bg-black/20 text-white/60 hover:border-white/15 hover:text-white",
                   ].join(" ")}
                 >
                   {t(item.label)}
@@ -618,7 +622,7 @@ const ComparisonsPage = () => {
       )}
 
       {isLoading ? (
-        <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-12 text-center text-sm text-[#fdfbf7]/50 animate-pulse">
+        <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-12 text-center text-sm text-[#fdfbf7]/60 animate-pulse">
           {t("cmp.loading")}
         </div>
       ) : filteredItems.length === 0 ? (
@@ -659,7 +663,7 @@ const ComparisonsPage = () => {
 
 const Metric = ({ label, value }: { label: string; value: number }) => (
   <GlowCard containerClassName="comp-row !rounded-2xl !border-white/[0.08] !bg-white/[0.025]" className="p-3.5 sm:p-6">
-    <p className="text-[8px] font-bold uppercase tracking-wider text-[#fdfbf7]/40 sm:text-[10px]">
+    <p className="text-[8px] font-bold uppercase tracking-wider text-[#fdfbf7]/60 sm:text-[10px]">
       {label}
     </p>
     <p className="mt-2 font-serif text-2xl text-[#fdfbf7] sm:mt-3 sm:text-4xl">{value}</p>
@@ -750,7 +754,7 @@ const ComparisonRow = ({
               <StatusIcon className={`h-3 w-3 ${item.status === "running" ? "animate-spin" : ""}`} />
               {statusLabel(t, item.status)}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
               <VisibilityIcon className="h-3 w-3" />
               {t(`visibility.${item.visibility}`)}
             </span>
@@ -760,13 +764,13 @@ const ComparisonRow = ({
               </span>
             )}
             {item.folder && (
-              <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+              <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 <Folder className="h-3 w-3" />
                 {item.folder}
               </span>
             )}
             {item.tags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+              <span key={tag} className="inline-flex items-center gap-1 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 <Tag className="h-3 w-3" />
                 {tag}
               </span>
@@ -776,7 +780,7 @@ const ComparisonRow = ({
           <h2 className="mt-4 break-words font-serif text-2xl tracking-tight text-[#fffaf1]">
             {title}
           </h2>
-          <p className="mt-2 break-words text-[10px] font-bold uppercase leading-5 tracking-wider text-[#fdfbf7]/30">{item.query}</p>
+          <p className="mt-2 break-words text-[10px] font-bold uppercase leading-5 tracking-wider text-[#fdfbf7]/60">{item.query}</p>
 
           {item.summary && (
             <p className="mt-4 line-clamp-2 max-w-4xl text-sm leading-relaxed text-[#fdfbf7]/70 border-l-2 border-orange-500 pl-4">
@@ -784,7 +788,7 @@ const ComparisonRow = ({
             </p>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-wider text-[#fdfbf7]/40">
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-wider text-[#fdfbf7]/60">
             <span className="flex items-center gap-2">
               <Clock3 className="h-3 w-3" />
               {formatTimestamp(item.updatedAt, lang)}
@@ -799,7 +803,7 @@ const ComparisonRow = ({
         <div className="grid grid-cols-[1fr_auto] gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:justify-end">
           <Link
             to={`/app/comparisons/${item.id}`}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-5 text-[10px] font-bold uppercase tracking-wider text-white transition hover:brightness-110"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 text-[10px] font-bold uppercase tracking-wider text-black transition hover:brightness-110"
           >
             {t("cmp.row.review")}
           </Link>
@@ -813,7 +817,7 @@ const ComparisonRow = ({
               tags: item.tags,
             }).catch(() => undefined)}
             disabled={isOrganizing}
-            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${item.isFavorited ? "border-orange-500 bg-orange-500 text-white" : "border-white/10 bg-black/20 text-white/60 hover:border-orange-500 hover:text-orange-400"}`}
+            className={`inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${item.isFavorited ? "border-orange-500 bg-orange-500 text-[#0b0a09]" : "border-white/10 bg-black/20 text-white/70 hover:border-orange-500 hover:text-orange-300"}`}
           >
             <Star className={`h-4 w-4 ${item.isFavorited ? "fill-current" : ""}`} />
           </button>
@@ -853,16 +857,16 @@ const ComparisonRow = ({
       </div>
       {isEditingOrganization && (
         <div className="mt-6 grid gap-3 border-t border-[#2a2a2a] pt-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
-          <label className="grid gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+          <label className="grid gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {t("cmp.row.folder")}
             <input value={folderDraft} onChange={(event) => setFolderDraft(event.target.value)} maxLength={80} placeholder={t("cmp.row.folderPlaceholder")} className="h-10 rounded-sm border border-[#333] bg-[#0c0b0a] px-3 text-sm font-normal normal-case tracking-normal text-[#fdfbf7] outline-none focus:border-orange-500" />
           </label>
-          <label className="grid gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+          <label className="grid gap-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {t("cmp.row.tags")}
             <input value={tagsDraft} onChange={(event) => setTagsDraft(event.target.value)} placeholder={t("cmp.row.tagsPlaceholder")} className="h-10 rounded-sm border border-[#333] bg-[#0c0b0a] px-3 text-sm font-normal normal-case tracking-normal text-[#fdfbf7] outline-none focus:border-orange-500" />
           </label>
           <div className="flex gap-2 md:col-span-3 md:justify-end lg:col-span-1">
-            <button type="button" onClick={() => void saveOrganization()} disabled={isOrganizing} className="h-10 rounded-sm bg-orange-500 px-4 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-400 disabled:opacity-50">
+            <button type="button" onClick={() => void saveOrganization()} disabled={isOrganizing} className="h-10 rounded-sm bg-orange-700 px-4 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600 disabled:opacity-50">
               {isOrganizing ? t("cmp.row.saving") : t("cmp.row.save")}
             </button>
             <button

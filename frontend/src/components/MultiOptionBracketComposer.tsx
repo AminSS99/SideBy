@@ -79,14 +79,14 @@ export function MultiOptionBracketComposer({
         <GitCompareArrows className="mt-0.5 h-5 w-5 text-orange-400 shrink-0" />
         <div>
           <h2 className="font-serif text-xl text-white">{t("bracket.title")}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-white/50">
+          <p className="mt-1 text-xs leading-relaxed text-white/60">
             {t("bracket.subtitle")}
           </p>
         </div>
       </div>
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
         <div>
-          <label htmlFor="bracket-options" className="mb-1.5 block text-[9px] font-bold uppercase tracking-widest text-white/40">
+          <label htmlFor="bracket-options" className="mb-1.5 block text-[9px] font-bold uppercase tracking-widest text-white/60">
             {t("bracket.optionsLabel")}
           </label>
           <textarea
@@ -95,12 +95,12 @@ export function MultiOptionBracketComposer({
             onChange={(event) => setRawOptions(event.target.value)}
             maxLength={320}
             placeholder={t("bracket.optionsPlaceholder")}
-            className="min-h-20 w-full rounded-lg border border-white/[0.1] bg-[#0c0b0a] p-3 text-base md:text-sm text-white outline-none placeholder:text-white/25 focus:border-orange-500 transition-colors"
+            className="min-h-20 w-full rounded-lg border border-white/[0.1] bg-[#0c0b0a] p-3 text-base md:text-sm text-white outline-none placeholder:text-white/60 focus:border-orange-500 transition-colors"
           />
         </div>
         <div className="md:self-center">
-          <label htmlFor="bracket-context" className="mb-1.5 block text-[9px] font-bold uppercase tracking-widest text-white/40">
-            {t("bracket.contextLabel")} <span className="text-white/25">{t("bracket.optional")}</span>
+          <label htmlFor="bracket-context" className="mb-1.5 block text-[9px] font-bold uppercase tracking-widest text-white/60">
+            {t("bracket.contextLabel")} <span className="text-white/60">{t("bracket.optional")}</span>
           </label>
           <input
             id="bracket-context"
@@ -108,7 +108,7 @@ export function MultiOptionBracketComposer({
             onChange={(event) => setContext(event.target.value)}
             maxLength={200}
             placeholder={t("bracket.contextPlaceholder")}
-            className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#0c0b0a] px-3 text-base md:text-sm text-white outline-none placeholder:text-white/25 focus:border-orange-500 transition-colors"
+            className="h-11 w-full rounded-lg border border-white/[0.1] bg-[#0c0b0a] px-3 text-base md:text-sm text-white outline-none placeholder:text-white/60 focus:border-orange-500 transition-colors"
           />
         </div>
         <motion.button
@@ -118,12 +118,12 @@ export function MultiOptionBracketComposer({
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
           onClick={() => void start()}
           disabled={isCreating || isLocalStarting || options.length < 3}
-          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-orange-500 px-5 text-[10px] font-bold uppercase tracking-widest text-white shadow-lg shadow-orange-500/20 transition-colors hover:bg-orange-400 disabled:opacity-40 md:self-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg bg-orange-500 px-5 text-[10px] font-bold uppercase tracking-widest text-black shadow-lg shadow-orange-500/20 transition-colors hover:bg-orange-400 disabled:opacity-40 md:self-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
         >
           {isCreating || isLocalStarting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("bracket.researchPairs", { count: pairCount })}
         </motion.button>
       </div>
-      <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-white/35">
+      <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-white/60">
         {t("bracket.summary", { options: options.length, pairs: pairCount || 0 })}
       </p>
       <AnimatePresence>
@@ -136,7 +136,7 @@ export function MultiOptionBracketComposer({
             className="mt-4 overflow-x-auto rounded-lg border border-white/[0.08]"
           >
             <table className="w-full min-w-[460px] text-left text-xs">
-              <thead className="bg-[#0c0b0a] text-[9px] uppercase tracking-widest text-white/40">
+              <thead className="bg-[#0c0b0a] text-[9px] uppercase tracking-widest text-white/60">
                 <tr>
                   <th className="px-3 py-2">{t("bracket.colMatchup")}</th>
                   <th className="px-3 py-2">{t("bracket.colStatus")}</th>

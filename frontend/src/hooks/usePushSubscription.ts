@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api";
-import { buildApiUrl, envConfig } from "@/config/env";
+import { buildApiUrl } from "@/config/env";
+import {
+  detectPushSupport,
+  enablePushOnThisDevice,
+  fetchPushStatus,
+  getCurrentSubscription,
+  setDevicePushPref,
+} from "@/lib/pwa/push-sync";
+
+export { detectPushSupport };
 
 export type PushPermissionState = "unsupported" | "default" | "granted" | "denied";
-
-interface PushStatusResponse {
-  configured: boolean;
-  publicVapidKey: string | null;
-  devices: Array<{ endpoint: string }>;
-}
 
 interface SubscribeResponse {
   subscription?: { endpoint: string };
@@ -26,6 +29,8 @@ interface UsePushSubscriptionState {
   /** …that is also registered server-side. */
   registeredOnServer: boolean;
   deviceCount: number;
+  /** Server has VAPID keys and can deliver pushes. */
+  configured: boolean;
   isLoading: boolean;
   isWorking: boolean;
   error: string | null;
@@ -33,60 +38,6 @@ interface UsePushSubscriptionState {
   disableThisDevice: () => Promise<void>;
   disableAllDevices: () => Promise<void>;
   sendTestNotification: () => Promise<void>;
-}
-
-const APPLICATION_SERVER_KEY_CACHE = new Map<string, Uint8Array>();
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
-  const cached = APPLICATION_SERVER_KEY_CACHE.get(base64String);
-  if (cached) return cached;
-
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; i += 1) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  APPLICATION_SERVER_KEY_CACHE.set(base64String, outputArray);
-  return outputArray;
-}
-
-/**
- * Feature detection. Notifications require: secure context, service worker,
- * PushManager, the Notification API and a VAPID application server key.
- */
-export function detectPushSupport(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window &&
-    window.isSecureContext
-  );
-}
-
-async function getServiceWorkerRegistration(): Promise<ServiceWorkerRegistration | null> {
-  if (!("serviceWorker" in navigator)) return null;
-  try {
-    // The generated SW may still be installing on first load.
-    return (
-      (await navigator.serviceWorker.getRegistration()) ??
-      (await navigator.serviceWorker.ready.catch(() => null))
-    );
-  } catch {
-    return null;
-  }
-}
-
-async function getCurrentSubscription(): Promise<PushSubscription | null> {
-  const registration = await getServiceWorkerRegistration();
-  if (!registration) return null;
-  try {
-    return await registration.pushManager.getSubscription();
-  } catch {
-    return null;
-  }
 }
 
 /** Best-effort cleanup used on logout so this device stops receiving pushes for the account. */
@@ -106,17 +57,20 @@ export async function unsubscribeCurrentDevice(): Promise<void> {
   }
 }
 
-export function usePushSubscription(enabled: boolean): UsePushSubscriptionState {
+export function usePushSubscription(
+  enabled: boolean,
+  userId: string | null = null,
+): UsePushSubscriptionState {
   const [permission, setPermission] = useState<PushPermissionState>(() =>
     detectPushSupport() ? (Notification.permission as PushPermissionState) : "unsupported",
   );
   const [subscribed, setSubscribed] = useState(false);
   const [registeredOnServer, setRegisteredOnServer] = useState(false);
   const [deviceCount, setDeviceCount] = useState(0);
+  const [configured, setConfigured] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isWorking, setIsWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [serverVapidKey, setServerVapidKey] = useState<string | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -136,15 +90,15 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
     setPermission(Notification.permission as PushPermissionState);
 
     try {
-      const response = await apiFetch(buildApiUrl("/api/push/status"));
-      const data = (await response.json()) as PushStatusResponse;
-
+      const data = await fetchPushStatus();
       if (!mountedRef.current) return;
+      if (!data) throw new Error("Unable to load notification settings.");
 
-      setServerVapidKey(data.publicVapidKey);
+      setConfigured(data.configured);
       setDeviceCount(data.devices?.length ?? 0);
 
       const current = await getCurrentSubscription();
+      if (!mountedRef.current) return;
       setSubscribed(!!current);
       setRegisteredOnServer(
         !!current && (data.devices ?? []).some((device) => device.endpoint === current.endpoint),
@@ -163,99 +117,54 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
     if (enabled) void refreshStatus();
   }, [enabled, refreshStatus]);
 
-  // React to the user changing permission outside our controls.
+  // React to the user changing permission outside our controls (system
+  // settings, browser site settings) when they come back to the app.
   useEffect(() => {
     if (!detectPushSupport() || typeof Notification === "undefined") return;
-    const interval = window.setInterval(() => {
+    const sync = () => {
+      if (document.visibilityState !== "visible") return;
       setPermission((current) => {
         const live = Notification.permission as PushPermissionState;
         return live === current ? current : live;
       });
-    }, 2000);
-    return () => window.clearInterval(interval);
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, []);
 
-  const resolveApplicationServerKey = useCallback(async (): Promise<Uint8Array | null> => {
-    const key = envConfig.vapidPublicKey || serverVapidKey || "";
-    if (!key) return null;
-    return urlBase64ToUint8Array(key);
-  }, [serverVapidKey]);
-
   /**
-   * Explicit user intent only: this is the ONLY place where notification
-   * permission is ever requested.
+   * Explicit user intent only: permission is requested here (Settings) or in
+   * the installed-app prompt, never automatically.
    */
   const enableNotifications = useCallback(async () => {
     setError(null);
-
-    if (!detectPushSupport()) {
-      setError("This browser does not support push notifications.");
-      return;
-    }
-
     setIsWorking(true);
     try {
-      const permissionResult = await Notification.requestPermission();
-      setPermission(permissionResult as PushPermissionState);
-
-      if (permissionResult === "denied") {
-        setError(
-          "Notifications are blocked for this site. Enable them in your browser's site settings, then try again.",
-        );
+      const result = await enablePushOnThisDevice(userId);
+      if (detectPushSupport()) setPermission(Notification.permission as PushPermissionState);
+      if (!result.ok) {
+        setError(result.message);
+        if (result.reason === "server") {
+          toast.error("Could not enable notifications", { description: result.message });
+          void refreshStatus();
+        }
         return;
-      }
-      if (permissionResult !== "granted") {
-        setError("Notification permission was not granted.");
-        return;
-      }
-
-      const applicationServerKey = await resolveApplicationServerKey();
-      if (!applicationServerKey) {
-        setError("Push keys are not configured yet. Try again shortly.");
-        return;
-      }
-
-      const registration = await getServiceWorkerRegistration();
-      if (!registration) {
-        setError("The app is still initializing. Try again in a moment.");
-        return;
-      }
-
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey,
-        });
-      }
-
-      const response = await apiFetch(buildApiUrl("/api/push/subscribe"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(subscription.toJSON()),
-      });
-
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => ({}))) as SubscribeResponse;
-        throw new Error(payload.error || "Unable to register this device.");
       }
 
       setSubscribed(true);
       setRegisteredOnServer(true);
-      setDeviceCount((count) => count + 1);
+      void refreshStatus();
       toast.success("Notifications enabled", {
         description: "We'll alert you when research completes or needs attention.",
       });
-    } catch (enableError) {
-      const message =
-        enableError instanceof Error ? enableError.message : "Unable to enable notifications.";
-      setError(message);
-      toast.error("Could not enable notifications", { description: message });
-      void refreshStatus();
     } finally {
-      setIsWorking(false);
+      if (mountedRef.current) setIsWorking(false);
     }
-  }, [refreshStatus, resolveApplicationServerKey]);
+  }, [refreshStatus, userId]);
 
   const disableThisDevice = useCallback(async () => {
     setIsWorking(true);
@@ -270,6 +179,7 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
         }).catch(() => undefined);
         await subscription.unsubscribe().catch(() => undefined);
       }
+      setDevicePushPref(userId, "off");
       setSubscribed(false);
       setRegisteredOnServer(false);
       setDeviceCount((count) => Math.max(0, count - 1));
@@ -278,7 +188,7 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
     } finally {
       setIsWorking(false);
     }
-  }, [refreshStatus]);
+  }, [refreshStatus, userId]);
 
   const disableAllDevices = useCallback(async () => {
     setIsWorking(true);
@@ -294,6 +204,7 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
       }
       const subscription = await getCurrentSubscription();
       await subscription?.unsubscribe().catch(() => undefined);
+      setDevicePushPref(userId, "off");
       setSubscribed(false);
       setRegisteredOnServer(false);
       setDeviceCount(0);
@@ -303,7 +214,7 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
     } finally {
       setIsWorking(false);
     }
-  }, []);
+  }, [userId]);
 
   const sendTestNotification = useCallback(async () => {
     setIsWorking(true);
@@ -332,6 +243,7 @@ export function usePushSubscription(enabled: boolean): UsePushSubscriptionState 
     subscribed,
     registeredOnServer,
     deviceCount,
+    configured,
     isLoading,
     isWorking,
     error,

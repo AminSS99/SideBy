@@ -18,6 +18,24 @@ import comparisonsIdVisibility from "./_routes/comparisons/[id]/visibility.js";
 import comparisonsIdTranslate from "./_routes/comparisons/[id]/translate.js";
 import comparisonsIdPublicSnapshot from "./_routes/comparisons/[id]/public-snapshot.js";
 import comparisonsValidate from "./_routes/comparisons/validate.js";
+import comparisonsIdVotes from "./_routes/comparisons/[id]/votes.js";
+import comparisonsIdFactFlags from "./_routes/comparisons/[id]/fact-flags.js";
+import comparisonsIdInsights from "./_routes/comparisons/[id]/insights.js";
+import comparisonsIdBenchmarks from "./_routes/comparisons/[id]/benchmarks.js";
+import comparisonsIdRelated from "./_routes/comparisons/[id]/related.js";
+import comparisonsIdActivity from "./_routes/comparisons/[id]/activity.js";
+import comparisonsIdPriceHistory from "./_routes/comparisons/[id]/price-history.js";
+
+// Research workspace routes
+import collectionsHandler from "./_routes/collections.js";
+import publicCollectionsHandler from "./_routes/public-collections.js";
+import priorityProfilesHandler from "./_routes/priority-profiles.js";
+import comparisonTemplatesHandler from "./_routes/comparison-templates.js";
+import priceAlertsHandler from "./_routes/price-alerts.js";
+import notificationsHandler from "./_routes/notifications.js";
+import preferencesHandler from "./_routes/preferences.js";
+import aiLedgerHandler from "./_routes/ai-ledger.js";
+import libraryHandler from "./_routes/library.js";
 
 // V1 routes
 import v1ComparisonsIndex from "./_routes/v1/comparisons/index.js";
@@ -32,6 +50,7 @@ import webhooksSubscriptionsId from "./_routes/webhooks/subscriptions/[id].js";
 
 // Billing routes
 import billingCheckout from "./_routes/billing/checkout.js";
+import billingLifecycle from "./_routes/billing/lifecycle.js";
 import billingPortal from "./_routes/billing/portal.js";
 
 // Other single routes
@@ -58,6 +77,7 @@ import pushTestSend from "./_routes/push/test-send.js";
 import searchHandler from "./_routes/search.js";
 import webSearchHandler from "./_routes/web-search.js";
 import seoSitemap from "./_routes/seo/sitemap.js";
+import seoPage from "./_routes/seo/page.js";
 import settingsHandler from "./_routes/settings.js";
 import sourceFeedbackHandler from "./_routes/source-feedback.js";
 import teamHandler from "./_routes/team.js";
@@ -150,6 +170,16 @@ async function routeRequest(
       if (segment2 === "versions") return comparisonsIdVersions(request, response);
       if (segment2 === "visibility") return comparisonsIdVisibility(request, response);
       if (segment2 === "translate") return comparisonsIdTranslate(request, response);
+      if (segment2 === "votes") {
+        if (segment3) request.query.sub = segment3;
+        return comparisonsIdVotes(request, response);
+      }
+      if (segment2 === "fact-flags") return comparisonsIdFactFlags(request, response);
+      if (segment2 === "insights") return comparisonsIdInsights(request, response);
+      if (segment2 === "benchmarks") return comparisonsIdBenchmarks(request, response);
+      if (segment2 === "related") return comparisonsIdRelated(request, response);
+      if (segment2 === "activity") return comparisonsIdActivity(request, response);
+      if (segment2 === "price-history") return comparisonsIdPriceHistory(request, response);
       return comparisonsId(request, response);
     }
     return comparisonsIndex(request, response);
@@ -197,6 +227,32 @@ async function routeRequest(
     return v1ComparisonsIndex(request, response);
   }
 
+  // Research workspace: id-addressed resources with optional sub-actions.
+  const resourceHandlers: Record<string, ApiHandler> = {
+    collections: collectionsHandler,
+    "priority-profiles": priorityProfilesHandler,
+    "comparison-templates": comparisonTemplatesHandler,
+    "price-alerts": priceAlertsHandler,
+    notifications: notificationsHandler,
+  };
+  const actionSegments: Record<string, Set<string>> = {
+    "price-alerts": new Set(["evaluate"]),
+    notifications: new Set(["read-all"]),
+  };
+  if (resourceHandlers[segment0] && path.length <= 3) {
+    if (segment1 && actionSegments[segment0]?.has(segment1) && segment2 === undefined) {
+      request.query.sub = segment1;
+    } else if (segment1) {
+      request.query.id = segment1;
+      if (segment2) request.query.sub = segment2;
+    }
+    return resourceHandlers[segment0](request, response);
+  }
+  if (segment0 === "public" && segment1 === "collections" && segment2 && segment3 === undefined) {
+    request.query.slug = segment2;
+    return publicCollectionsHandler(request, response);
+  }
+
   // Webhooks
   if (segment0 === "webhooks") {
     if (segment1 === "clerk") return webhooksClerk(request, response);
@@ -213,6 +269,10 @@ async function routeRequest(
   if (segment0 === "billing") {
     if (segment1 === "checkout") return billingCheckout(request, response);
     if (segment1 === "portal") return billingPortal(request, response);
+    if (segment1 === "lifecycle" && segment2 && segment3 === undefined) {
+      request.query.action = segment2;
+      return billingLifecycle(request, response);
+    }
   }
 
   // API Keys
@@ -249,6 +309,9 @@ async function routeRequest(
     "web-search": webSearchHandler,
     "watchlists-run": watchlistsRunHandler,
     workspace: workspaceHandler,
+    preferences: preferencesHandler,
+    "ai-ledger": aiLedgerHandler,
+    library: libraryHandler,
   };
 
   if (segment1 === undefined && singleHandlers[segment0]) {
@@ -282,6 +345,9 @@ async function routeRequest(
   }
   if (segment0 === "seo" && segment1 === "sitemap") {
     return seoSitemap(request, response);
+  }
+  if (segment0 === "seo" && segment1 === "page") {
+    return seoPage(request, response);
   }
 
   return response.status(404).json({ error: "Not found" });

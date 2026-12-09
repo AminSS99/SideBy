@@ -47,7 +47,7 @@ describe("comped business override", () => {
     const { resolveSubscriptionState } = await import("../subscription.js");
     const owner = await resolveSubscriptionState({ userId: OWNER });
     expect(owner).toMatchObject({ plan: "business", source: "comped_override", isUnlimited: false });
-    await expect(resolveSubscriptionState({ userId: OTHER })).rejects.toThrow(); // falls through to the DB (mocked to throw), i.e. no override
+    expect((await resolveSubscriptionState({ userId: OTHER })).plan).toBe("free");
     const anon = await resolveSubscriptionState({ userId: null });
     expect(anon.plan).toBe("free");
   });

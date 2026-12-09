@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, act } from "@testing-library/react";
 vi.mock("@gsap/react", () => ({ useGSAP: () => {} }));
 vi.mock("@/components/ui/animated-circular-progress-bar", () => ({ AnimatedCircularProgressBar: () => null }));
-vi.mock("@/components/ui/border-beam", () => ({ BorderBeam: () => null }));
+vi.mock("@/components/ui/svg-border-beam", () => ({ SvgBorderBeam: () => null }));
 vi.mock("@/components/ui/animated-list", () => ({ AnimatedList: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 import { ResearchLoader } from "../ResearchLoader";
 afterEach(() => { cleanup(); vi.useRealTimers(); });

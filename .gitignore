@@ -60,6 +60,7 @@ backend/src/main/resources/application-*.properties
 # Shadcn UI components (can be regenerated)
 frontend/src/components/ui/*
 !frontend/src/components/ui/expandable-sidebar.tsx
+!frontend/src/components/ui/bottom-nav-bar.tsx
 !frontend/src/components/ui/video-player.tsx
 !frontend/src/components/ui/release-banner.tsx
 !frontend/src/components/ui/faq-drawer.tsx
@@ -71,8 +72,11 @@ frontend/src/components/ui/*
 !frontend/src/components/ui/animated-list.tsx
 !frontend/src/components/ui/bell-toggle.tsx
 !frontend/src/components/ui/border-beam.tsx
-!frontend/src/components/ui/corbel-motion.tsx
+!frontend/src/components/ui/svg-border-beam.tsx
 !frontend/src/components/ui/liquid-metal-button.tsx
+!frontend/src/components/ui/tasks-events-timeline.tsx
+!frontend/src/components/ui/reveal-text.tsx
+!frontend/src/components/ui/corbel-motion.tsx
 !frontend/src/components/ui/liquid-metal-registry.ts
 
 # Local, unused hook experiments. Application hooks must be committed.

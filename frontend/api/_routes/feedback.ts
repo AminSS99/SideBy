@@ -129,7 +129,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     return sendJson(response, { ok: true }, 201);
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return sendJson(response, { error: error.errors[0]?.message || "Invalid feedback payload." }, 400);
+      return sendJson(response, { error: error.issues[0]?.message || "Invalid feedback payload." }, 400);
     }
     const status =
       error instanceof Error && "statusCode" in error

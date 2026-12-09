@@ -193,7 +193,7 @@ export function EvidenceGapPanel({
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500">{t("dw.gaps.kicker")}</p>
           <h3 className="mt-2 font-serif text-2xl text-[#fdfbf7]">{t("dw.gaps.title")}</h3>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#fdfbf7]/50">
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#fdfbf7]/60">
             {quota
               ? t("dw.gaps.subtitleWithQuota", { remaining: quota.remaining, limit: quota.limit })
               : t("dw.gaps.subtitleNoQuota")}
@@ -204,7 +204,7 @@ export function EvidenceGapPanel({
             </p>
           )}
         </div>
-        <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+        <span className="rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
           {t("dw.gaps.openCount", { count: gaps.length })}
         </span>
       </div>
@@ -225,12 +225,12 @@ export function EvidenceGapPanel({
                 </span>
                 <p className="text-sm font-semibold text-[#fdfbf7]">{translated.title}</p>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/55">{translated.detail}</p>
+              <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">{translated.detail}</p>
 
               {answer ? (
                 <div className="mt-3 border-t border-[#2a2a2a] pt-3">
                   <p className="text-sm leading-relaxed text-[#fdfbf7]/85">{answer.text}</p>
-                  <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35">
+                  <p className="mt-2 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                     {answer.type === "grounded"
                       ? t("dw.gaps.answer.grounded")
                       : answer.type === "inference"

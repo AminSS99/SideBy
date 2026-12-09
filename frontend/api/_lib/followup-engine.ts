@@ -3,7 +3,7 @@
  * Answers questions grounded in stored comparison facts.
  */
 import { z } from "zod";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import {
   comparisons,
@@ -16,6 +16,13 @@ import { getPrimaryProvider, resolveProviderForModelId } from "./providers/index
 import { logger } from "./log.js";
 import { embedText, toVectorLiteral } from "./embeddings.js";
 import { sanitizeLlmStringArray, sanitizeLlmText } from "./sanitize.js";
+import {
+  NO_CITATION_LABEL,
+  isMissingEvidenceStatement,
+  isValidHttpUrl,
+  resolveFactSourceAttribution,
+  type SourceCandidate,
+} from "../../src/lib/evidenceUtils.js";
 
 const FollowUpSchema = z.object({
   answer: z.string().max(6000).transform((value) => sanitizeLlmText(value, 6000)),
@@ -35,7 +42,10 @@ type RetrievedFact = {
     | "category"
     | "label"
     | "value"
+    | "sourceUrl"
+    | "sourceTitle"
     | "confidence"
+    | "metadata"
   >;
   similarity: number;
 };
@@ -47,7 +57,10 @@ type FactSearchRow = {
   category: string;
   label: string | null;
   value: string;
+  source_url: string | null;
+  source_title: string | null;
   confidence: string | number;
+  metadata: unknown;
   similarity: number | string;
 };
 
@@ -61,7 +74,7 @@ function getExecuteRows<T>(result: unknown): T[] {
 
 function keywordTopFacts(facts: RetrievedFact["fact"][], question: string): RetrievedFact[] {
   const questionWords = question.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
-  const scoredFacts = facts.map((fact) => {
+  const scoredFacts = facts.filter(fact => !isMissingEvidenceStatement(fact.value)).map((fact) => {
     const text = `${fact.entity || ""} ${fact.category || ""} ${fact.label || ""} ${fact.value || ""}`.toLowerCase();
     const matches = questionWords.filter((word) => text.includes(word)).length;
     return { fact, similarity: matches / Math.max(questionWords.length, 1) };
@@ -87,27 +100,36 @@ async function vectorTopFacts(
         cf.category,
         cf.label,
         cf.value,
+        cf.source_url,
+        cf.source_title,
         cf.confidence,
+        cf.metadata,
         (1 - (cf.embedding <=> ${vectorLiteral}::vector))::float as similarity
       from comparison_facts cf
       where cf.comparison_id = ${comparisonId}
         and cf.embedding is not null
       order by cf.embedding <=> ${vectorLiteral}::vector
-      limit 15
+      limit 20
     `);
 
-    return getExecuteRows<FactSearchRow>(result).map((row) => ({
-      fact: {
-        id: row.id,
-        sourceId: row.source_id,
-        entity: row.entity,
-        category: row.category,
-        label: row.label,
-        value: row.value,
-        confidence: String(row.confidence),
-      },
-      similarity: Number(row.similarity),
-    }));
+    return getExecuteRows<FactSearchRow>(result)
+      .filter((row) => !isMissingEvidenceStatement(row.value))
+      .slice(0, 15)
+      .map((row) => ({
+        fact: {
+          id: row.id,
+          sourceId: row.source_id,
+          entity: row.entity,
+          category: row.category,
+          label: row.label,
+          value: row.value,
+          sourceUrl: row.source_url,
+          sourceTitle: row.source_title,
+          confidence: String(row.confidence),
+          metadata: row.metadata,
+        },
+        similarity: Number(row.similarity),
+      }));
   } catch (error) {
     logger.warn("Vector follow-up retrieval failed; falling back to keyword retrieval", {
       comparisonId,
@@ -115,6 +137,62 @@ async function vectorTopFacts(
     });
     return [];
   }
+}
+
+export function resolveRetrievedFactSource(
+  fact: Pick<RetrievedFact["fact"], "sourceId" | "entity" | "metadata"> & Partial<Pick<RetrievedFact["fact"], "sourceUrl" | "sourceTitle">>,
+  sourceMap: ReadonlyMap<string, { title: string; url: string }>,
+  allSources: SourceCandidate[],
+  entityAName: string,
+  entityBName: string,
+): { sourceTitle: string | null; sourceUrl: string | null } {
+  const metadata = (fact.metadata || {}) as { citation?: string };
+  const rawMetaCitation = typeof metadata.citation === "string" ? metadata.citation.trim() : undefined;
+  const entityName = fact.entity || "";
+  const otherEntityName =
+    entityName && entityName.toLowerCase() === entityAName.toLowerCase()
+      ? entityBName
+      : entityName && entityName.toLowerCase() === entityBName.toLowerCase()
+        ? entityAName
+        : "";
+
+  // Legacy bug guard: older rows stored metadata.citation === "" and defaulted source_id / source_url
+  // to sourceRows[0]. When metadata explicitly recorded an empty citation, only keep a source if it
+  // was explicitly matched by resolveFactSourceAttribution on a non-empty citation.
+  const hasExplicitEmptyCitation =
+    fact.metadata !== null &&
+    typeof fact.metadata === "object" &&
+    "citation" in (fact.metadata as Record<string, unknown>) &&
+    rawMetaCitation === "";
+
+  if (hasExplicitEmptyCitation) {
+    return {
+      sourceTitle: NO_CITATION_LABEL,
+      sourceUrl: null,
+    };
+  }
+
+  const directSource = fact.sourceId ? sourceMap.get(fact.sourceId) : undefined;
+  const attribution = resolveFactSourceAttribution({
+    rawCitation: rawMetaCitation || fact.sourceUrl || directSource?.url,
+    rawSourceUrl: fact.sourceUrl || directSource?.url,
+    rawSourceTitle: directSource?.title || fact.sourceTitle,
+    entityName,
+    otherEntityName,
+    sources: allSources,
+  });
+
+  if (attribution.hasCitation && isValidHttpUrl(attribution.sourceUrl)) {
+    return {
+      sourceTitle: attribution.sourceTitle,
+      sourceUrl: attribution.sourceUrl,
+    };
+  }
+
+  return {
+    sourceTitle: NO_CITATION_LABEL,
+    sourceUrl: null,
+  };
 }
 
 export async function answerFollowUp(
@@ -180,7 +258,7 @@ export async function answerFollowUp(
           const id = `snapshot:${facts.length}`;
           snapshotSources.set(id, { title: fact.sourceTitle || "Saved report source", url: fact.sourceUrl });
           facts.push({ id, sourceId: id, entity: snapshot.data.entities?.[fact.entity].name || fact.entity,
-            category: category.name, label: fact.label || category.name, value: fact.value, confidence: String(fact.confidence) });
+            category: category.name, label: fact.label || category.name, value: fact.value, confidence: String(fact.confidence), sourceUrl: fact.sourceUrl, sourceTitle: fact.sourceTitle ?? null, metadata: null });
         }
       }
     }
@@ -211,20 +289,31 @@ export async function answerFollowUp(
     ? await db
         .select()
         .from(comparisonSources)
-        .where(inArray(comparisonSources.id, sourceIds))
+        .where(and(eq(comparisonSources.comparisonId, comparisonId), inArray(comparisonSources.id, sourceIds)))
     : [];
 
   const sourceMap = new Map<string, { title: string; url: string }>([
     ...sources.map((s) => [s.id, s] as const), ...snapshotSources,
   ]);
 
+  const sourceCandidates = [...sourceMap.values()];
+  const entityAName = "";
+  const entityBName = "";
+
   // Step 4: Build grounded prompt
   const factContext = topFacts
     .map((f, i) => {
-      const source = f.fact.sourceId
-        ? sourceMap.get(f.fact.sourceId)
-        : null;
-      return `[${i + 1}] ${f.fact.value} (confidence: ${f.fact.confidence}, similarity: ${f.similarity.toFixed(3)})${source ? ` Source: ${source.title} (${source.url})` : ""}`;
+      const resolved = resolveRetrievedFactSource(
+        f.fact,
+        sourceMap,
+        sourceCandidates,
+        entityAName,
+        entityBName,
+      );
+      const sourceSuffix = resolved.sourceUrl
+        ? ` Source: ${resolved.sourceTitle || resolved.sourceUrl} (${resolved.sourceUrl})`
+        : ` Source: ${NO_CITATION_LABEL}`;
+      return `[${i + 1}] (${f.fact.entity} - ${f.fact.category || f.fact.label || "General"}) ${f.fact.value} (confidence: ${f.fact.confidence}, similarity: ${f.similarity.toFixed(3)})${sourceSuffix}`;
     })
     .join("\n");
 
@@ -263,10 +352,25 @@ Return valid JSON only with this structure:
     temperature: 0.2,
   });
 
+  // Citation identifiers must refer to supplied facts with actual sources.
+  const inlineCitations = [...result.data.answer.matchAll(/\[(\d+)\]/g)].map(match => match[1]);
+  const isValidCitation = (citation: string) => {
+    if (!/^[1-9]\d*$/.test(citation)) return false;
+    const fact = topFacts[Number(citation) - 1]?.fact;
+    return Boolean(fact?.sourceId && sourceMap.has(fact.sourceId));
+  };
+  const citations = [...new Set([...result.data.citations, ...inlineCitations])];
+  if (citations.some(citation => !isValidCitation(citation)) ||
+      (result.data.type === "grounded" && citations.length === 0)) {
+    result.data = { answer: "I don't have enough supported evidence to answer this question.", citations: [], confidence: 0, type: "insufficient" };
+  } else {
+    result.data.citations = citations;
+  }
+
   // Step 6: Store in comparison_questions only for the comparison's own tenant
   // (never attach an unrelated user's question onto someone else's public record).
   const isPublicByAnotherUser =
-    comp[0].visibility === "public" && Boolean(comp[0].clerkUserId) && comp[0].clerkUserId !== userId;
+    comp[0].visibility === "public" && (!comp[0].clerkUserId || comp[0].clerkUserId !== userId);
   if (!isPublicByAnotherUser) {
     await db.insert(comparisonQuestions).values({
       comparisonId,
@@ -292,7 +396,7 @@ Return valid JSON only with this structure:
   );
   const evidenceFacts = topFacts
     .filter((_, index) =>
-      citedFactIndexes.size > 0 ? citedFactIndexes.has(index) : index < 5,
+      citedFactIndexes.has(index),
     )
     .slice(0, 6);
 
@@ -306,17 +410,23 @@ Return valid JSON only with this structure:
     provider: result.provider,
     factsUsed: topFacts.length,
     evidence: evidenceFacts.map((item) => {
-      const source = item.fact.sourceId
-        ? sourceMap.get(item.fact.sourceId)
-        : null;
+      const resolved = resolveRetrievedFactSource(
+        item.fact,
+        sourceMap,
+        sourceCandidates,
+        entityAName,
+        entityBName,
+      );
       return {
         id: item.fact.id,
-        label: item.fact.label || "Supporting fact",
+        label: item.fact.entity
+          ? `${item.fact.entity} · ${item.fact.label || item.fact.category || "Supporting fact"}`
+          : item.fact.label || "Supporting fact",
         value: item.fact.value || "",
         confidence: Number(item.fact.confidence || 0),
         similarity: item.similarity,
-        sourceTitle: source?.title || null,
-        sourceUrl: source?.url || null,
+        sourceTitle: resolved.sourceTitle,
+        sourceUrl: resolved.sourceUrl,
       };
     }),
     answeredAt: new Date().toISOString(),

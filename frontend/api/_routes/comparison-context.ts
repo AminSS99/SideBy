@@ -36,7 +36,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid URL."
+          ? error.issues[0]?.message || "Invalid URL."
           : error instanceof Error ? error.message : "Unable to import context.",
       },
       status,

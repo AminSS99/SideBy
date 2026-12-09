@@ -255,13 +255,13 @@ export const DecisionMatrixPanel = ({
           </div>
           <div>
             <h3 className="font-serif text-2xl tracking-tight text-[#fffaf1]">{t("dm.title")}</h3>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 mt-1">{t("dm.subtitle")}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mt-1">{t("dm.subtitle")}</p>
           </div>
         </div>
         
         <button 
           onClick={handleReset}
-          className="min-h-10 rounded-xl border border-white/10 px-4 text-[10px] font-bold uppercase tracking-wider text-white/55 transition-all hover:bg-white/[0.05] hover:text-white"
+          className="min-h-10 rounded-xl border border-white/10 px-4 text-[10px] font-bold uppercase tracking-wider text-white/60 transition-all hover:bg-white/[0.05] hover:text-white"
         >
           {t("dm.reset")}
         </button>
@@ -284,9 +284,9 @@ export const DecisionMatrixPanel = ({
                   key={dim.subject}
                   className="space-y-3 rounded-xl border border-white/[0.07] bg-black/20 p-4 transition-all hover:border-orange-500/25 hover:bg-orange-500/[0.035]"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-[#fdfbf7]">{dim.subject}</span>
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-[#fdfbf7] min-w-0 break-words">{dim.subject}</span>
+                    <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -306,7 +306,7 @@ export const DecisionMatrixPanel = ({
                   </div>
                   
                   <div className="flex items-center gap-4">
-                    <span className="text-[9px] font-bold text-[#fdfbf7]/30 uppercase tracking-widest shrink-0">{t("dm.weight.low")}</span>
+                    <span className="text-[9px] font-bold text-[#fdfbf7]/60 uppercase tracking-widest shrink-0">{t("dm.weight.low")}</span>
                     <input 
                       type="range"
                       min="1"
@@ -317,7 +317,7 @@ export const DecisionMatrixPanel = ({
                       aria-label={t("dm.importanceAria", { subject: dim.subject })}
                       className="w-full h-1 bg-[#1f1f1f] rounded-lg appearance-none cursor-pointer accent-orange-500"
                     />
-                    <span className="text-[9px] font-bold text-[#fdfbf7]/30 uppercase tracking-widest shrink-0">{t("dm.weight.critical")}</span>
+                    <span className="text-[9px] font-bold text-[#fdfbf7]/60 uppercase tracking-widest shrink-0">{t("dm.weight.critical")}</span>
                   </div>
                 </div>
               );
@@ -326,8 +326,8 @@ export const DecisionMatrixPanel = ({
         </div>
 
         {/* Dynamic Matrix Outputs */}
-        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 md:p-8 lg:col-span-5">
-          <div className="space-y-6">
+        <div className="flex flex-col justify-between bg-black/15 p-4 sm:p-6 lg:col-span-6 xl:col-span-5">
+          <div className="space-y-5">
             <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
               <Activity className="h-3.5 w-3.5 text-cyan-400" /> {t("dm.matrixTitle")}
             </h4>
@@ -337,55 +337,55 @@ export const DecisionMatrixPanel = ({
               {/* Entity A */}
               <div className="group relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-center sm:p-4">
                 <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: result.entities.a.hex }} />
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/45 block mb-1 truncate">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1 truncate">
                   {result.entities.a.name}
                 </span>
                 <span className="mt-1.5 block font-serif text-2xl font-semibold tabular-nums leading-none text-[#fdfbf7] sm:text-3xl">
                   {scores.scoreA}
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35 block mt-1.5">{t("dm.weightedIndex")}</span>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mt-1.5">{t("dm.weightedIndex")}</span>
               </div>
 
               {/* Entity B */}
               <div className="group relative min-w-0 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-center sm:p-4">
                 <div className="absolute top-0 left-0 w-1 h-full" style={{ backgroundColor: result.entities.b.hex }} />
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/45 block mb-1 truncate">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1 truncate">
                   {result.entities.b.name}
                 </span>
                 <span className="mt-1.5 block font-serif text-2xl font-semibold tabular-nums leading-none text-[#fdfbf7] sm:text-3xl">
                   {scores.scoreB}
                 </span>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/35 block mt-1.5">{t("dm.weightedIndex")}</span>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mt-1.5">{t("dm.weightedIndex")}</span>
               </div>
             </div>
 
             {/* Winner Overview Panel */}
-            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-6 relative overflow-hidden">
-              <div className="flex items-center gap-4">
+            <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-4 sm:p-5 relative overflow-hidden">
+              <div className="flex items-start gap-3.5">
                 {scores.winner !== "tie" ? (
                   <>
-                    <div className="winner-trophy flex h-12 w-12 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0">
-                      <Trophy className="h-6 w-6" />
+                    <div className="winner-trophy flex h-10 w-10 items-center justify-center rounded-sm bg-orange-500/10 border border-orange-500/20 text-orange-400 shrink-0 mt-0.5">
+                      <Trophy className="h-5 w-5" />
                     </div>
                     <div>
                       <span className="text-[9px] font-bold uppercase tracking-widest text-orange-400 block">{t("dm.verdict")}</span>
                       <h5 className="font-serif text-lg text-[#fdfbf7] mt-0.5">
                         {t("dm.winnerWins", { name: scores.winner === "a" ? result.entities.a.name : result.entities.b.name })}
                       </h5>
-                      <p className="text-[10px] text-[#fdfbf7]/50 mt-1">
+                      <p className="text-[10px] text-[#fdfbf7]/60 mt-1">
                         {t("dm.winnerDesc", { name: scores.winner === "a" ? result.entities.a.name : result.entities.b.name })}
                       </p>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-[#222] border border-[#333] text-[#fdfbf7]/40 shrink-0">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-sm bg-[#222] border border-[#333] text-[#fdfbf7]/60 shrink-0">
                       <HelpCircle className="h-6 w-6" />
                     </div>
                     <div>
-                      <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dm.verdict")}</span>
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dm.verdict")}</span>
                       <h5 className="font-serif text-lg text-[#fdfbf7] mt-0.5">{t("dm.tiedTitle")}</h5>
-                      <p className="text-[10px] text-[#fdfbf7]/50 mt-1">
+                      <p className="text-[10px] text-[#fdfbf7]/60 mt-1">
                         {t("dm.tiedDesc")}
                       </p>
                     </div>
@@ -397,14 +397,14 @@ export const DecisionMatrixPanel = ({
 
           {/* Save Form */}
           <form onSubmit={handleSaveMatrix} className="mt-8 border-t border-[#1f1f1f] pt-6 space-y-3">
-            <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block">{t("dm.saveLabel")}</label>
+            <label className="text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block">{t("dm.saveLabel")}</label>
             <div className="flex flex-col gap-2">
               <input 
                 type="text"
                 placeholder={t("dm.savePlaceholder")}
                 value={matrixName}
                 onChange={(e) => setMatrixName(e.target.value)}
-                className="h-11 w-full min-w-0 rounded-sm border border-[#333] bg-black px-3 text-base sm:text-xs text-[#fdfbf7] outline-none transition-colors placeholder:text-[#fdfbf7]/30 focus:border-orange-500"
+                className="h-11 w-full min-w-0 rounded-sm border border-[#333] bg-black px-3 text-base sm:text-xs text-[#fdfbf7] outline-none transition-colors placeholder:text-[#fdfbf7]/60 focus:border-orange-500"
               />
               <div className="flex flex-wrap gap-2">
                 <motion.button 
@@ -412,7 +412,7 @@ export const DecisionMatrixPanel = ({
                   whileTap={!isSaving ? { scale: 0.96 } : undefined}
                   type="submit" 
                   disabled={isSaving}
-                  className="h-10 px-4 flex-1 flex items-center justify-center gap-1.5 rounded-sm bg-orange-600 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-700 disabled:opacity-50 whitespace-nowrap"
+                  className="h-10 px-4 flex-1 flex items-center justify-center gap-1.5 rounded-sm bg-orange-700 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-800 disabled:opacity-50 whitespace-nowrap"
                 >
                   <Save className="h-3.5 w-3.5 shrink-0" />
                   {isSaving ? t("dm.saving") : t("dm.save")}
@@ -443,7 +443,7 @@ export const DecisionMatrixPanel = ({
             </div>
           </div>
         )}
-        <h4 className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 flex items-center gap-2 mb-4">
+        <h4 className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2 mb-4">
           <FolderOpen className="h-3.5 w-3.5 text-cyan-400" /> {t("dm.savedTemplates")}
         </h4>
 
@@ -453,7 +453,7 @@ export const DecisionMatrixPanel = ({
               <Lock className="h-5 w-5 text-orange-400 shrink-0" />
               <div>
                 <p className="text-xs font-semibold text-[#fdfbf7]">{t("dm.signInTitle")}</p>
-                <p className="text-[10px] text-[#fdfbf7]/50 mt-0.5">{t("dm.signInDesc")}</p>
+                <p className="text-[10px] text-[#fdfbf7]/60 mt-0.5">{t("dm.signInDesc")}</p>
               </div>
             </div>
             <a 
@@ -464,9 +464,9 @@ export const DecisionMatrixPanel = ({
             </a>
           </div>
         ) : isLoadingSaved ? (
-          <p className="text-xs text-[#fdfbf7]/30">{t("dm.loadingSaved")}</p>
+          <p className="text-xs text-[#fdfbf7]/60">{t("dm.loadingSaved")}</p>
         ) : savedMatrices.length === 0 ? (
-          <p className="text-xs text-[#fdfbf7]/30 italic">{t("dm.noSaved")}</p>
+          <p className="text-xs text-[#fdfbf7]/60 italic">{t("dm.noSaved")}</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
             {savedMatrices.map((matrix) => (
@@ -481,13 +481,13 @@ export const DecisionMatrixPanel = ({
                   <span className="text-xs font-semibold text-[#fdfbf7] block truncate group-hover:text-orange-400 transition-colors">
                     {matrix.name}
                   </span>
-                  <span className="text-[9px] text-[#fdfbf7]/40 uppercase tracking-widest block mt-0.5">
+                  <span className="text-[9px] text-[#fdfbf7]/60 uppercase tracking-widest block mt-0.5">
                     {t("dm.savedScores", { a: matrix.result?.scoreA ?? 0, b: matrix.result?.scoreB ?? 0 })}
                   </span>
                 </button>
                 <button
                   onClick={() => handleDeleteMatrix(matrix.id)}
-                  className="p-1.5 text-[#fdfbf7]/30 hover:text-red-400 rounded hover:bg-red-500/10 transition-colors shrink-0"
+                  className="p-1.5 text-[#fdfbf7]/60 hover:text-red-400 rounded hover:bg-red-500/10 transition-colors shrink-0"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

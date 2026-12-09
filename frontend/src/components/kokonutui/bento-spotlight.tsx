@@ -27,14 +27,14 @@ const TONE_SPOT_COLORS: Record<
   { glow: string; rim: string; ambient: string }
 > = {
   amber: {
-    glow: "rgba(249, 115, 22, 0.16)",
-    rim: "rgba(251, 146, 60, 0.36)",
-    ambient: "rgba(249, 115, 22, 0.08)",
+    glow: "rgba(250,204,21, 0.16)",
+    rim: "rgba(253,224,71, 0.36)",
+    ambient: "rgba(250,204,21, 0.08)",
   },
   rose: {
-    glow: "rgba(244, 63, 94, 0.15)",
-    rim: "rgba(251, 113, 133, 0.34)",
-    ambient: "rgba(244, 63, 94, 0.07)",
+    glow: "rgba(245,158,11, 0.15)",
+    rim: "rgba(251,191,36, 0.34)",
+    ambient: "rgba(245,158,11, 0.07)",
   },
   sky: {
     glow: "rgba(56, 189, 248, 0.14)",
@@ -42,9 +42,9 @@ const TONE_SPOT_COLORS: Record<
     ambient: "rgba(56, 189, 248, 0.07)",
   },
   fuchsia: {
-    glow: "rgba(217, 70, 239, 0.14)",
+    glow: "rgba(168,162,158, 0.14)",
     rim: "rgba(232, 121, 249, 0.32)",
-    ambient: "rgba(217, 70, 239, 0.07)",
+    ambient: "rgba(168,162,158, 0.07)",
   },
   emerald: {
     glow: "rgba(16, 185, 129, 0.14)",

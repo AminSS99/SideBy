@@ -66,7 +66,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : status < 500 && error instanceof Error ? error.message : "Unable to save source feedback.",
       },
       status,

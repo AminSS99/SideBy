@@ -186,6 +186,7 @@ describe("Email HTML escaping", () => {
     const originalFetch = global.fetch;
     global.fetch = mockFetch;
 
+    vi.doMock("../redis.js", () => ({ redisIncrement: vi.fn(async () => 1) }));
     vi.doMock("../../../src/db/index.js", () => ({
       createDbClient: () => ({
         select: () => ({

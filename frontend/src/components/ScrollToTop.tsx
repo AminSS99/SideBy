@@ -39,13 +39,13 @@ const ScrollToTop = () => {
       const saved = positions.get(pathname);
       if (saved !== undefined && saved > 0) {
         // Wait a frame so the incoming page has laid out before restoring.
-        requestAnimationFrame(() => window.scrollTo(0, saved));
+        requestAnimationFrame(() => window.scrollTo({ top: saved, left: 0, behavior: "instant" }));
         return;
       }
     }
 
     if (positions.size > MAX_POSITIONS) positions.clear();
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname, navigationType]);
 
   return null;

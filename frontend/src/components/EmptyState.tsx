@@ -1,5 +1,4 @@
 import React from "react";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { SideByIcon } from "@/components/icons";
 
@@ -39,42 +38,24 @@ export const EmptyState = ({
       {/* Ambient background glow */}
       <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 blur-[100px] opacity-[0.15] pointer-events-none rounded-full", colorMap[glowColor])} />
       
-      <motion.div 
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
+      <div
         className={cn("mb-6 flex h-16 w-16 items-center justify-center rounded-sm border bg-[#111] relative z-10 shadow-lg", borderMap[glowColor])}
       >
         <Icon className="h-8 w-8" />
-      </motion.div>
+      </div>
       
-      <motion.h3 
-        initial={{ y: 10, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
-        className="font-serif text-2xl md:text-3xl text-[#fdfbf7] relative z-10 mb-4 tracking-tight"
-      >
+      <h3 className="font-serif text-2xl md:text-3xl text-[#fdfbf7] relative z-10 mb-4 tracking-tight">
         {title}
-      </motion.h3>
+      </h3>
       
-      <motion.p 
-        initial={{ y: 10, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.2, ease: "easeOut" }}
-        className="text-sm text-[#fdfbf7]/50 max-w-md mx-auto leading-relaxed relative z-10 mb-8"
-      >
+      <p className="text-sm text-[#fdfbf7]/70 max-w-md mx-auto leading-relaxed relative z-10 mb-8">
         {description}
-      </motion.p>
+      </p>
       
       {action && (
-        <motion.div
-          initial={{ y: 10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.3, ease: "easeOut" }}
-          className="relative z-10"
-        >
+        <div className="relative z-10">
           {action}
-        </motion.div>
+        </div>
       )}
     </div>
   );

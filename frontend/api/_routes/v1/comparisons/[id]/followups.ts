@@ -40,7 +40,9 @@ export default async function handler(
     const body = BodySchema.parse(request.body || {});
     assertNoLikelySecrets(body.question);
 
-    return withApiKeyRateLimit(request, response, "followUp", apiKey, async () => {
+    // Awaited so wrapper and handler rejections reach the catch below instead
+    // of escaping to the catch-all as a 500 + Sentry event.
+    return await withApiKeyRateLimit(request, response, "followUp", apiKey, async () => {
       return sendJson(
         response,
         await answerFollowUp(id, userId, body.question, apiKey.workspaceId || null),
@@ -64,7 +66,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to answer follow-up.",
       },
       status,

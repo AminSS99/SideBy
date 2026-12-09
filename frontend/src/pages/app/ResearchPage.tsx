@@ -92,6 +92,8 @@ const ResearchPage = () => {
       if (error instanceof ApiError && error.status === 429) {
         setLimitReached(true);
         setRemaining(0);
+        // The shared daily limit is not the user's own quota: tell them when it resets.
+        if (error.code === "DAILY_LIMIT_REACHED") toast.error(localizeServerMessage(t, error.message));
       } else {
         const rawMsg = error instanceof ApiError ? error.message : describeApiFailure(error);
         toast.error(localizeServerMessage(t, rawMsg));
@@ -135,7 +137,7 @@ const ResearchPage = () => {
                   key={slot}
                   className={`h-2.5 w-2.5 rounded-full transition-colors ${
                     filled
-                      ? "bg-orange-400 shadow-[0_0_10px_rgba(251,146,60,.6)]"
+                      ? "bg-orange-400 shadow-[0_0_10px_rgba(253,224,71,.6)]"
                       : "border border-white/25 bg-transparent"
                   }`}
                 />
@@ -175,7 +177,7 @@ const ResearchPage = () => {
             <button
               type="submit"
               disabled={query.trim().length < 3 || loading || limitReached}
-              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-6 text-xs font-bold uppercase tracking-widest text-white shadow-[0_10px_28px_rgba(249,115,22,.22)] transition duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-6 text-xs font-bold uppercase tracking-widest text-black shadow-[0_10px_28px_rgba(250,204,21,.22)] transition duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {loading ? (
                 <>
@@ -267,7 +269,7 @@ const ResearchPage = () => {
                 {outcome.results.map((result, index) => (
                   <GlowCard
                     key={`${result.url}-${index}`}
-                    glowColor="rgba(249, 115, 22, 0.14)"
+                    glowColor="rgba(250,204,21, 0.14)"
                     containerClassName="rounded-2xl border-white/[0.1] bg-[#100e0c] transition duration-200 hover:border-orange-300/30"
                     className="p-5 sm:p-6"
                   >

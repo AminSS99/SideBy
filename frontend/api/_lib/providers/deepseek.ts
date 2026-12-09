@@ -22,7 +22,12 @@ export class DeepSeekAdapter implements AIProvider {
       responseFormat: "json",
     });
 
-    const data = await validateWithRepair(textResult.raw, schema, this, options?.model);
+    const data = await validateWithRepair(textResult.raw, schema, this, options?.model, options, repair => {
+      textResult.inputTokens += repair.inputTokens;
+      textResult.outputTokens += repair.outputTokens;
+      textResult.estimatedCost += repair.estimatedCost;
+      textResult.latencyMs += repair.latencyMs;
+    });
 
     return {
       ...textResult,
@@ -49,6 +54,7 @@ export class DeepSeekAdapter implements AIProvider {
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
+      await options?.beforeRequest?.();
       const response = await fetch(DEEPSEEK_API_URL, {
         method: "POST",
         headers: {
@@ -83,7 +89,7 @@ export class DeepSeekAdapter implements AIProvider {
       const outputTokens = data.usage?.completion_tokens || estimateTokens(raw);
       const actualInputTokens = data.usage?.prompt_tokens || inputTokens;
 
-      return {
+      const result: GenerateResult<string> = {
         data: raw,
         raw,
         model: data.model || model,
@@ -93,6 +99,8 @@ export class DeepSeekAdapter implements AIProvider {
         latencyMs,
         estimatedCost: estimateCost(actualInputTokens, outputTokens, model),
       };
+      await options?.onResponse?.(result);
+      return result;
     } catch (error) {
       clearTimeout(timeoutId);
       throw error;

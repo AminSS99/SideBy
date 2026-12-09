@@ -56,7 +56,7 @@ const fallbackProducts: ProductView[] = [
     status: "active",
     enabled: true,
     fallbackIcon: GitCompareArrows,
-    accent: "from-orange-500/20 via-rose-500/10 to-transparent",
+    accent: "from-orange-500/20 via-amber-500/10 to-transparent",
   },
   {
     slug: "orizonte",
@@ -92,7 +92,7 @@ const productIcon = (slug: string) => {
 };
 
 const productAccent = (slug: string) => {
-  if (slug === "sideby") return "from-orange-500/20 via-rose-500/10 to-transparent";
+  if (slug === "sideby") return "from-orange-500/20 via-amber-500/10 to-transparent";
   if (slug === "orizonte") return "from-sky-500/20 via-cyan-500/10 to-transparent";
   if (slug === "rallia") return "from-violet-500/20 via-fuchsia-500/10 to-transparent";
   return "from-emerald-500/15 via-teal-500/10 to-transparent";
@@ -188,13 +188,13 @@ const EcosystemWorkspacePage = () => {
         </section>
       )}
 
-      <section className="relative overflow-hidden rounded-[28px] border border-white/[0.09] bg-[radial-gradient(circle_at_85%_20%,rgba(217,70,239,.13),transparent_34%),radial-gradient(circle_at_20%_0%,rgba(249,115,22,.14),transparent_38%),rgba(255,255,255,.025)] p-5 sm:p-8 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-10 lg:p-10">
+      <section className="relative overflow-hidden rounded-[28px] border border-white/[0.09] bg-[radial-gradient(circle_at_85%_20%,rgba(168,162,158,.13),transparent_34%),radial-gradient(circle_at_20%_0%,rgba(250,204,21,.14),transparent_38%),rgba(255,255,255,.025)] p-5 sm:p-8 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-10 lg:p-10">
         <div className="ecosystem-hero-copy relative z-10">
           <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300"><Layers3 className="h-4 w-4" /> {t("ins.eco.kicker")}</div>
           <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-[0.98] tracking-tight text-[#fffaf1] sm:text-5xl lg:text-6xl">{t("ins.eco.heroTitle")}</h1>
           <p className="mt-5 max-w-2xl text-sm leading-6 text-white/52 sm:text-base sm:leading-7">{t("ins.eco.heroDesc")}</p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <button type="button" onClick={() => productsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 px-6 text-sm font-bold text-white transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-orange-300">
+            <button type="button" onClick={() => productsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} className="group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 px-6 text-sm font-bold text-black transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-orange-300">
               {t("ins.eco.exploreProducts")} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </button>
             <Link to="/app/comparisons" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-white/12 bg-white/[0.035] px-6 text-sm font-semibold text-white transition hover:bg-white/[0.07]">
@@ -205,7 +205,7 @@ const EcosystemWorkspacePage = () => {
 
         <div className="ecosystem-orbit relative mx-auto mt-10 aspect-square w-full max-w-[320px] lg:mt-0" aria-hidden="true">
           <div className="absolute inset-[12%] rounded-full border border-white/10" />
-          <div className="absolute inset-[28%] rounded-full border border-orange-300/20 bg-black/30 shadow-[0_0_70px_rgba(249,115,22,.12)]" />
+          <div className="absolute inset-[28%] rounded-full border border-orange-300/20 bg-black/30 shadow-[0_0_70px_rgba(250,204,21,.12)]" />
           <div className="absolute inset-[38%] flex items-center justify-center rounded-3xl border border-orange-300/25 bg-orange-400/10"><img src="/sideby.ico?v=20260728-real" alt="" className="h-14 w-14 rounded-2xl object-contain" /></div>
           <span className="absolute left-[4%] top-[42%] flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-300/20 bg-sky-400/10 text-sky-200"><Radar className="h-5 w-5" /></span>
           <span className="absolute right-[5%] top-[22%] flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-300/20 bg-violet-400/10 text-violet-200"><Orbit className="h-5 w-5" /></span>

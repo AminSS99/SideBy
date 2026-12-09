@@ -80,7 +80,7 @@ export function MobileMarketingMenu({ items }: { items: TubelightNavItem[] }) {
           </div>
           <Dialog.Close asChild>
             <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", stiffness: 400, damping: 25 }}>
-              <Link to="/app" className="mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-orange-500 to-rose-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_8px_28px_rgba(249,115,22,.15)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200">
+              <Link to="/app" className="mt-6 flex min-h-12 items-center justify-between rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 text-sm font-semibold text-black shadow-[0_8px_28px_rgba(250,204,21,.15)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-200">
                 {t("nav.openWorkbench")} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </motion.div>

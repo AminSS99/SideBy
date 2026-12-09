@@ -41,9 +41,9 @@ export interface ParticleButtonProps
 }
 
 const TONE_COLORS: Record<ParticleTone, readonly string[]> = {
-  ember: ["#fb923c", "#f97316", "#fde68a", "#fb7185", "#fffaf1"],
-  rose: ["#fb7185", "#f43f5e", "#fda4af", "#fb923c", "#fffaf1"],
-  champagne: ["#fde68a", "#fffaf1", "#fdba74", "#fb923c"],
+  ember: ["#fde047", "#facc15", "#fde68a", "#fbbf24", "#fffaf1"],
+  rose: ["#fbbf24", "#f59e0b", "#fda4af", "#fde047", "#fffaf1"],
+  champagne: ["#fde68a", "#fffaf1", "#fdba74", "#fde047"],
 };
 
 function prefersReducedMotion(): boolean {

@@ -2,6 +2,7 @@ import type { ComponentType, ReactElement } from "react";
 import { cn } from "@/lib/utils";
 import {
   ArrowDown as PhArrowDown,
+  ArrowUp as PhArrowUp,
   ArrowCounterClockwise as PhArrowCounterClockwise,
   ArrowLeft as PhArrowLeft,
   ArrowRight as PhArrowRight,
@@ -56,6 +57,7 @@ import {
   FileCsv as PhFileCsv,
   FileMagnifyingGlass as PhFileMagnifyingGlass,
   FileText as PhFileText,
+  Flag as PhFlag,
   FloppyDisk as PhFloppyDisk,
   FlowArrow as PhFlowArrow,
   Folder as PhFolder,
@@ -192,6 +194,8 @@ export const ActivitySquare = wrapPhosphor(PhPulse, "duotone", "sb-motion-pop");
 export const AlertCircle = wrapPhosphor(PhWarningCircle, "duotone");
 export const AlertTriangle = wrapPhosphor(PhWarning, "duotone");
 export const ArrowDown = wrapPhosphor(PhArrowDown, "regular", "sb-motion-down");
+export const Flag = wrapPhosphor(PhFlag);
+export const ArrowUp = wrapPhosphor(PhArrowUp, "regular", "sb-motion-up");
 export const ArrowLeft = wrapPhosphor(PhArrowLeft, "regular", "sb-motion-left");
 export const ArrowLeftRight = wrapPhosphor(PhArrowsLeftRight, "regular", "sb-motion-swap");
 export const ArrowRight = wrapPhosphor(PhArrowRight, "regular", "sb-motion-right");

@@ -28,7 +28,7 @@ export const LumaSpin = ({
 
   const accentRingClass =
     tone === "brand"
-      ? "shadow-[inset_0_0_0_3px_rgba(251,146,60,0.92)]"
+      ? "shadow-[inset_0_0_0_3px_rgba(253,224,71,0.92)]"
       : "shadow-[inset_0_0_0_3px] shadow-gray-800 dark:shadow-gray-100";
 
   return (

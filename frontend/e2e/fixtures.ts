@@ -509,7 +509,33 @@ export function validateBlockedResponse(entityA = "Donald Trump", entityB = "Joe
 }
 
 /** Register default API responses so browser tests do not depend on Vite's API proxy. */
-export async function mockAppApi(page: Page) {
+export async function mockAppApi(page: Page, options: { exposeServiceWorker?: boolean } = {}) {
+  // Keep the service worker out of app-flow specs. On WebKit, request
+  // interception stops applying once a worker takes control of the page,
+  // so API mocks race worker activation (unmocked calls fall through to
+  // the preview proxy as 500s). Removing the API surface before app boot
+  // makes registration skip itself; initServiceWorker's guards handle the
+  // rest. Worker lifecycle has dedicated coverage in pwa-lifecycle and
+  // pwa-two-build-update, which do not use this helper.
+  if (!options.exposeServiceWorker) {
+    await page.addInitScript(() => {
+      try {
+        delete (window.Navigator.prototype as unknown as Record<string, unknown>).serviceWorker;
+      } catch {
+        // Non-configurable: fall through to the own-property stub below.
+      }
+      if ("serviceWorker" in window.navigator) {
+        try {
+          Object.defineProperty(window.navigator, "serviceWorker", {
+            value: undefined,
+            configurable: true,
+          });
+        } catch {
+          // Leave the API in place; specs assert no worker-dependent behavior.
+        }
+      }
+    });
+  }
   await page.route("**/api/csrf", (route) =>
     route.fulfill({
       status: 200,
@@ -562,8 +588,8 @@ export async function seedEssentialConsent(page: Page) {
  * Enable the dev-only test-auth bypass by seeding localStorage before any
  * navigation. The AuthContext reads these keys to synthesize a mock user.
  */
-export async function seedTestAuth(page: Page, workspaceId = TEST_WORKSPACE_ID) {
-  await mockAppApi(page);
+export async function seedTestAuth(page: Page, workspaceId = TEST_WORKSPACE_ID, options?: Parameters<typeof mockAppApi>[1]) {
+  await mockAppApi(page, options);
   await seedEssentialConsent(page);
   await page.goto("/");
   await page.evaluate(

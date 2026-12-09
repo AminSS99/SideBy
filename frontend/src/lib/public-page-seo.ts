@@ -1,7 +1,32 @@
+import { COMPARISON_DIRECTORY } from "./comparisonDirectory.js";
+
 type PageMetadata = {
   title: string;
   description: string;
 };
+
+const directoryPages: Record<string, PageMetadata> = Object.fromEntries(
+  COMPARISON_DIRECTORY.map((category) => [
+    `/explore/${category.slug}`,
+    {
+      title: `${category.headline} | SideBy`,
+      description: category.summary,
+    },
+  ]),
+);
+
+const directoryIntros: Record<string, { heading: string; answer: string }> = Object.fromEntries(
+  COMPARISON_DIRECTORY.map((category) => [
+    `/explore/${category.slug}`,
+    {
+      heading: category.headline,
+      answer: `${category.summary} Popular matchups: ${category.matchups
+        .slice(0, 4)
+        .map((m) => `${m.entityA} vs ${m.entityB}`)
+        .join(", ")}.`,
+    },
+  ]),
+);
 
 export const publicPages: Record<string, PageMetadata> = {
   "/": {
@@ -9,6 +34,12 @@ export const publicPages: Record<string, PageMetadata> = {
     description:
       "Compare options with cited sources, scored criteria, and an auditable AI verdict.",
   },
+  "/explore": {
+    title: "Comparison Directory & Categories | SideBy",
+    description:
+      "Browse 28 SideBy comparison categories across cities, frameworks, websites, books, AI models, hardware, and finance.",
+  },
+  ...directoryPages,
   "/features": {
     title: "Features | SideBy",
     description:
@@ -72,8 +103,18 @@ export const publicPages: Record<string, PageMetadata> = {
 
 export const canonicalOrigin = "https://sideby.ink";
 
+export function normalizePublicPath(pathname: string): string {
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 /** Plain-text versions of content already offered on each public page. */
 export const publicPageIntros: Record<string, { heading: string; answer: string }> = {
+  "/explore": {
+    heading: "SideBy Comparison Directory (28 Categories)",
+    answer:
+      "Browse source-backed comparison categories across cities, countries, frameworks, programming languages, databases, websites, books, AI models, hardware, careers, and educational finance.",
+  },
+  ...directoryIntros,
   "/features": { heading: "How SideBy compares options", answer: "SideBy researches two options against the criteria you supply. It puts scored criteria and cited claims next to each other, so you can check the evidence behind the verdict." },
   "/pricing": { heading: "SideBy and SnapSolve pricing", answer: "SideBy is part of the shared SnapSolve subscription. The plans are Flow, Pulse, Core, and Orbit. Compare the plans to see their included usage and choose one for your workflow." },
   "/docs": { heading: "How to run a source-backed comparison", answer: "Name two options, give SideBy your decision context, and review the proposed criteria. After the run, open the evidence drawer to check the sources behind important claims." },

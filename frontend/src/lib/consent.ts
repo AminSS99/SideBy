@@ -56,7 +56,11 @@ export function saveConsent(
     source,
     updatedAt: new Date().toISOString(),
   };
-  localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+  try {
+    localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    // Consent still applies in this tab when storage is blocked or full.
+  }
   return record;
 }
 

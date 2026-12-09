@@ -39,12 +39,10 @@ describe("multilingual comparison identity", () => {
 
 describe("policy gate covers Russian and Azerbaijani", () => {
   const blocked: Array<[string, string]> = [
-    ["Плов vs Шашлык", "food-drink"],
-    ["Plov vs Dolma", "food-drink"],
     ["Путин vs Зеленский", "people-vs-people"],
     ["Первая мировая война vs Вторая мировая война", "war-conflict"],
     ["Qarabağ müharibəsi vs Vətən müharibəsi", "war-conflict"],
-    ["Кофе vs Чай", "food-drink"],
+    ["Реал Мадрид vs Барселона ставки", "gambling"],
   ];
   it.each(blocked)("blocks %s", (query, signal) => {
     const intent = analyzeComparisonQuery(query);
@@ -52,7 +50,10 @@ describe("policy gate covers Russian and Azerbaijani", () => {
     expect(intent.signals.map((item) => item.id)).toContain(signal);
   });
 
-  const allowed = ["Япония vs Германия", "iPhone 16 vs Pixel 9 for фотографии", "Bakı vs Gəncə for yaşayış", "Яндекс Музыка vs Spotify"];
+  const allowed = [
+    "Япония vs Германия", "iPhone 16 vs Pixel 9 for фотографии", "Bakı vs Gəncə for yaşayış", "Яндекс Музыка vs Spotify",
+    "Плов vs Шашлык", "Plov vs Dolma", "Кофе vs Чай",
+  ];
   it.each(allowed)("still allows %s", (query) => {
     expect(analyzeComparisonQuery(query).canStart).toBe(true);
   });

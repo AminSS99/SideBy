@@ -145,9 +145,9 @@ describe("request admission limits", () => {
       expect(result.resetAt).toBeGreaterThan(Date.now());
     });
 
-    it("defaults to 1500 for comparisons and 1000 for web searches, respecting env overrides", () => {
-      expect(getGlobalComparisonsDailyCap()).toBe(1500);
-      expect(getGlobalWebSearchesDailyCap()).toBe(1000);
+    it("defaults to strict pay-as-you-go caps (200/200), respecting env overrides", () => {
+      expect(getGlobalComparisonsDailyCap()).toBe(200);
+      expect(getGlobalWebSearchesDailyCap()).toBe(200);
 
       vi.stubEnv("GLOBAL_COMPARISONS_PER_DAY", "2500");
       vi.stubEnv("GLOBAL_WEB_SEARCHES_PER_DAY", "500");

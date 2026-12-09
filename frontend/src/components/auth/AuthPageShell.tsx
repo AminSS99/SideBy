@@ -33,41 +33,34 @@ const AuthPageShell = ({
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline();
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
 
     tl.from(".auth-logo", {
-      y: -20,
-      opacity: 0,
-      duration: 0.8,
+      y: -14,
+      duration: 0.6,
       ease: "power3.out"
     })
     .from(".auth-badge", {
-      scale: 0.8,
-      opacity: 0,
-      duration: 0.6,
-      ease: "back.out(1.7)"
-    }, "-=0.5")
-    .from([".auth-title", ".auth-description", ".auth-operator"], {
-      y: 25,
-      opacity: 0,
-      stagger: 0.1,
-      duration: 0.8,
-      ease: "power3.out"
+      scale: 0.94,
+      duration: 0.45,
+      ease: "back.out(1.4)"
     }, "-=0.4")
-    .from(".auth-card", {
-      y: 30,
-      rotationX: 5,
-      transformPerspective: 1000,
-      opacity: 0,
-      duration: 1.2,
-      ease: "power4.out"
-    }, "-=0.8")
-    .from(".auth-footer-features", {
-      opacity: 0,
-      y: 10,
-      duration: 0.8,
+    .from([".auth-title", ".auth-description", ".auth-operator"], {
+      y: 16,
+      stagger: 0.08,
+      duration: 0.55,
       ease: "power3.out"
-    }, "-=0.6");
+    }, "-=0.3")
+    .from(".auth-card", {
+      y: 18,
+      duration: 0.7,
+      ease: "power4.out"
+    }, "-=0.5")
+    .from(".auth-footer-features", {
+      y: 8,
+      duration: 0.5,
+      ease: "power3.out"
+    }, "-=0.4");
   }, { scope: containerRef });
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -120,7 +113,7 @@ const AuthPageShell = ({
       <div className="relative z-10 mx-auto w-full max-w-6xl">
         <div className="mb-7 flex items-center justify-between lg:hidden">
           <Link to="/" className="auth-logo flex items-center gap-3">
-            <img src="/sideby.ico?v=20260728-real" alt="SideBy" className="h-9 w-9 rounded-xl object-contain" />
+            <img src="/sideby-mark.png" alt="SideBy" className="h-9 w-9 rounded-xl object-contain" />
             <span className="font-serif text-xl text-[#fdfbf7]">{brand.productName}</span>
           </Link>
           <Link to="/" aria-label={t("auth.backHome")} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/50">
@@ -142,7 +135,7 @@ const AuthPageShell = ({
                 className="auth-logo flex items-center gap-4 group self-start"
               >
                 <img
-                  src="/sideby.ico?v=20260728-real"
+                  src="/sideby-mark.png"
                   alt="SideBy"
                   className="h-11 w-11 rounded-xl object-contain shadow-lg transition-transform group-hover:scale-105"
                 />
@@ -157,7 +150,7 @@ const AuthPageShell = ({
               </Link>
 
               {/* Glowing Beta Pill Badge */}
-              <div className="auth-badge inline-flex items-center gap-2 self-start rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-300 shadow-[0_0_15px_-3px_rgba(249,115,22,0.15)]">
+              <div className="auth-badge inline-flex items-center gap-2 self-start rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-300 shadow-[0_0_15px_-3px_rgba(250,204,21,0.15)]">
                 <Sparkles className="h-3.5 w-3.5" />
                 {eyebrow}
               </div>
@@ -181,7 +174,7 @@ const AuthPageShell = ({
                 ))}
               </div>
             </div>
-            <a href={brand.url} className="relative z-10 text-[9px] font-bold uppercase tracking-[0.2em] text-white/25 transition-colors hover:text-orange-300">{brand.operatedByLine}</a>
+            <a href={brand.url} className="relative z-10 text-[9px] font-bold uppercase tracking-[0.2em] text-white/65 transition-colors hover:text-orange-300">{brand.operatedByLine}</a>
           </div>
 
           {/* Right auth-form column */}
@@ -193,7 +186,7 @@ const AuthPageShell = ({
               onMouseLeave={handleMouseLeave}
             >
               {/* Subtle colored border glow wrapper */}
-              <div className="pointer-events-none absolute -inset-px rounded-[28px] bg-gradient-to-br from-orange-500/35 via-rose-500/20 to-fuchsia-500/25 opacity-80 blur-[2px]" />
+              <div className="pointer-events-none absolute -inset-px rounded-[28px] bg-gradient-to-br from-orange-500/35 via-amber-500/20 to-fuchsia-500/25 opacity-80 blur-[2px]" />
 
               <div className="relative overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#09090b]/95 p-5 shadow-2xl backdrop-blur-xl sm:p-8 md:p-10">
                 {/* Soft inner glow top right */}
@@ -201,10 +194,10 @@ const AuthPageShell = ({
 
                 <div className="relative z-10 mb-7 lg:hidden">
                   <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/20 bg-orange-400/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-orange-300">
-                    <Sparkles className="h-3.5 w-3.5" /> {eyebrow}
+                    {eyebrow}
                   </div>
                   <h1 className="mt-5 font-serif text-3xl leading-tight tracking-tight text-[#fdfbf7] sm:text-4xl">{title}</h1>
-                  <p className="mt-3 text-sm leading-6 text-white/45">{description}</p>
+                  <p className="mt-3 text-sm leading-6 text-white/70">{description}</p>
                 </div>
 
                 <div className="relative z-10">
@@ -228,8 +221,8 @@ const AuthPageShell = ({
             <LanguageSwitcher variant="list" className="mx-auto mt-5 max-w-xs" />
 
             {/* trust/security badges below card */}
-            <div className="auth-footer-features mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[9px] font-medium uppercase tracking-wider text-white/30">
-              <div className="flex items-center gap-1.5 hover:text-white/40 transition-colors duration-200 cursor-default">
+            <div className="auth-footer-features mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[9px] font-medium uppercase tracking-wider text-white/70">
+              <div className="flex items-center gap-1.5 hover:text-white/90 transition-colors duration-200 cursor-default">
                 <BookOpenCheck className="h-3.5 w-3.5 stroke-[1.5]" />
                 <span>{t("auth.trust1")}</span>
               </div>

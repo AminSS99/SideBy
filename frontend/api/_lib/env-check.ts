@@ -43,6 +43,12 @@ export function checkEnvironment(): EnvCheck {
 
   const optional: Array<[string, boolean]> = [
     ["SENTRY_DSN", present(serverEnv.sentryDsn)],
+    ["SENTRY_AUTH_TOKEN", present(serverEnv.sentryAuthToken)],
+    ["SENTRY_ORG", present(serverEnv.sentryOrg)],
+    ["SENTRY_PROJECT", present(serverEnv.sentryProject)],
+    ["VITE_CLOUDFLARE_TURNSTILE_SITE_KEY", present(serverEnv.turnstileSiteKey)],
+    ["CLOUDFLARE_TURNSTILE_SECRET_KEY", present(serverEnv.turnstileSecretKey)],
+    ["RESEND_API_KEY", present(serverEnv.resendApiKey)],
     ["POSTHOG_KEY or VITE_POSTHOG_KEY", present(serverEnv.posthogKey)],
     ["BLOB_READ_WRITE_TOKEN", present(serverEnv.blobReadWriteToken)],
   ];

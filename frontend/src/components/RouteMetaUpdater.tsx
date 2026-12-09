@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { brand } from "@/config/brand";
+import { getDirectoryCategory } from "@/lib/comparisonDirectory";
 import { canonicalOrigin, publicPages } from "@/lib/public-page-seo";
 
 const setMeta = (
@@ -23,15 +25,37 @@ export function RouteMetaUpdater() {
   useEffect(() => {
     const canonicalPath = pathname.replace(/\/+$/, "") || "/";
     const isComparison = /^\/compare\/[^/]+$/.test(canonicalPath);
-    const metadata = (Object.prototype.hasOwnProperty.call(publicPages, canonicalPath) ? publicPages[canonicalPath] : undefined) ?? (isComparison
-      ? {
-          title: "Source-Backed Comparison | SideBy",
-          description:
-            "Review a public SideBy comparison with cited facts, scored criteria, and an auditable verdict.",
-        }
-      : undefined);
+    const isCollection = /^\/collections\/[^/]+$/.test(canonicalPath);
+    const exploreSlug = canonicalPath.startsWith("/explore/")
+      ? canonicalPath.slice("/explore/".length)
+      : undefined;
+    const exploreCategory = getDirectoryCategory(exploreSlug);
+    const knownStatic = Object.prototype.hasOwnProperty.call(publicPages, canonicalPath)
+      ? publicPages[canonicalPath]
+      : undefined;
+    const metadata =
+      knownStatic ??
+      (exploreCategory
+        ? {
+            title: `${exploreCategory.headline} | ${brand.productName}`,
+            description: exploreCategory.summary,
+          }
+        : isComparison
+          ? {
+              title: "Source-Backed Comparison | SideBy",
+              description:
+                "Review a public SideBy comparison with cited facts, scored criteria, and an auditable verdict.",
+            }
+          : isCollection
+            ? {
+                title: "Curated Comparison Collection | SideBy",
+                description:
+                  "Browse a public collection of source-backed SideBy comparisons, scored criteria, and cited evidence.",
+              }
+            : undefined);
     const isIndexable = Boolean(metadata);
     const canonicalUrl = `${canonicalOrigin}${isIndexable ? canonicalPath : "/"}`;
+    const ogType = isComparison || canonicalPath === "/blog" ? "article" : "website";
 
     document.title = metadata?.title ?? "SideBy";
     setMeta(
@@ -48,6 +72,8 @@ export function RouteMetaUpdater() {
         ? "index,follow,max-image-preview:large"
         : "noindex,nofollow,noarchive",
     );
+    setMeta('meta[property="og:type"]', "property", "og:type", ogType);
+    setMeta('meta[property="og:site_name"]', "property", "og:site_name", brand.productName);
     setMeta('meta[property="og:title"]', "property", "og:title", document.title);
     setMeta(
       'meta[property="og:description"]',
@@ -56,6 +82,7 @@ export function RouteMetaUpdater() {
       metadata?.description ?? "SideBy source-backed AI comparison workspace.",
     );
     setMeta('meta[property="og:url"]', "property", "og:url", canonicalUrl);
+    setMeta('meta[name="twitter:card"]', "name", "twitter:card", "summary");
     setMeta('meta[name="twitter:title"]', "name", "twitter:title", document.title);
     setMeta(
       'meta[name="twitter:description"]',

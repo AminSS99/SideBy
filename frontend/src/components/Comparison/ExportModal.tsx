@@ -138,7 +138,7 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
         <div className="mb-6 flex items-center justify-between">
           <div>
             <DialogTitle className="font-serif text-xl text-white">{t("exp.title")}</DialogTitle>
-            <DialogDescription className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/40">
+            <DialogDescription className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/60">
               {result.entities.a.name} vs {result.entities.b.name}
             </DialogDescription>
           </div>
@@ -227,13 +227,13 @@ const ExportOption = ({
             </span>
           )}
         </div>
-        <span className="text-xs text-white/55">{description}</span>
+        <span className="text-xs text-white/60">{description}</span>
       </div>
     </div>
     {completed || isDownloading ? (
       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
     ) : (
-      <TrailingIcon className="h-4 w-4 shrink-0 text-white/30 transition-colors group-hover:text-orange-400" />
+      <TrailingIcon className="h-4 w-4 shrink-0 text-white/60 transition-colors group-hover:text-orange-400" />
     )}
   </button>
 );

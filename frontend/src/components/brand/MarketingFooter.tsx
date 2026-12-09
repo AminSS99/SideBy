@@ -9,6 +9,7 @@ const footerGroups: { title: MessageKey; links: { label: MessageKey; to: string 
   {
     title: "footer.product",
     links: [
+      { label: "footer.explore", to: "/explore" },
       { label: "footer.features", to: "/features" },
       { label: "footer.changelog", to: "/changelog" },
       { label: "footer.pricing", to: "/pricing" },
@@ -47,7 +48,7 @@ export function MarketingFooter() {
           <div className="max-w-md">
             <Link to="/" aria-label={t("nav.homeAria")} className="inline-flex items-center gap-3 text-[#fffaf1]">
               <span className="relative h-9 w-9 shrink-0 overflow-hidden" aria-hidden="true">
-                <img src="/sideby.ico?v=20260728-real" alt="" className="absolute -left-[30px] -top-[25px] h-24 w-24 max-w-none object-contain" />
+                <img src="/sideby-mark.png" alt="" className="absolute -left-[30px] -top-[25px] h-24 w-24 max-w-none object-contain" />
               </span>
               <span className="font-serif text-2xl tracking-[-0.03em]">SideBy</span>
             </Link>
@@ -84,9 +85,9 @@ export function MarketingFooter() {
 
         <div className="flex flex-col items-center justify-between gap-5 py-7 text-xs text-white/60 sm:flex-row">
           <p>{t("footer.rights", { year: new Date().getFullYear() })}</p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <LanguageSwitcher variant="list" className="min-w-[13.5rem]" />
-            <BrandFooter className="border-0 bg-transparent px-0 pr-0 shadow-none" />
+            <BrandFooter className="w-full sm:w-auto" />
           </div>
         </div>
 

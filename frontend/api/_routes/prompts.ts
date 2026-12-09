@@ -24,7 +24,7 @@ const PromptBodySchema = z.object({
   description: z.string().trim().max(1000).optional(),
   systemPrompt: z.string().trim().min(1).max(12000),
   userPromptTemplate: z.string().trim().max(12000).optional(),
-  variablesSchema: z.record(z.unknown()).default({}),
+  variablesSchema: z.record(z.string(), z.unknown()).default({}),
   isDefault: z.boolean().default(false),
 });
 
@@ -166,7 +166,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to manage prompts.",
       },
       status,

@@ -31,9 +31,24 @@ describe('estimateCost', () => {
     expect(cost).toBeCloseTo(0.00135);
   });
 
-  it('returns 0 for an unknown model', () => {
-    const cost = estimateCost(1_000_000, 1_000_000, 'unknown-model');
+  it('recognizes vendor-prefixed model IDs instead of treating them as free', () => {
+    expect(estimateCost(1_000_000, 1_000_000, 'openai/gpt-4o-mini')).toBeCloseTo(0.75);
+  });
+
+  it('returns 0 for explicit :free tier models', () => {
+    const cost = estimateCost(1_000_000, 1_000_000, 'meta-llama/llama-3.3-70b-instruct:free');
     expect(cost).toBe(0);
+  });
+
+  it('applies a conservative frontier fallback rate for uncataloged paid models', () => {
+    const cost = estimateCost(1_000_000, 1_000_000, 'unknown-vendor/new-frontier-model');
+    expect(cost).toBeCloseTo(18.0);
+  });
+
+  it('prices newer cataloged models with or without OpenRouter vendor prefixes', () => {
+    expect(estimateCost(1_000_000, 1_000_000, 'google/gemini-2.5-flash')).toBeCloseTo(2.8);
+    expect(estimateCost(1_000_000, 1_000_000, 'anthropic/claude-sonnet-4')).toBeCloseTo(18.0);
+    expect(estimateCost(1_000_000, 1_000_000, 'gpt-4.1-mini')).toBeCloseTo(2.0);
   });
 
   it('calculates cost correctly when input tokens are zero but output tokens exist', () => {

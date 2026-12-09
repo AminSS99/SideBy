@@ -10,7 +10,7 @@ vi.mock("@/lib/safe-storage", async (importOriginal) => {
   return { ...actual, reloadPage: reloadSpy };
 });
 
-import { pwaUpdates, initServiceWorker, forceRegisterForTests, resetPwaUpdatesForTests } from "../register";
+import { PwaUpdateStore, pwaUpdates, initServiceWorker, forceRegisterForTests, resetPwaUpdatesForTests } from "../register";
 
 describe("service worker registration", () => {
   beforeEach(() => {
@@ -61,6 +61,90 @@ describe("service worker registration", () => {
       expect(reloadSpy).not.toHaveBeenCalled();
     } finally {
       errorSpy.mockRestore();
+    }
+  });
+});
+
+
+describe("update handoff", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    reloadSpy.mockClear();
+    vi.restoreAllMocks();
+  });
+
+  it("observes a controller handoff during activation without a timeout", async () => {
+    vi.useFakeTimers();
+    const serviceWorker = Object.assign(new EventTarget(), { controller: {} });
+    vi.stubGlobal("navigator", { serviceWorker });
+    const store = new PwaUpdateStore();
+    store.updateServiceWorker = vi.fn(async () => {
+      serviceWorker.controller = {};
+      serviceWorker.dispatchEvent(new Event("controllerchange"));
+    });
+    const applying = store.applyUpdate();
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      await vi.runAllTimersAsync();
+      await applying;
+    }
+  });
+
+  it("coalesces overlapping update and discard requests into one reload", async () => {
+    const store = new PwaUpdateStore();
+    let activate!: () => void;
+    const activation = new Promise<void>((resolve) => { activate = resolve; });
+    store.updateServiceWorker = vi.fn(() => activation);
+    const first = store.applyUpdate();
+    const second = store.forceApplyUpdate();
+    activate();
+    await Promise.all([first, second]);
+    expect(store.updateServiceWorker).toHaveBeenCalledTimes(1);
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the current page until a different worker controls it", async () => {
+    vi.useFakeTimers();
+    const serviceWorker = Object.assign(new EventTarget(), { controller: {} });
+    vi.stubGlobal("navigator", { serviceWorker });
+    const store = new PwaUpdateStore();
+    store.updateServiceWorker = vi.fn().mockResolvedValue(undefined);
+    const applying = store.applyUpdate();
+    serviceWorker.dispatchEvent(new Event("controllerchange"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reloadSpy).not.toHaveBeenCalled();
+    serviceWorker.controller = {};
+    serviceWorker.dispatchEvent(new Event("controllerchange"));
+    expect(await applying).toBe(true);
+    expect(reloadSpy).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cleans up the controller listener when activation fails, allowing retry", async () => {
+    vi.useFakeTimers();
+    const serviceWorker = Object.assign(new EventTarget(), { controller: {} });
+    const removeListener = vi.spyOn(serviceWorker, "removeEventListener");
+    vi.stubGlobal("navigator", { serviceWorker });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const store = new PwaUpdateStore();
+    store.updateServiceWorker = vi.fn().mockRejectedValueOnce(new Error("offline")).mockImplementationOnce(async () => {
+      serviceWorker.controller = {};
+      serviceWorker.dispatchEvent(new Event("controllerchange"));
+    });
+    expect(await store.applyUpdate()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(removeListener).toHaveBeenCalledWith("controllerchange", expect.any(Function));
+    const retry = store.applyUpdate();
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      await vi.runAllTimersAsync();
+      await retry;
     }
   });
 });

@@ -26,6 +26,7 @@ import { GlowCard } from "@/components/GlowCard";
 import { AnimatedCounter } from "@/components/kokonutui/animated-counter";
 import { BentoSpotlight } from "@/components/kokonutui/bento-spotlight";
 import { ShimmerText } from "@/components/kokonutui/shimmer-text";
+import { WeekAgenda } from "@/components/dashboard/WeekAgenda";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { CorbelRow, Land, RiseTitle } from "@/components/ui/corbel-motion";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
@@ -279,7 +280,7 @@ const DashboardHome = () => {
                   stat.value
                 )}
               </h2>
-              <p className="mt-2 truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+              <p className="mt-2 truncate text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
                 {stat.desc}
               </p>
             </GlowCard>
@@ -287,9 +288,10 @@ const DashboardHome = () => {
         ))}
       </div>
 
-      {/* Recent History */}
-      <Land i={4}>
-        <div className="rounded-[28px] border border-white/[0.08] bg-white/[0.03] p-5 sm:p-8">
+      {/* Recent History + Weekly Agenda */}
+      <div className="grid items-start gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]">
+        <Land i={4}>
+          <div className="rounded-[28px] border border-white/[0.08] bg-white/[0.03] p-5 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2a2a2a] pb-6">
             <div className="min-w-0">
               <h2 className="font-serif text-2xl text-[#fdfbf7]">{t("dash.recent")}</h2>
@@ -334,7 +336,7 @@ const DashboardHome = () => {
               </div>
 
               <div className="mb-8">
-                <p className="mb-4 text-[9px] font-bold uppercase tracking-[0.2em] text-[#fdfbf7]/45">
+                <p className="mb-4 text-[9px] font-bold uppercase tracking-[0.2em] text-[#fdfbf7]/60">
                   {t("dash.tryExample")}
                 </p>
                 <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2.5">
@@ -455,8 +457,12 @@ const DashboardHome = () => {
               })}
             </div>
           )}
-        </div>
-      </Land>
+          </div>
+        </Land>
+        <Land i={5} className="xl:sticky xl:top-6">
+          <WeekAgenda />
+        </Land>
+      </div>
     </div>
   );
 };

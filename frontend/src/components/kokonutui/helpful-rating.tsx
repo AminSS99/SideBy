@@ -38,8 +38,8 @@ interface Level {
 }
 
 const LEVELS: Level[] = [
-  { label: "Awful", color: "#f43f5e", mouth: -13, brow: 6, eye: 6 },
-  { label: "Meh", color: "#f97316", mouth: -6, brow: 3, eye: 6 },
+  { label: "Awful", color: "#f59e0b", mouth: -13, brow: 6, eye: 6 },
+  { label: "Meh", color: "#facc15", mouth: -6, brow: 3, eye: 6 },
   { label: "Okay", color: "#a1a1aa", mouth: 0, brow: 0, eye: 6 },
   { label: "Good", color: "#0ea5e9", mouth: 9, brow: 0, eye: 5.5 },
   { label: "Love it", color: "#10b981", mouth: 17, brow: 0, eye: 3 },

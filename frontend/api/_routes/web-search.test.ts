@@ -63,19 +63,32 @@ describe("POST /api/web-search", () => {
     expect(searchTavily).not.toHaveBeenCalled();
   });
 
-  it("blocks at cap with 503 + Retry-After, refunds user quota, and skips provider call", async () => {
+  it("blocks at the daily cap with 429 DAILY_LIMIT_REACHED + Retry-After, refunds user quota, and skips provider call", async () => {
     checkRouteLimit.mockResolvedValue({ allowed: true, limit: 2, remaining: 1, resetAt: Date.now() + 5000, window: "daily" });
     const resetAt = Date.now() + 3600 * 1000;
-    checkGlobalDailyBudget.mockResolvedValue({ allowed: false, resetAt });
+    checkGlobalDailyBudget.mockResolvedValue({ allowed: false, resetAt, reason: "daily_cap" });
+
+    const res = await call({ query: "neon pricing" });
+    expect(res.statusCode).toBe(429);
+    expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
+    expect(res.body).toEqual({
+      error: "SideBy has reached today's usage limit. Please try again tomorrow.",
+      code: "DAILY_LIMIT_REACHED",
+    });
+    expect(refundUsage).toHaveBeenCalledWith("user", "user_1", "webSearch");
+    expect(searchTavily).not.toHaveBeenCalled();
+  });
+
+  it("keeps 503 AT_CAPACITY when the global counter store is unavailable", async () => {
+    checkRouteLimit.mockResolvedValue({ allowed: true, limit: 2, remaining: 1, resetAt: Date.now() + 5000, window: "daily" });
+    checkGlobalDailyBudget.mockResolvedValue({ allowed: false, resetAt: Date.now() + 60_000, reason: "store_unavailable" });
 
     const res = await call({ query: "neon pricing" });
     expect(res.statusCode).toBe(503);
-    expect(Number(res.headers["Retry-After"])).toBeGreaterThan(0);
     expect(res.body).toEqual({
       error: "SideBy is at capacity right now. Please try again later.",
       code: "AT_CAPACITY",
     });
-    expect(refundUsage).toHaveBeenCalledWith("user", "user_1", "webSearch");
     expect(searchTavily).not.toHaveBeenCalled();
   });
 

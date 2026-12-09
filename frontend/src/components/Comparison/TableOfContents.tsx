@@ -54,7 +54,7 @@ export const TableOfContents = ({ result }: { result: ComparisonData }) => {
 
   return (
     <div className={cn(panelClass, "p-6 mb-6 hidden md:block")}>
-      <div className="flex items-center gap-2 mb-4 text-[#fdfbf7]/50">
+      <div className="flex items-center gap-2 mb-4 text-[#fdfbf7]/60">
         <List className="h-4 w-4" />
         <span className="text-[10px] font-bold uppercase tracking-widest">{t("res.toc.title")}</span>
       </div>

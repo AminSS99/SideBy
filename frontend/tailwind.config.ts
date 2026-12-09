@@ -1,3 +1,4 @@
+import colors from "tailwindcss/colors";
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
 import typography from "@tailwindcss/typography";
@@ -21,6 +22,9 @@ export default {
     },
     extend: {
       colors: {
+        // SideBy palette: black / gray / yellow. Legacy orange and fuchsia classes resolve here.
+        orange: colors.yellow,
+        fuchsia: colors.stone,
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

@@ -17,24 +17,13 @@ interface ComparisonHeaderProps {
   isPublic?: boolean;
   publishReasons?: string[];
   publishClassification?: string | null;
+  /** Rendered between the executive verdict and the option cards. */
+  children?: React.ReactNode;
 }
 
-const SplitTextChars = ({ text, className }: { text: string; className?: string }) => {
-  return (
-    <span className={className} aria-label={text}>
-      {text.split("").map((char, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="char inline-block"
-          style={{ whiteSpace: char === " " ? "pre" : "normal" }}
-        >
-          {char}
-        </span>
-      ))}
-    </span>
-  );
-};
+const SplitTextChars = ({ text, className }: { text: string; className?: string }) => (
+  <span className={className}>{text}</span>
+);
 
 const fallbackSlug = (a: string, b: string) =>
   `${a}-vs-${b}`
@@ -70,6 +59,7 @@ export const ComparisonHeader = ({
   isPublic = false,
   publishReasons,
   publishClassification,
+  children,
 }: ComparisonHeaderProps) => {
   const { t, lang } = useI18n();
   const container = useRef<HTMLDivElement>(null);
@@ -80,64 +70,13 @@ export const ComparisonHeader = ({
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-
-      tl.from(".ch-top-item", {
-        y: -14,
-        opacity: 0,
-        stagger: 0.08,
-        duration: 0.65,
-        ease: "power3.out",
+      // Keep names and evidence readable while the report becomes interactive.
+      gsap.from(".ch-top-item, .ch-card", {
+        y: 6,
+        duration: 0.22,
+        ease: "power2.out",
+        clearProps: "transform",
       });
-
-    tl.from(".ch-entity-a .char", {
-      y: 100,
-      opacity: 0,
-      rotationX: -90,
-      stagger: 0.02,
-      duration: 0.85,
-      ease: "power4.out",
-    }, "-=0.6");
-    
-    tl.from(".ch-vs", {
-      scale: 0,
-      opacity: 0,
-      rotation: -20,
-      duration: 0.7,
-      ease: "elastic.out(1.2, 0.5)",
-    }, "-=0.8");
-
-    tl.from(".ch-entity-b .char", {
-      y: -100,
-      opacity: 0,
-      rotationX: 90,
-      stagger: 0.02,
-      duration: 0.85,
-      ease: "power4.out",
-    }, "-=0.9");
-
-    tl.from(".ch-verdict-line", {
-      scaleY: 0,
-      transformOrigin: "top",
-      duration: 0.7,
-      ease: "expo.inOut",
-    }, "-=0.5");
-
-    tl.from(".ch-verdict-content", {
-      opacity: 0,
-      x: -30,
-      duration: 0.7,
-      ease: "power3.out",
-    }, "-=0.5");
-
-    tl.from(".ch-card", {
-      y: 60,
-      opacity: 0,
-      scale: 0.95,
-      stagger: 0.2,
-      duration: 0.8,
-      ease: "expo.out",
-      }, "-=0.8");
     });
 
     return () => mm.revert();
@@ -147,14 +86,14 @@ export const ComparisonHeader = ({
     <div ref={container} className="relative break-inside-avoid">
       <div className="mb-6 flex flex-col justify-between gap-4 border-b border-white/[0.08] pb-5 sm:mb-10 sm:flex-row sm:flex-wrap sm:items-center sm:pb-6">
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-          <span className="ch-top-item flex items-center gap-2 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+          <span className="ch-top-item flex items-center gap-2 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
             </span>
             {result.provenance === "illustrative" ? t("res.illustrative") : formatUpdatedAt(result.updatedAt, lang, t)}
           </span>
-          <span className="ch-top-item text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/50">
+          <span className="ch-top-item text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {t(result.provenance === "illustrative" ? "res.refSourcesCount" : "res.sourcesCount", { count: result.sources.length })}
           </span>
           {result.taxonomy && (
@@ -163,13 +102,21 @@ export const ComparisonHeader = ({
               {result.taxonomy.label}
             </span>
           )}
+          {(result.taxonomy?.comparisonMode === "scope" || result.taxonomy?.category === "website") && (
+            <span
+              title={t("res.scopeModeHint")}
+              className="ch-top-item inline-flex items-center gap-1.5 rounded-sm border border-cyan-400/20 bg-cyan-400/10 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-cyan-200"
+            >
+              {t("res.scopeMode")}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2 sm:gap-3 print-hidden">
           <button
             type="button"
             onClick={() => setExportOpen(true)}
             aria-label={t("res.exportAria")}
-            className="ch-top-item flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-4 text-[10px] font-bold uppercase tracking-wider text-white/70 transition-colors hover:border-orange-300/20 hover:text-orange-300"
+            className="ch-top-item scroll-mt-36 flex min-h-11 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-4 text-[10px] font-bold uppercase tracking-wider text-white/70 transition-colors hover:border-orange-300/20 hover:text-orange-300"
             title={t("res.exportTitle")}
           >
             <Download className="h-3 w-3" />
@@ -216,8 +163,8 @@ export const ComparisonHeader = ({
         </h2>
       </div>
 
-      <div className="relative mb-10 overflow-hidden rounded-2xl border border-orange-300/15 bg-[radial-gradient(circle_at_10%_0%,rgba(249,115,22,.12),transparent_42%),rgba(255,255,255,.025)] p-5 break-inside-avoid sm:mb-14 sm:p-7">
-        <div className="ch-verdict-line absolute bottom-0 left-0 top-0 w-1 bg-gradient-to-b from-orange-400 via-rose-500 to-fuchsia-500" />
+      <div className="relative mb-10 overflow-hidden rounded-2xl border border-orange-300/15 bg-[radial-gradient(circle_at_10%_0%,rgba(250,204,21,.12),transparent_42%),rgba(255,255,255,.025)] p-5 break-inside-avoid sm:mb-14 sm:p-7">
+        <div className="ch-verdict-line absolute bottom-0 left-0 top-0 w-1 bg-gradient-to-b from-orange-400 via-amber-500 to-fuchsia-500" />
         
         <div className="ch-verdict-content">
           <p className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-300">
@@ -229,6 +176,8 @@ export const ComparisonHeader = ({
           </p>
         </div>
       </div>
+
+      {children && <div className="mb-8 sm:mb-10">{children}</div>}
 
       {result.taxonomy?.disclaimer && (
         <div className="mb-8 flex gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm leading-relaxed text-amber-100/80 sm:mb-10">

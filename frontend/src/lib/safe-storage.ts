@@ -49,11 +49,12 @@ export function reloadPage(): void {
  * Resolves once a *different* service worker takes control of this page
  * (the handoff workbox performs after skipWaiting + activate + claim), or
  * rejects after timeoutMs. Resolves immediately where service workers are
- * unsupported so unit tests and non-PWA contexts never hang here.
+ * unsupported so unit tests and non-PWA contexts never hang here. An aborted
+ * activation cancels the wait and releases the listener and timeout.
  */
-export function waitForNewController(timeoutMs: number): Promise<void> {
+export function waitForNewController(timeoutMs: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (signal?.aborted || typeof window === "undefined" || !("serviceWorker" in navigator)) {
       resolve();
       return;
     }
@@ -69,10 +70,16 @@ export function waitForNewController(timeoutMs: number): Promise<void> {
         resolve();
       }
     };
+    const onAbort = () => {
+      cleanup();
+      resolve();
+    };
     const cleanup = () => {
       window.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       navigator.serviceWorker.removeEventListener("controllerchange", onChange);
     };
     navigator.serviceWorker.addEventListener("controllerchange", onChange);
+    signal?.addEventListener("abort", onAbort, { once: true });
   });
 }

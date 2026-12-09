@@ -12,6 +12,8 @@ import {
 
 const COMPARISON_ID = "cmp_e2e_001";
 
+test.use({ serviceWorkers: "block" });
+
 test("export dialog stays in the viewport and supports keyboard dismissal", async ({ page }) => {
   await setupComparison(page);
   await page.goto(`/app/comparisons/${COMPARISON_ID}`);
@@ -93,6 +95,10 @@ async function startComparison(page: import("@playwright/test").Page, query: str
 }
 
 test.describe("SideBy Authenticated Comparison Flow", () => {
+  // Once the production service worker controls the page it performs /api
+  // fetches itself, and those bypass page.route mocks (racy on mobile).
+  test.use({ serviceWorkers: "block" });
+
   test("creates a comparison and renders the completed result workbench", async ({ page }) => {
     let createCalls = 0;
     await seedTestAuth(page);
@@ -160,6 +166,8 @@ test.describe("SideBy Authenticated Comparison Flow", () => {
   });
 
   test("completed comparison opens the export modal", async ({ page }) => {
+    // Same heavy workbench page as above; allow headroom under CI load.
+    test.slow();
     await setupComparison(page);
     await page.goto("/app/comparisons");
     await startComparison(page, "Supabase vs Firebase");
@@ -172,6 +180,8 @@ test.describe("SideBy Authenticated Comparison Flow", () => {
   });
 
   test("partial create response still opens the comparison workbench", async ({ page }) => {
+    // Same heavy workbench page as above; allow headroom under CI load.
+    test.slow();
     await seedTestAuth(page);
     await page.route("**/api/comparisons/validate", (route) =>
       route.fulfill({

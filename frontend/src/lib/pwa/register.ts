@@ -67,9 +67,42 @@ function getSessionStorage(): Storage | null {
   }
 }
 
+type ServiceWorkerNavigator = { serviceWorker?: { register?: unknown } };
+
+/**
+ * True when navigator.serviceWorker.register is the browser's own function.
+ * Extensions, privacy tools, and headless automation sometimes replace it
+ * with a script wrapper that rejects ("Rejected", SIDEBY-D) or resolves
+ * without a registration (workbox then reads `.waiting` of undefined,
+ * SIDEBY-A). Those environments can never run our worker, so we skip them.
+ */
+export function hasNativeServiceWorkerRegister(nav: ServiceWorkerNavigator | undefined = typeof navigator === "undefined" ? undefined : navigator): boolean {
+  const register = nav?.serviceWorker?.register;
+  if (typeof register !== "function") return false;
+  try {
+    return /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(register));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Registration failures caused by the environment rather than our worker:
+ * a non-native register() replacement, its bare "Rejected" error, or the
+ * TypeError workbox throws when register() resolved with no registration.
+ */
+export function shouldReportRegistrationError(error: unknown, nav?: ServiceWorkerNavigator): boolean {
+  if (!hasNativeServiceWorkerRegister(nav)) return false;
+  const message = error instanceof Error ? error.message : String(error);
+  if (/^Rejected$/i.test(message.trim())) return false;
+  if (error instanceof TypeError && /reading 'waiting'|\.waiting\b/.test(message)) return false;
+  return true;
+}
+
 function reportRegistrationError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   console.warn("Service worker registration failed; continuing without offline support:", message);
+  if (!shouldReportRegistrationError(error)) return;
   // Observable through the existing error-tracking path without PII.
   import("@sentry/react")
     .then((Sentry) => {
@@ -181,6 +214,7 @@ export class PwaUpdateStore {
   updateServiceWorker: ((reloadPage?: boolean) => Promise<void>) | null = null;
   private dirtyCheckers = new Set<() => boolean>();
   private draftSavers = new Set<DraftSaver>();
+  private updateInFlight: Promise<boolean> | null = null;
 
   onNeedRefresh(listener: PwaListener): () => void {
     this.needRefreshListeners.add(listener);
@@ -408,20 +442,33 @@ export class PwaUpdateStore {
    * controller handoff first keeps the update deterministic; on timeout the
    * reload still proceeds so the UI is never stuck on a spinner.
    */
-  private async activateAndReload(): Promise<boolean> {
+  private activateAndReload(): Promise<boolean> {
+    if (this.updateInFlight) return this.updateInFlight;
+    this.updateInFlight = this.performUpdate().finally(() => {
+      this.updateInFlight = null;
+    });
+    return this.updateInFlight;
+  }
+
+  private async performUpdate(): Promise<boolean> {
+    // Subscribe before posting SKIP_WAITING: a fast worker may take control
+    // before the activation promise resolves. Abort removes this listener
+    // and its timer if activation fails, so a later retry starts cleanly.
+    const handoff = new AbortController();
+    const controllerReady = waitForNewController(30_000, handoff.signal).catch((error: unknown) => {
+      console.warn("Update handoff timed out; reloading anyway.", error);
+    });
     try {
       await this.updateServiceWorker!(true);
+      await controllerReady;
+      reloadPage();
+      return true;
     } catch (error) {
       console.error("Failed to apply service worker update:", error);
       return false;
+    } finally {
+      handoff.abort();
     }
-    try {
-      await waitForNewController(30_000);
-    } catch (error) {
-      console.warn("Update handoff timed out; reloading anyway.", error);
-    }
-    reloadPage();
-    return true;
   }
 
   /**
@@ -430,6 +477,7 @@ export class PwaUpdateStore {
    * explicit discard instead of silently losing work.
    */
   async applyUpdate(): Promise<boolean> {
+    if (this.updateInFlight) return this.updateInFlight;
     const saveResult = this.saveAllDrafts();
     if (!saveResult.ok && this.isDirty()) {
       console.warn("Update deferred: draft preservation failed.", saveResult.failed);
@@ -477,6 +525,12 @@ if (typeof window !== "undefined") {
 export async function initServiceWorker(): Promise<void> {
   if (typeof window === "undefined" || !import.meta.env.PROD) return;
   if (!("serviceWorker" in navigator)) return;
+  // A replaced register() cannot install our worker; registering through it
+  // only produced environment errors (SIDEBY-A, SIDEBY-D). Run without offline support.
+  if (!hasNativeServiceWorkerRegister()) {
+    console.warn("Service worker registration skipped: navigator.serviceWorker.register is not the browser's own.");
+    return;
+  }
 
   try {
     pwaUpdates.updateServiceWorker = registerSW({

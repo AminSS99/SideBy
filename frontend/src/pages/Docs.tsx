@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -16,6 +16,10 @@ import {
 } from "@/components/icons";
 import { MarketingFooter } from "@/components/brand/MarketingFooter";
 import { MarketingNav } from "@/components/brand/MarketingNav";
+import { BranchedMenu, type BranchedMenuItem } from "@/components/reactbits/branched-menu";
+import { SpringCheck } from "@/components/reactbits/spring-check";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { brand } from "@/config/brand";
 import { usePageTitle } from "@/hooks/usePageTitle";
 
 type DocArticle = {
@@ -129,6 +133,28 @@ const categoryMeta = {
 
 const categories = Object.keys(categoryMeta) as DocArticle["category"][];
 
+const firstRunSteps = ["Describe the decision", "Review the dimensions", "Check cited evidence"] as const;
+const FIRST_RUN_KEY = "sideby:docs:first-run";
+
+const readFirstRun = (): boolean[] => {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(FIRST_RUN_KEY) ?? "[]");
+    return firstRunSteps.map((_, index) => Array.isArray(stored) && stored[index] === true);
+  } catch {
+    return firstRunSteps.map(() => false);
+  }
+};
+
+const menuItems: BranchedMenuItem[] = categories.map((name) => {
+  const Icon = categoryMeta[name].icon;
+  return {
+    label: name,
+    children: articles
+      .filter((article) => article.category === name)
+      .map((article) => ({ value: article.id, label: article.title, icon: <Icon className="h-3.5 w-3.5" /> })),
+  };
+});
+
 const processedArticles = articles.map((article) => ({
   ...article,
   searchString: [article.title, article.summary, article.category, ...article.steps]
@@ -142,6 +168,39 @@ const Docs = () => {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<DocArticle["category"] | "All">("All");
   const [openArticle, setOpenArticle] = useState<string>("first-comparison");
+  const [openSections, setOpenSections] = useState<number[]>([0]);
+  const [firstRun, setFirstRun] = useState<boolean[]>(readFirstRun);
+
+  // Keep the section holding the open article unfolded in the outline.
+  useEffect(() => {
+    const article = articles.find((item) => item.id === openArticle);
+    if (!article) return;
+    const section = categories.indexOf(article.category);
+    setOpenSections((prev) => (prev.includes(section) ? prev : [...prev, section]));
+  }, [openArticle]);
+
+  const toggleFirstRun = (index: number, done: boolean) => {
+    setFirstRun((prev) => {
+      const next = prev.map((value, i) => (i === index ? done : value));
+      try {
+        window.localStorage.setItem(FIRST_RUN_KEY, JSON.stringify(next));
+      } catch {
+        // Storage can be unavailable (private mode); the checklist still works for this visit.
+      }
+      return next;
+    });
+  };
+
+  const jumpToArticle = (id: string) => {
+    // The outline lists every article, so drop filters that would hide the target.
+    setQuery("");
+    setCategory("All");
+    setOpenArticle(id);
+    requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`doc-${id}`)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
+  };
 
   const filteredArticles = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -169,9 +228,46 @@ const Docs = () => {
     { scope: pageRef },
   );
 
+  const docsSchema = useMemo(
+    () => ({
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": `${brand.url}/docs`,
+          url: `${brand.url}/docs`,
+          name: "Documentation & Field Guide | SideBy",
+          description:
+            "Practical answers for researching, checking evidence, organizing work, and understanding your SideBy account.",
+          isPartOf: { "@id": `${brand.url}/#website` },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${brand.url}/` },
+            { "@type": "ListItem", position: 2, name: "Docs", item: `${brand.url}/docs` },
+          ],
+        },
+        {
+          "@type": "FAQPage",
+          mainEntity: articles.map((article) => ({
+            "@type": "Question",
+            name: article.title,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `${article.summary} ${article.steps.join(" ")}`,
+            },
+          })),
+        },
+      ],
+    }),
+    [],
+  );
+
   return (
-    <div ref={pageRef} className="min-h-screen overflow-hidden bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(249,115,22,0.18),transparent_36%),linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:auto,52px_52px,52px_52px]" />
+    <div ref={pageRef} className="min-h-screen overflow-x-clip bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
+      <JsonLd id="jsonld-docs" data={docsSchema} />
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(250,204,21,0.18),transparent_36%),linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:auto,52px_52px,52px_52px]" />
       <MarketingNav />
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16 lg:px-8">
@@ -181,7 +277,7 @@ const Docs = () => {
               <BookOpen className="h-3.5 w-3.5" /> SideBy field guide
             </div>
             <h1 className="max-w-3xl font-serif text-[2.65rem] leading-[0.98] tracking-[-0.04em] text-white sm:text-6xl lg:text-7xl">
-              Get from question to <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-rose-200 bg-clip-text text-transparent">confident decision.</span>
+              Get from question to <span className="bg-gradient-to-r from-orange-200 via-amber-100 to-amber-200 bg-clip-text text-transparent">confident decision.</span>
             </h1>
           </div>
           <div className="mt-6 lg:mt-0">
@@ -224,17 +320,48 @@ const Docs = () => {
         </section>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[0.72fr_1.8fr] lg:items-start">
-          <aside className="docs-reveal rounded-2xl border border-white/10 bg-white/[0.025] p-5 lg:sticky lg:top-24">
+          <aside className="docs-reveal rounded-2xl border border-white/10 bg-white/[0.025] p-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:thin]">
+            <div className="hidden lg:block">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/35">On this page</p>
+              <BranchedMenu
+                aria-label="Documentation outline"
+                items={menuItems}
+                open={openSections}
+                active={openArticle}
+                onToggle={(index, isOpen) =>
+                  setOpenSections((prev) => (isOpen ? [...prev, index] : prev.filter((item) => item !== index)))
+                }
+                onSelect={(value) => jumpToArticle(value)}
+                color="#fdfbf7"
+                accentColor="#fdba74"
+                lineColor="#34302b"
+                width={300}
+                rowHeight={34}
+                fontSize={13}
+                className="mt-3"
+              />
+              <div className="my-6 h-px bg-white/10" />
+            </div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/35">Start here</p>
             <h2 className="mt-3 font-serif text-2xl text-white">A five-minute first run</h2>
-            <ol className="mt-5 space-y-4">
-              {["Describe the decision", "Review the dimensions", "Check cited evidence"].map((step, index) => (
-                <li key={step} className="flex gap-3 text-sm leading-6 text-white/60">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-orange-300/20 bg-orange-400/10 text-xs font-bold text-orange-200">{index + 1}</span>
-                  {step}
+            <ul className="mt-4 space-y-1" aria-label="First run checklist">
+              {firstRunSteps.map((step, index) => (
+                <li key={step}>
+                  <SpringCheck
+                    label={step}
+                    checked={firstRun[index]}
+                    onChange={(done) => toggleFirstRun(index, done)}
+                    color="#fdfbf7"
+                    fillColor="#fde047"
+                    checkColor="#060504"
+                    boxSize={22}
+                    boxRadius={7}
+                    fontSize={14}
+                    doneOpacity={0.45}
+                  />
                 </li>
               ))}
-            </ol>
+            </ul>
             <div className="mt-6 rounded-xl border border-emerald-300/15 bg-emerald-400/[0.06] p-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-emerald-100"><Gauge className="h-4 w-4" /> Research is a process</div>
               <p className="mt-2 text-xs leading-5 text-white/45">Treat scores as a map. The citations are where you verify the terrain.</p>
@@ -261,7 +388,7 @@ const Docs = () => {
                   const meta = categoryMeta[article.category];
                   const Icon = meta.icon;
                   return (
-                    <article key={article.id} className={`overflow-hidden rounded-2xl border transition ${isOpen ? "border-orange-300/25 bg-white/[0.055]" : "border-white/10 bg-white/[0.025] hover:border-white/20"}`}>
+                    <article key={article.id} id={`doc-${article.id}`} className={`scroll-mt-40 overflow-hidden rounded-2xl border transition ${isOpen ? "border-orange-300/25 bg-white/[0.055]" : "border-white/10 bg-white/[0.025] hover:border-white/20"}`}>
                       <button
                         type="button"
                         onClick={() => setOpenArticle(isOpen ? "" : article.id)}

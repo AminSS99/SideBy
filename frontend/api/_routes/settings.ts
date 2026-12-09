@@ -19,10 +19,10 @@ export const config = {
 
 const SettingsBodySchema = z.object({
   workspaceId: z.string().uuid().optional(),
-  preferences: z.record(z.unknown()).optional(),
-  notificationPrefs: z.record(z.unknown()).optional(),
+  preferences: z.record(z.string(), z.unknown()).optional(),
+  notificationPrefs: z.record(z.string(), z.unknown()).optional(),
   defaultAiModel: z.string().trim().max(120).nullable().optional(),
-  branding: z.record(z.unknown()).optional(),
+  branding: z.record(z.string(), z.unknown()).optional(),
   defaultDimensions: z.array(z.unknown()).max(50).optional(),
   defaultVisibility: z.enum(["private", "team", "public"]).optional(),
   sharedKnowledgeBase: z.boolean().optional(),
@@ -138,7 +138,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to save settings.",
       },
       status,

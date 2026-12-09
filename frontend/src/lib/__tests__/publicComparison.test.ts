@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { projectPublicResult, PUBLIC_PROJECTION_VERSION } from "@/lib/publicComparison";
+import { benchmarkTestNames, benchmarkTestSnapshot } from "./benchmark-fixtures";
 
 const baseResult = {
   query: "Supabase vs Firebase",
@@ -71,6 +72,13 @@ const baseResult = {
 };
 
 describe("public projection contract", () => {
+  it("publishes validated measurements while dropping arbitrary stored fields and status prose", () => {
+    const input = { ...baseResult, entities: benchmarkTestNames, benchmarks: { ...benchmarkTestSnapshot, secret: "private", warnings: ["private internal note"], providers: benchmarkTestSnapshot.providers.map(provider => ({ ...provider, reason: "private status note" })) } };
+    const output = projectPublicResult(input)!;
+    expect(output.benchmarks?.comparableMetrics).toHaveLength(2);
+    expect(JSON.stringify(output.benchmarks)).not.toContain("private");
+    expect(output.benchmarks?.providers.every(provider => provider.reason === null)).toBe(true);
+  });
   it("exposes the versioned contract id", () => {
     expect(PUBLIC_PROJECTION_VERSION).toBe("public-projection/v2");
   });

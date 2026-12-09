@@ -6,6 +6,7 @@ import { eq, and, desc } from "drizzle-orm";
 import { createDbClient } from "../../../../src/db/index.js";
 import { comparisons } from "../../../../src/db/schema.js";
 import { sendJson, loadPublishEvidence } from "../../../_lib/sideby.js";
+import { canAccessWorkspace } from "../../../_lib/db-auth.js";
 import {
   assessPublishEligibility,
   isRetrievableCitation,
@@ -186,6 +187,8 @@ export default async function handler(
         progress: 100,
         activeStep: null,
         query: d.query,
+        createdAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : undefined,
+        updatedAt: d.updatedAt instanceof Date ? d.updatedAt.toISOString() : undefined,
         result,
         error: null,
       });
@@ -214,12 +217,20 @@ export default async function handler(
     }
 
     const d = privateRows[0];
+    if (d.workspaceId && !(await canAccessWorkspace(db, auth.userId, d.workspaceId))) {
+      return sendJson(response, { error: "Comparison not found." }, 404);
+    }
+
     const result = {
       ...(d.result as Record<string, unknown>),
       slug: d.slug,
       taxonomy: (d.result as { taxonomy?: unknown }).taxonomy ||
         summarizeComparisonTaxonomy(analyzeComparisonQuery(d.query)),
     };
+    response.setHeader(
+      "Cache-Control",
+      "private, no-store, max-age=0, must-revalidate",
+    );
     return sendJson(response, {
       id: d.id,
       isPublic: false,
@@ -227,6 +238,8 @@ export default async function handler(
       progress: d.progress,
       activeStep: d.activeStep,
       query: d.query,
+      createdAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : undefined,
+      updatedAt: d.updatedAt instanceof Date ? d.updatedAt.toISOString() : undefined,
       result,
       error: d.errorMessage,
     });

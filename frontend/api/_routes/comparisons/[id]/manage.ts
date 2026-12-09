@@ -108,7 +108,8 @@ export default async function handler(
 
     if (action === "retry") {
       // Retry failed comparison (with rate limit)
-      return withRateLimit(request, response, "refresh", async () => {
+      // Awaited so rejections reach the catch below, not the catch-all (500 + Sentry).
+      return await withRateLimit(request, response, "refresh", async () => {
         const db = createDbClient();
         const rows = await db
           .select({ clerkUserId: comparisons.clerkUserId, query: comparisons.query, status: comparisons.status })
@@ -180,7 +181,7 @@ export default async function handler(
       response,
       {
         error: error instanceof z.ZodError
-          ? error.errors[0]?.message || "Invalid request body."
+          ? error.issues[0]?.message || "Invalid request body."
           : error instanceof Error ? error.message : "Unable to manage comparison.",
       },
       status,

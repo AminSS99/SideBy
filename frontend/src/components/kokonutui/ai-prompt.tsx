@@ -104,7 +104,7 @@ export function AiPrompt({
         <div
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute -inset-px rounded-sm bg-gradient-to-r from-orange-500/25 via-amber-400/15 to-rose-500/25 opacity-0 blur-md transition-opacity duration-300",
+            "pointer-events-none absolute -inset-px rounded-sm bg-gradient-to-r from-orange-500/25 via-amber-400/15 to-amber-500/25 opacity-0 blur-md transition-opacity duration-300",
             isFocused && !isBlocked && "opacity-100"
           )}
         />

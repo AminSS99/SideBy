@@ -1,3 +1,4 @@
+import { isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import React, { useMemo, useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { researchSteps } from "@/lib/comparisonUtils";
 import { captureEvent } from "@/lib/posthog";
+import { notifyResearchStarted } from "@/lib/background-research";
 import { LANGS, useI18n } from "@/i18n";
 import { useResultTranslation } from "@/hooks/useResultTranslation";
 import HelpfulRating from "@/components/kokonutui/helpful-rating";
@@ -51,10 +53,17 @@ import {
   StickyDecisionBar,
   TeamNotesPanel,
 } from "@/components/Comparison/ComparisonEngine";
+import { VerdictReveal } from "@/components/Comparison/VerdictReveal";
 import { SafePanel } from "@/components/SafePanel";
 import { isAdaptiveCanvasEnabled, hasAdaptiveCanvasPreviewOptIn } from "@/lib/featureFlags";
 import { AdaptiveDecisionCanvas } from "@/components/AdaptiveCanvas/AdaptiveDecisionCanvas";
-import { Sparkles } from "@/components/icons";
+import { FileText, Sparkles } from "@/components/icons";
+import { ResearchStudio } from "@/components/Studio/ResearchStudio";
+import { AiBenchmarkPanel } from "@/components/Studio/AiBenchmarkPanel";
+import { TeamDecisionPanel } from "@/components/Studio/TeamDecisionPanel";
+import { PriceAlertPanel } from "@/components/Studio/PriceAlertPanel";
+import { RelatedComparisonsPanel } from "@/components/Studio/RelatedComparisonsPanel";
+import { AddToCollectionButton } from "@/components/Studio/AddToCollectionButton";
 
 type ComparisonJob = {
   id: string;
@@ -96,6 +105,8 @@ const ComparisonDetailPage = () => {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [desktopChatHost, setDesktopChatHost] = useState<HTMLDivElement | null>(null);
   const [isChangingVisibility, setIsChangingVisibility] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
   const [isVersionsOpen, setIsVersionsOpen] = useState(false);
@@ -192,6 +203,10 @@ const ComparisonDetailPage = () => {
   const result = viewedHistoricalResult || (job?.status === "completed" ? translation.displayed : job?.result);
   const isFirstFlow = searchParams.get("first") === "1" || isStoredFirstComparison(user?.id, id);
   const showCompletionBridge = Boolean(isFirstFlow && job?.status === "completed" && result);
+  // Played in full only when the user watched this run finish, not when reopening an old result.
+  const sawRunningRef = useRef(false);
+  if (job?.status === "running") sawRunningRef.current = true;
+  const watchedRunFinish = sawRunningRef.current;
 
   useEffect(() => {
     if (!showCompletionBridge || !id) return;
@@ -232,6 +247,7 @@ const ComparisonDetailPage = () => {
 
     for (const category of result.categories) {
       for (const fact of category.facts) {
+        if (isMissingEvidenceStatement(fact.value)) continue;
         const enhancedFact = { ...fact, category: category.name };
         if (fact.entity === "a") {
           a.push(enhancedFact);
@@ -259,6 +275,7 @@ const ComparisonDetailPage = () => {
       }
       await comparisonQuery.refetch();
       captureEvent("comparison_refresh_succeeded", { comparison_id: id });
+      notifyResearchStarted();
       toast.success(t("det.toast.refreshed"), {
         description: t("det.toast.refreshedBody"),
       });
@@ -291,6 +308,7 @@ const ComparisonDetailPage = () => {
       }
       await comparisonQuery.refetch();
       captureEvent("comparison_retry_succeeded", { comparison_id: id });
+      notifyResearchStarted();
       toast.success(t("det.toast.restarted"), {
         description: t("det.toast.restartedBody"),
       });
@@ -376,15 +394,15 @@ const ComparisonDetailPage = () => {
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
+      const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
       const actions = gsap.utils.toArray(".wb-actions");
       const grid = gsap.utils.toArray(".wb-grid");
-      tl.from(".wb-header", { y: -20, opacity: 0, duration: 0.7, ease: "power3.out" });
+      tl.from(".wb-header", { y: -10, duration: 0.35, ease: "power3.out" });
       if (actions.length) {
-        tl.from(actions, { x: 20, opacity: 0, duration: 0.7, ease: "power3.out" }, "-=0.55");
+        tl.from(actions, { x: 10, duration: 0.35, ease: "power3.out" }, "-=0.25");
       }
       if (grid.length) {
-        tl.from(grid, { y: 36, opacity: 0, duration: 0.9, ease: "expo.out" }, "-=0.4");
+        tl.from(grid, { y: 12, duration: 0.4, ease: "expo.out" }, "-=0.25");
       }
     });
 
@@ -450,6 +468,8 @@ const ComparisonDetailPage = () => {
           />
         </div>
 
+        {!isDesktop && <button id="follow-up-trigger" type="button" aria-haspopup="dialog" aria-expanded={chatOpen} onClick={() => setChatOpen(true)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-orange-400/30 bg-orange-500/10 px-4 py-3 text-sm font-medium text-orange-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400"><Sparkles className="h-4 w-4" />{t("fu.open")}</button>}
+
         {/* Desktop Grid Layout — mounted exclusively at >= 1024px to prevent duplicate API calls and #id collisions */}
         {isDesktop ? (
         <div className="grid grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_400px] gap-6 xl:gap-8 items-start wb-grid">
@@ -461,13 +481,21 @@ const ComparisonDetailPage = () => {
               isPublic={job?.visibility === "public"}
               publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
               publishClassification={job?.publishEligibility?.classification ?? undefined}
-            />
+            >
+              <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
+            </ComparisonHeader>
+            <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
+              <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+            </SafePanel>
             <DecisionIntelligencePanel
               result={resultData}
               activity={activityData}
               comparisonId={job!.id}
             />
             <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
+            <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
+              <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+            </SafePanel>
             <SafePanel panelName="Score chart" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
               <RadarChartPanel result={resultData} />
             </SafePanel>
@@ -493,6 +521,7 @@ const ComparisonDetailPage = () => {
           </div>
           
           <aside className="min-w-0 space-y-6 sticky top-28 self-start pb-8 h-[calc(100vh-8rem)] overflow-y-auto no-scrollbar">
+            <div ref={setDesktopChatHost} />
             <TableOfContents result={resultData} />
             <VerdictPanel result={resultData} />
             <DecisionReceiptPanel
@@ -508,15 +537,25 @@ const ComparisonDetailPage = () => {
             <SafePanel panelName="Team notes" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
               <TeamNotesPanel comparisonId={job!.id} />
             </SafePanel>
+            {viewedHistoricalVersionNumber === undefined && (
+              <>
+                <SafePanel panelName="Team decision" resetKey={job!.id}>
+                  <TeamDecisionPanel comparisonId={job!.id} names={{ a: resultData.entities.a.name, b: resultData.entities.b.name }} />
+                </SafePanel>
+                <SafePanel panelName="Price alerts" resetKey={job!.id}>
+                  <PriceAlertPanel comparisonId={job!.id} result={resultData} />
+                </SafePanel>
+              </>
+            )}
+            <SafePanel panelName="Related comparisons" resetKey={job!.id}>
+              <RelatedComparisonsPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} />
+            </SafePanel>
             <EntityFactPanel result={resultData} facts={entityFacts} />
             <SourcesPanel sources={resultData.sources} />
             <SafePanel panelName="Telemetry" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
               <RunTelemetryPanel result={resultData} />
             </SafePanel>
             <FeedbackPanel />
-            <SafePanel panelName="Follow-up research" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-              <FollowUpPanel comparisonId={job!.id} />
-            </SafePanel>
           </aside>
         </div>
         ) : (
@@ -531,8 +570,13 @@ const ComparisonDetailPage = () => {
                 isPublic={job?.visibility === "public"}
                 publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
                 publishClassification={job?.publishEligibility?.classification ?? undefined}
-              />
+              >
+                <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
+              </ComparisonHeader>
               <VerdictPanel result={resultData} />
+              <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
+                <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+              </SafePanel>
               <DecisionReceiptPanel
                 result={resultData}
                 comparisonId={job!.id}
@@ -552,6 +596,16 @@ const ComparisonDetailPage = () => {
               <SafePanel panelName="Team notes" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
                 <TeamNotesPanel comparisonId={job!.id} />
               </SafePanel>
+              {viewedHistoricalVersionNumber === undefined && (
+                <>
+                  <SafePanel panelName="Team decision" resetKey={job!.id}>
+                    <TeamDecisionPanel comparisonId={job!.id} names={{ a: resultData.entities.a.name, b: resultData.entities.b.name }} />
+                  </SafePanel>
+                  <SafePanel panelName="Price alerts" resetKey={job!.id}>
+                    <PriceAlertPanel comparisonId={job!.id} result={resultData} />
+                  </SafePanel>
+                </>
+              )}
             </div>
           )}
 
@@ -563,6 +617,9 @@ const ComparisonDetailPage = () => {
                 comparisonId={job!.id}
               />
               <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
+              <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
+                <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+              </SafePanel>
               <SafePanel panelName="Feature matrix" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
                 <FeatureMatrixPanel result={resultData} />
               </SafePanel>
@@ -586,13 +643,13 @@ const ComparisonDetailPage = () => {
             <div id="comparison-panel-metadata" role="tabpanel" aria-labelledby="comparison-tab-metadata" className="space-y-6 animate-fadeIn sm:space-y-8">
               <EntityFactPanel result={resultData} facts={entityFacts} />
               <SourcesPanel sources={resultData.sources} />
+              <SafePanel panelName="Related comparisons" resetKey={job!.id}>
+                <RelatedComparisonsPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} />
+              </SafePanel>
               <SafePanel panelName="Telemetry" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
                 <RunTelemetryPanel result={resultData} />
               </SafePanel>
               <FeedbackPanel />
-              <SafePanel panelName="Follow-up research" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-                <FollowUpPanel comparisonId={job!.id} />
-              </SafePanel>
             </div>
           )}
         </div>
@@ -607,7 +664,7 @@ const ComparisonDetailPage = () => {
         <div className="wb-header">
           <Link
             to="/app/comparisons"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg text-[11px] font-semibold text-white/45 transition-colors hover:text-white"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg text-[11px] font-semibold text-white/70 transition-colors hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t("det.back")}
@@ -615,7 +672,7 @@ const ComparisonDetailPage = () => {
           <h1 className="mt-2 font-serif text-3xl tracking-tight text-[#fffaf1] sm:text-4xl">
             {t("det.title")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/50">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">
             {t("det.lede")}
           </p>
         </div>
@@ -643,7 +700,7 @@ const ComparisonDetailPage = () => {
               type="button"
               onClick={() => void refresh()}
               disabled={isRefreshing}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-4 text-[10px] font-bold uppercase tracking-wider text-white transition hover:brightness-110 disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-4 text-[10px] font-bold uppercase tracking-wider text-black transition hover:brightness-110 disabled:opacity-50"
             >
               {isRefreshing ? t("det.refreshing") : t("det.refreshFacts")}
             </button>
@@ -655,6 +712,18 @@ const ComparisonDetailPage = () => {
               <Clock className="h-4 w-4" />
               {t("det.history")}
             </button>
+            {job.status === "completed" && (
+              <>
+                <AddToCollectionButton comparisonId={job.id} className="min-h-11 text-[10px] font-bold uppercase tracking-wider" />
+                {viewedHistoricalVersionNumber === undefined && <Link
+                  to={`/app/comparisons/${job.id}/report`}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-4 text-[10px] font-bold uppercase tracking-wider text-white/70 transition-colors hover:border-yellow-400/30 hover:text-yellow-200"
+                >
+                  <FileText className="h-4 w-4" />
+                  {t("st.report.open")}
+                </Link>}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -861,7 +930,7 @@ const ComparisonDetailPage = () => {
           dimensionsScored={job.dimensionsScored}
         />
       ) : useAdaptiveCanvas && result && job.status === "completed" ? (
-        <SafePanel
+        <><SafePanel
           panelName="Adaptive Decision Canvas"
           resetKey={activeRecordKey}
           fallback={
@@ -884,12 +953,7 @@ const ComparisonDetailPage = () => {
             publishEligibility={job.publishEligibility}
             onRefresh={() => void refresh()}
             onToggleClassicMode={() => setUseAdaptiveCanvas(false)}
-            onNavigateToFollowUp={() => {
-              setUseAdaptiveCanvas(false);
-              setTimeout(() => {
-                document.getElementById("follow-up-section")?.scrollIntoView({ behavior: "smooth" });
-              }, 100);
-            }}
+            onNavigateToFollowUp={() => setChatOpen(true)}
             version={
               viewedHistoricalVersionNumber !== undefined
                 ? versionsQuery.data?.find((v) => v.versionNumber === viewedHistoricalVersionNumber) ?? null
@@ -902,6 +966,12 @@ const ComparisonDetailPage = () => {
             onResetWeights={handleCanvasResetWeights}
           />
         </SafePanel>
+        <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
+          <AiBenchmarkPanel comparisonId={job.id} result={viewedHistoricalResult ?? job.result ?? result} historical={viewedHistoricalVersionNumber !== undefined} />
+        </SafePanel>
+        <SafePanel panelName="Related comparisons" resetKey={activeRecordKey}>
+          <RelatedComparisonsPanel comparisonId={job.id} result={viewedHistoricalResult ?? job.result ?? result} />
+        </SafePanel></>
       ) : (
         renderWorkbenchGrid(result, job.activity)
       )}
@@ -933,6 +1003,19 @@ const ComparisonDetailPage = () => {
             }}
           />
         </section>
+      )}
+
+      {result && job?.status === "completed" && (
+        <FollowUpPanel
+          key={job.id}
+          comparisonId={job.id}
+          result={result}
+          desktopHost={useAdaptiveCanvas ? null : desktopChatHost}
+          isDesktop={isDesktop && !useAdaptiveCanvas}
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          unavailable={viewedHistoricalVersionNumber !== undefined || result.provenance === "illustrative"}
+        />
       )}
 
       {id && (

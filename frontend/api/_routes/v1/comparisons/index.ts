@@ -5,7 +5,7 @@ import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } fr
 import { assertNoLikelySecrets } from "../../../_lib/secret-scan.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
-import { sendAtCapacityResponse, withApiKeyRateLimit } from "../../../_lib/route-guard.js";
+import { sendGlobalBudgetResponse, withApiKeyRateLimit } from "../../../_lib/route-guard.js";
 import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundUsage } from "../../../_lib/rate-limit.js";
 
 export const config = {
@@ -57,14 +57,16 @@ export default async function handler(
       }
       const effectiveWorkspaceId = apiKey.workspaceId || body.workspaceId || undefined;
 
-      return withApiKeyRateLimit(request, response, "comparison", apiKey, async () => {
+      // Awaited so a rejection reaches the catch below (sendJobError) instead
+      // of escaping to the catch-all as a 500 + Sentry event.
+      return await withApiKeyRateLimit(request, response, "comparison", apiKey, async () => {
         const globalCap = getGlobalComparisonsDailyCap();
         const globalBudget = await checkGlobalDailyBudget("comparisons", globalCap);
         if (!globalBudget.allowed) {
           if (userId) {
             await refundUsage("user", userId, "comparison");
           }
-          return sendAtCapacityResponse(response, globalBudget.resetAt);
+          return sendGlobalBudgetResponse(response, globalBudget);
         }
 
         const job = await createComparisonJob({
@@ -84,7 +86,7 @@ export default async function handler(
     if (error instanceof z.ZodError) {
       return sendJson(
         response,
-        { error: error.errors[0]?.message || "Invalid request body." },
+        { error: error.issues[0]?.message || "Invalid request body." },
         400,
       );
     }

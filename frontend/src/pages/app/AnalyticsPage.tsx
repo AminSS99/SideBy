@@ -113,10 +113,10 @@ const AnalyticsPage = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { clearProps: "transform,opacity" } });
-    tl.from(".stat-header", { y: -20, opacity: 0, duration: 0.8, ease: "power3.out" })
-      .from(".stat-nav", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, "-=0.6")
-      .from(".stat-content", { y: 20, opacity: 0, duration: 0.8, ease: "power3.out" }, "-=0.4");
+    const tl = gsap.timeline({ defaults: { clearProps: "transform" } });
+    tl.from(".stat-header", { y: -14, duration: 0.5, ease: "power3.out" })
+      .from(".stat-nav", { y: 12, duration: 0.45, ease: "power3.out" }, "-=0.35")
+      .from(".stat-content", { y: 14, duration: 0.5, ease: "power3.out" }, "-=0.3");
   }, { scope: containerRef });
 
   const categoryTotals = useMemo(() => {
@@ -185,7 +185,7 @@ const AnalyticsPage = () => {
         ) : !data ? (
           <StatePanel icon={AlertCircle} title={t("ins.analytics.emptyTitle")} description={t("ins.analytics.emptyDesc")} tone="amber" />
         ) : activeTab === "overview" ? (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <Metric label={t("ins.analytics.metric.completed")} value={data.stats.totalCompleted} />
               <Metric label={t("ins.analytics.metric.failed")} value={data.stats.totalFailed} />
@@ -221,7 +221,7 @@ const AnalyticsPage = () => {
             </div>
           </div>
         ) : activeTab === "taxonomy" ? (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
               <Metric label={t("ins.analytics.metric.totalQueries")} value={data.cache.totalQueries} />
               <Metric label={t("ins.analytics.metric.needsContext")} value={data.stats.totalVague} />
@@ -254,7 +254,7 @@ const AnalyticsPage = () => {
             </div>
           </div>
         ) : activeTab === "costs" ? (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
               <Metric label={t("ins.analytics.metric.cacheEntries")} value={data.cache.memorySize} />
               <Metric label={t("ins.analytics.metric.reusedResults")} value={data.cache.reusedCount} />
@@ -287,7 +287,7 @@ const AnalyticsPage = () => {
             </div>
           </div>
         ) : (
-          <div className="space-y-6 animate-in fade-in duration-500">
+          <div className="space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
               <Metric label={t("ins.analytics.metric.completed")} value={data.stats.totalCompleted} />
               <Metric label={t("ins.analytics.metric.failed")} value={data.stats.totalFailed} accent="text-red-300" />
@@ -339,7 +339,7 @@ const Metric = ({
     className="rounded-sm border-[#2a2a2a] bg-[#0c0b0a] hover:border-orange-400/25"
     contentClassName="p-6"
   >
-    <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">{label}</p>
+    <p className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/70">{label}</p>
     <p className={`mt-3 font-serif text-4xl ${accent}`}>
       {typeof value === "string" ? (
         value
@@ -418,7 +418,7 @@ const BarPanel = ({
             <div key={item.label}>
               <div className="mb-2 flex items-center justify-between gap-3 text-xs">
                 <span className="line-clamp-1 font-bold uppercase tracking-widest text-[#fdfbf7]/60">{item.label}</span>
-                <span className="shrink-0 text-[#fdfbf7]/40">{item.note || item.value}</span>
+                <span className="shrink-0 text-[#fdfbf7]/70">{item.note || item.value}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
                 <div

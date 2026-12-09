@@ -1,5 +1,5 @@
 import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar";
-import { BorderBeam } from "@/components/ui/border-beam";
+import { SvgBorderBeam } from "@/components/ui/svg-border-beam";
 import { AnimatedList } from "@/components/ui/animated-list";
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import gsap from "gsap";
@@ -214,7 +214,7 @@ export const ResearchLoader = ({
 
   return (
     <div ref={containerRef} role="status" aria-live="polite" aria-label={t("rl.aria", { query: displayQuery, progress })} className={cn(panelClass, "relative flex min-h-[560px] flex-col overflow-hidden rounded-[28px] shadow-2xl")}>
-      <BorderBeam colorFrom="#f97316" colorTo="#fb7185" duration={8} />
+      <SvgBorderBeam colorFrom="#facc15" colorTo="#fbbf24" duration={8} />
       {/* Ambient moving glow inside the loader */}
       <div 
         ref={glowRef}
@@ -224,18 +224,18 @@ export const ResearchLoader = ({
       {/* Concentric Rotating Cyber HUD Radar Overlay */}
       <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] opacity-[0.035] z-0">
         <svg className="w-full h-full" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="46" fill="none" stroke="#ea580c" strokeWidth="0.3" strokeDasharray="3 15" className="hud-ring-1 origin-center" />
-          <circle cx="50" cy="50" r="38" fill="none" stroke="#ea580c" strokeWidth="0.1" strokeDasharray="20 4" className="hud-ring-2 origin-center" />
-          <circle cx="50" cy="50" r="30" fill="none" stroke="#ea580c" strokeWidth="0.2" className="hud-ring-3 origin-center" />
-          <line x1="50" y1="4" x2="50" y2="96" stroke="#ea580c" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
-          <line x1="4" y1="50" x2="96" y2="50" stroke="#ea580c" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#ca8a04" strokeWidth="0.3" strokeDasharray="3 15" className="hud-ring-1 origin-center" />
+          <circle cx="50" cy="50" r="38" fill="none" stroke="#ca8a04" strokeWidth="0.1" strokeDasharray="20 4" className="hud-ring-2 origin-center" />
+          <circle cx="50" cy="50" r="30" fill="none" stroke="#ca8a04" strokeWidth="0.2" className="hud-ring-3 origin-center" />
+          <line x1="50" y1="4" x2="50" y2="96" stroke="#ca8a04" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
+          <line x1="4" y1="50" x2="96" y2="50" stroke="#ca8a04" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
         </svg>
       </div>
 
       {/* Cinematic scanning line */}
       <div 
         ref={scanLineRef}
-        className="absolute left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-orange-500/50 to-transparent pointer-events-none z-20 shadow-[0_0_15px_#ea580c]"
+        className="absolute left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-orange-500/50 to-transparent pointer-events-none z-20 shadow-[0_0_15px_#ca8a04]"
       />
 
       <div className="relative z-10 flex-none p-4 sm:p-8 lg:p-12">
@@ -259,7 +259,7 @@ export const ResearchLoader = ({
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-300">
                       {t("rl.optionA", { name: parts[0].trim() })}
                     </span>
-                    <span className="text-xs font-medium text-white/40">vs</span>
+                    <span className="text-xs font-medium text-white/60">vs</span>
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300">
                       {t("rl.optionB", { name: parts[1].trim() })}
                     </span>
@@ -268,11 +268,11 @@ export const ResearchLoader = ({
               }
               return null;
             })()}
-            <p className="mt-3 text-xs leading-relaxed text-[#fdfbf7]/45">
+            <p className="mt-3 text-xs leading-relaxed text-[#fdfbf7]/60">
               {t("rl.elapsed", { time: elapsedLabel })}
               {currentStep ? ` · ${t("rl.now", { task: currentStep.task, step: currentStep.stepName })}` : ""}
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#fdfbf7]/35">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#fdfbf7]/60">
               {t("rl.leave")}
             </p>
             {failedStep && (
@@ -286,7 +286,7 @@ export const ResearchLoader = ({
               {t("rl.progress")}
             </span>
             <AnimatedCircularProgressBar value={progress} label={t("rl.progressAria")}
-              gaugePrimaryColor="#fb923c" className="h-24 w-24 text-orange-300" />
+              gaugePrimaryColor="#fde047" className="h-24 w-24 text-orange-300" />
           </div>
         </div>
 
@@ -294,7 +294,7 @@ export const ResearchLoader = ({
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
             <div
               ref={barRef}
-              className="h-full rounded-full bg-gradient-to-r from-orange-500 via-rose-500 to-fuchsia-500 shadow-[0_0_18px_rgba(244,63,94,.35)]"
+              className="h-full rounded-full bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 shadow-[0_0_18px_rgba(245,158,11,.35)]"
               style={{ width: "0%" }}
             />
           </div>
@@ -303,7 +303,7 @@ export const ResearchLoader = ({
         {/* Live counters ticker */}
         <div className="mx-auto mb-8 grid w-full max-w-xl grid-cols-3 gap-2 sm:mb-10 sm:gap-4">
           <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3 text-center">
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1">
               {t("rl.sources")}
             </span>
             <span className="text-xl font-mono font-bold text-white">
@@ -311,7 +311,7 @@ export const ResearchLoader = ({
             </span>
           </div>
           <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3 text-center">
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1">
               {t("rl.facts")}
             </span>
             <span className="text-xl font-mono font-bold text-white">
@@ -319,7 +319,7 @@ export const ResearchLoader = ({
             </span>
           </div>
           <div className="rounded-2xl border border-white/[0.07] bg-black/30 p-3 text-center">
-            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/40 block mb-1">
+            <span className="text-[8px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 block mb-1">
               {t("rl.scores")}
             </span>
             <span className="text-xl font-mono font-bold text-white">
@@ -337,12 +337,12 @@ export const ResearchLoader = ({
                 key={step.label}
                 className={cn(
                   `step-${index} flex items-center gap-3 rounded-xl px-3 py-3 transition-colors sm:gap-5 sm:px-4`,
-                  isActive && "border border-orange-500/20 bg-gradient-to-r from-orange-500/10 to-rose-500/[0.04] shadow-[inset_3px_0_0_0_#f97316]",
+                  isActive && "border border-orange-500/20 bg-gradient-to-r from-orange-500/10 to-amber-500/[0.04] shadow-[inset_3px_0_0_0_#facc15]",
                   !isActive && visible && "border border-transparent opacity-60",
                   !visible && "opacity-20 border border-transparent"
                 )}
               >
-                <span className="w-5 text-right font-serif text-[10px] italic text-[#fdfbf7]/30 tabular-nums sm:w-6 sm:text-xs">
+                <span className="w-5 text-right font-serif text-[10px] italic text-[#fdfbf7]/60 tabular-nums sm:w-6 sm:text-xs">
                   0{index + 1}
                 </span>
                 {index < activeStep ? (
@@ -353,7 +353,7 @@ export const ResearchLoader = ({
                   <step.icon
                     className={cn(
                       "h-4 w-4 shrink-0",
-                      isActive ? "text-orange-500" : "text-[#fdfbf7]/30",
+                      isActive ? "text-orange-500" : "text-[#fdfbf7]/60",
                     )}
                   />
                 )}
@@ -362,7 +362,7 @@ export const ResearchLoader = ({
                     {stepKeys[step.label] ? t(stepKeys[step.label][0]) : step.label}
                   </p>
                   {isActive && (
-                    <p className="text-[10px] text-orange-500/60 uppercase tracking-widest mt-1 truncate">
+                    <p className="text-[10px] text-orange-300 uppercase tracking-widest mt-1 truncate">
                       {stepKeys[step.label] ? t(stepKeys[step.label][1]) : step.detail}
                     </p>
                   )}
@@ -379,8 +379,8 @@ export const ResearchLoader = ({
       {/* Terminal View */}
       <div className="relative z-10 mt-auto flex h-40 flex-none flex-col border-t border-white/[0.08] bg-black/25 p-4 backdrop-blur-sm sm:h-48 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <Terminal className="h-4 w-4 text-[#fdfbf7]/30" />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30">
+          <Terminal className="h-4 w-4 text-[#fdfbf7]/60" />
+          <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
             {liveLogs.length > 0 ? t("rl.liveFeed") : t("rl.activity")}
           </span>
         </div>
@@ -397,7 +397,7 @@ export const ResearchLoader = ({
                 log.status === "completed" && "border-emerald-500/20 text-emerald-400/70",
                 log.status === "running" && "border-orange-500/20 text-orange-400/80",
                 log.status === "failed" && "border-red-500/20 text-red-400/80",
-                log.status !== "completed" && log.status !== "running" && log.status !== "failed" && "border-[#333] text-[#fdfbf7]/40",
+                log.status !== "completed" && log.status !== "running" && log.status !== "failed" && "border-[#333] text-[#fdfbf7]/60",
               )}>
                 {log.status}
               </span>

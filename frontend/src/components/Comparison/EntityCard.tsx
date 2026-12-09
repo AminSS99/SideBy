@@ -98,7 +98,7 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
         )}
         <div className="min-w-0">
           <p className="font-serif text-xl sm:text-2xl text-[#fdfbf7] truncate">{entity.name}</p>
-          <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/50 mt-1 truncate">
+          <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mt-1 truncate">
             {entity.subtitle}
           </p>
         </div>
@@ -111,7 +111,7 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
           [t("res.entity.wins"), String(stats.wins)],
         ] as const).map(([label, value]) => (
           <div key={label} className="bg-[#0c0b0a] p-3 sm:p-4 text-center transition-colors hover:bg-[#111]">
-            <p className="mb-1 text-[8px] sm:text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/40">
+            <p className="mb-1 text-[8px] sm:text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
               {label}
             </p>
             <p className="text-sm sm:text-base font-semibold tabular-nums text-[#fdfbf7]">

@@ -21,7 +21,7 @@ export function TubelightNavbar({ items, className }: TubelightNavbarProps) {
     <nav
       aria-label="Main navigation"
       className={cn(
-        "fixed bottom-4 left-1/2 z-50 -translate-x-1/2 md:bottom-auto md:top-3.5",
+        "flex justify-center border-t border-white/[0.05] bg-[#050403]/85 py-1.5 md:fixed md:top-3.5 md:left-1/2 md:z-50 md:-translate-x-1/2 md:border-0 md:bg-transparent md:py-0",
         className,
       )}
     >
