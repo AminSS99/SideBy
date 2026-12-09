@@ -81,7 +81,7 @@ Each job retries up to two times with exponential backoff (1 s, then 2 s), track
 | **Auth** | Clerk (users, organizations, memberships, webhooks) |
 | **Database** | Neon Postgres with Drizzle ORM |
 | **Cache and limits** | Upstash Redis |
-| **AI** | Configurable providers: DeepSeek, OpenAI, Azure OpenAI, Anthropic, Gemini, OpenRouter. `AI_PRIMARY_PROVIDER` picks the preferred one |
+| **AI** | Comparison pipeline: DeepSeek (primary), with Azure OpenAI and OpenRouter as fallbacks. Chat and extraction also accept OpenAI, Anthropic, and Gemini through `frontend/api/_lib/llm.ts` |
 | **Search** | Tavily |
 | **Extraction** | Firecrawl |
 | **Embeddings** | OpenAI `text-embedding-3-small` |
@@ -202,11 +202,11 @@ The full list, with placeholder values, is in [`frontend/.env.example`](frontend
 
 | Variable | Purpose |
 |----------|---------|
-| `AI_PRIMARY_PROVIDER` | Preferred model provider (`deepseek`, `openai`, `azure`, and others in `frontend/api/_lib/llm.ts`) |
-| `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` | Azure OpenAI provider |
-| `ANTHROPIC_API_KEY` | Anthropic provider |
-| `GEMINI_API_KEY` | Gemini provider |
-| `OPENROUTER_API_KEY` | OpenRouter provider |
+| `AI_PRIMARY_PROVIDER` | Preferred comparison-pipeline provider: `deepseek`, `azure`, or `openrouter` |
+| `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` | Azure OpenAI provider for the comparison pipeline |
+| `OPENROUTER_API_KEY` | OpenRouter provider for the comparison pipeline |
+| `ANTHROPIC_API_KEY` | Anthropic, for chat and extraction only |
+| `GEMINI_API_KEY` | Gemini, for chat and extraction only |
 | `MAX_AI_CALLS` | Per-job AI call cap |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage for knowledge-base uploads |
 | `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` | Client analytics |
