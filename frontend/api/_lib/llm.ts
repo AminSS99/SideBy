@@ -1,4 +1,8 @@
 import { buildAzureChatCompletionsUrl, isAzureOpenAIConfigured } from "./providers/azure.js";
+import { checkGlobalDailyBudget, configuredQuota } from "./rate-limit.js";
+
+/** Gemini is deliberately tiny: pinned cheap model, hard daily call cap, short outputs. */
+const GEMINI_DEFAULT_MODEL = "gemini-3.1-flash-lite";
 
 type LLMProvider = "openai" | "azure" | "anthropic" | "gemini" | "deepseek";
 
@@ -23,8 +27,8 @@ const detectProvider = (): LLMProvider | null => {
   if (isKeyConfigured(process.env.OPENAI_API_KEY)) return "openai";
   if (isAzureOpenAIConfigured()) return "azure";
   if (isKeyConfigured(process.env.ANTHROPIC_API_KEY)) return "anthropic";
-  if (isKeyConfigured(process.env.GEMINI_API_KEY)) return "gemini";
   if (isKeyConfigured(process.env.DEEPSEEK_API_KEY)) return "deepseek";
+  if (isKeyConfigured(process.env.GEMINI_API_KEY)) return "gemini";
   return null;
 };
 
@@ -162,35 +166,51 @@ const callAnthropic = async (messages: LLMMessage[], modelOverride?: string): Pr
 
 const callGemini = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
   const key = process.env.GEMINI_API_KEY!;
-  const model = modelOverride || process.env.GEMINI_MODEL || "gemini-2.0-flash";
+  const model = modelOverride || process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
+
+  // Spend guard: a small global daily cap (UTC) so a leaked key or abusive traffic cannot run up charges.
+  const budget = await checkGlobalDailyBudget("gemini", configuredQuota("GEMINI_DAILY_CALL_CAP", 40));
+  if (!budget.allowed) {
+    throw new Error(
+      budget.reason === "store_unavailable" ? "Gemini unavailable: usage counter offline." : "Gemini daily call cap reached.",
+    );
+  }
+
   const url =
     process.env.GEMINI_API_URL ||
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
   const systemMsg = messages.find((m) => m.role === "system");
   const userMsgs = messages.filter((m) => m.role !== "system");
   const prompt = [
     systemMsg ? `Instructions: ${systemMsg.content}\n\n` : "",
     ...userMsgs.map((m) => m.content),
-  ].join("\n\n");
+  ]
+    .join("\n\n")
+    .slice(0, configuredQuota("GEMINI_MAX_INPUT_CHARS", 24_000));
 
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    // Key travels in a header, never in the URL, so it cannot leak through logs or error text.
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 4000 },
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: Math.min(configuredQuota("GEMINI_MAX_OUTPUT_TOKENS", 800), 2000),
+      },
     }),
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!response.ok) {
-    throw new Error(`Gemini error: ${response.status} ${await response.text()}`);
+    throw new Error(`Gemini error: ${response.status}`);
   }
 
   const data = (await response.json()) as {
-    candidates: Array<{ content: { parts: Array<{ text: string }> } }>;
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
-  return data.candidates[0]?.content?.parts[0]?.text || "";
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 };
 
 const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
@@ -348,7 +368,7 @@ export const llmChat = async (
     openai: modelOverride || process.env.OPENAI_MODEL || "gpt-4o-mini",
     azure: modelOverride || process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o-mini",
     anthropic: modelOverride || process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
-    gemini: modelOverride || process.env.GEMINI_MODEL || "gemini-2.0-flash",
+    gemini: modelOverride || process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL,
     deepseek: modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-flash",
   };
 
@@ -372,7 +392,7 @@ export const llmChatStream = async (
     openai: modelOverride || process.env.OPENAI_MODEL || "gpt-4o-mini",
     azure: modelOverride || process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o-mini",
     anthropic: modelOverride || process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
-    gemini: modelOverride || process.env.GEMINI_MODEL || "gemini-2.0-flash",
+    gemini: modelOverride || process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL,
     deepseek: modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-flash",
   };
 
