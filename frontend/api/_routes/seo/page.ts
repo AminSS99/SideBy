@@ -28,7 +28,7 @@ const BASE_URL = "https://sideby.ink";
 
 const STATIC_META: Record<string, { title: string; description: string; bodyHtml: string; ogType?: string }> = {
   "/": {
-    title: "SideBy AI | Source-Backed Comparison Tool",
+    title: "SideBy.ink | AI Comparison Tool with Cited Sources",
     description:
       "Compare options across 28+ categories with cited sources, scored criteria, and an auditable AI verdict.",
     bodyHtml:

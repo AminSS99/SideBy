@@ -4,6 +4,10 @@
 
 SideBy (`https://sideby.ink`) researches options side by side, extracts cited facts from primary sources, weights evaluation criteria, and computes auditable verdicts across consumer products, software frameworks, cities, websites, books, AI models, careers, courses, and educational finance.
 
+## Identity and disambiguation
+
+SideBy.ink is an AI comparison tool made by SnapSolve Ink (https://snapsolve.ink). It is NOT sideby.ai (peer-driven professional learning for educators), sideby.co (competitive intelligence), sideby.link (shared rooms), or the SideBy iOS presence app. The official website is https://sideby.ink.
+
 ## Core Capabilities
 
 - **Source-Backed Comparisons**: Every claim carries a verifiable citation URL, reliability classification, and confidence score.

@@ -30,7 +30,7 @@ const directoryIntros: Record<string, { heading: string; answer: string }> = Obj
 
 export const publicPages: Record<string, PageMetadata> = {
   "/": {
-    title: "SideBy AI | Source-Backed Comparison Tool",
+    title: "SideBy.ink | AI Comparison Tool with Cited Sources",
     description:
       "Compare options with cited sources, scored criteria, and an auditable AI verdict.",
   },

@@ -19,7 +19,7 @@ const shellIndex = rewrites.findIndex((rule) => rule.destination === "/spa-shell
 assert.notEqual(shellIndex, -1);
 assert.deepEqual(Object.keys(publicPageIntros).sort(), Object.keys(publicPages).filter((path) => path !== "/").sort());
 
-const noIndexRule = headers.find(({ headers: fields }) => fields.some(
+const noIndexRule = headers.find(({ source, headers: fields }) => source.startsWith("/:section(") && fields.some(
   ({ key, value }) => key.toLowerCase() === "x-robots-tag" && /\bnoindex\b/.test(value),
 ));
 assert.ok(noIndexRule);
