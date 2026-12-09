@@ -196,10 +196,10 @@ for (const width of [390, 1440]) {
       const team = page.getByRole("region", { name: "Team decision" });
       await team.scrollIntoViewIfNeeded();
       await page.waitForTimeout(700);
-      await team.screenshot(SHOTS ? { path: `${SHOTS}/team-${width}.png` } : undefined);
+      if (SHOTS) await team.screenshot({ path: `${SHOTS}/team-${width}.png` });
       const alerts = page.getByRole("region", { name: "Price alerts" });
       await alerts.scrollIntoViewIfNeeded();
-      await alerts.screenshot(SHOTS ? { path: `${SHOTS}/alerts-panel-${width}.png` } : undefined);
+      if (SHOTS) await alerts.screenshot({ path: `${SHOTS}/alerts-panel-${width}.png` });
       await noHorizontalScroll(page);
     });
 

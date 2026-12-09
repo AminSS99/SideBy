@@ -12,16 +12,19 @@ const SOFTWARE_CMP_ID = "cmp_adaptive_test_123";
 const DEVICE_CMP_ID = "cmp_device_test_456";
 const GENERAL_CMP_ID = "cmp_general_test_789";
 
-const SCREENSHOT_DIR = fs.existsSync(path.resolve(process.cwd(), "../audit-screenshots"))
-  ? path.resolve(process.cwd(), "../audit-screenshots/adaptive-canvas")
-  : path.resolve(process.cwd(), "audit-screenshots/adaptive-canvas");
-const VIDEO_DIR = path.join(SCREENSHOT_DIR, "videos");
+const SCREENSHOT_DIR = process.env.ADAPTIVE_SHOTS;
+const VIDEO_DIR = SCREENSHOT_DIR ? path.join(SCREENSHOT_DIR, "videos") : undefined;
 
 /**
  * Ensures animations (GSAP AppShell entry timeline, CSS fadeIn, framer-motion layout transitions)
  * have fully settled before taking screenshots or measuring layout geometry.
  */
 async function waitForSettled(page: Page, targetLocator?: Locator) {
+  if (targetLocator) {
+    await targetLocator.waitFor({ state: "visible", timeout: 6000 });
+  }
+  if (!SCREENSHOT_DIR) return;
+
   // 1. Wait for .shell-main opacity to reach full opacity (>= 0.98)
   await page.waitForFunction(() => {
     const mainEl = document.querySelector(".shell-main");
@@ -29,11 +32,6 @@ async function waitForSettled(page: Page, targetLocator?: Locator) {
     const opacity = parseFloat(window.getComputedStyle(mainEl).opacity);
     return opacity >= 0.98;
   }, { timeout: 6000 }).catch(() => {});
-
-  // 2. If target locator is provided, ensure it is visible and attached
-  if (targetLocator) {
-    await targetLocator.waitFor({ state: "visible", timeout: 6000 });
-  }
 
   // 3. Small buffer to allow framer-motion spring settle & RAF repaint
   await page.waitForTimeout(400);
@@ -50,6 +48,7 @@ async function captureArtifact(
   projectName: string,
   options?: { isCanonical?: boolean }
 ) {
+  if (!SCREENSHOT_DIR) return;
   await waitForSettled(page);
 
   // 1. Save to project-isolated subfolder
@@ -84,6 +83,7 @@ async function captureArtifact(
 
 test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", () => {
   test.beforeAll(() => {
+    if (!SCREENSHOT_DIR || !VIDEO_DIR) return;
     if (!fs.existsSync(SCREENSHOT_DIR)) {
       fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
     }
@@ -500,10 +500,12 @@ test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", ()
 
     const context = await browser.newContext({
       viewport: { width: 1280, height: 800 },
-      recordVideo: {
-        dir: VIDEO_DIR,
-        size: { width: 1280, height: 800 },
-      },
+      ...(VIDEO_DIR ? {
+        recordVideo: {
+          dir: VIDEO_DIR,
+          size: { width: 1280, height: 800 },
+        },
+      } : {}),
     });
 
     const page = await context.newPage();
@@ -534,15 +536,15 @@ test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", ()
     await expect(tradeoffsTab).toHaveAttribute("aria-selected", "true");
     const tradeoffsPanel = page.locator("#adaptive-panel-tradeoffs");
     await expect(tradeoffsPanel).toBeVisible();
-    await page.waitForTimeout(600);
+    if (VIDEO_DIR) await page.waitForTimeout(600);
 
     // 2. Tune first slider (ArrowRight to 4x, then 5x)
     const firstSlider = page.locator('[role="slider"]').first();
     await firstSlider.focus();
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(400);
+    if (VIDEO_DIR) await page.waitForTimeout(400);
     await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(600);
+    if (VIDEO_DIR) await page.waitForTimeout(600);
 
     // 3. Click Evidence button on the first criterion (Pricing)
     const evidenceBtn = tradeoffsPanel.getByRole("button", { name: "Evidence" }).first();
@@ -552,19 +554,19 @@ test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", ()
     // 4. Verify Evidence Focus Modal appears and is visible
     const modalTitle = page.locator("text=Evidence Attribution");
     await expect(modalTitle).toBeVisible();
-    await page.waitForTimeout(1200);
+    if (VIDEO_DIR) await page.waitForTimeout(1200);
 
     // 5. Dismiss modal using Escape
     await page.keyboard.press("Escape");
     await expect(modalTitle).not.toBeVisible();
-    await page.waitForTimeout(600);
+    if (VIDEO_DIR) await page.waitForTimeout(600);
 
     // Finalize recording
     const video = page.video();
     await page.close();
     await context.close();
 
-    if (video) {
+    if (video && VIDEO_DIR) {
       const origVideoPath = await video.path();
       const targetVideoPath = path.join(VIDEO_DIR, "priority-tuning-evidence-interaction.webm");
       if (fs.existsSync(origVideoPath)) {
