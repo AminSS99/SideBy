@@ -1,419 +1,301 @@
 <p align="center">
-  <img src="assets/sideby.ico" alt="SideBy Logo" width="160"/>
+  <img src="frontend/public/icon-512.png" alt="SideBy logo" width="120"/>
 </p>
 
 <h1 align="center">SideBy</h1>
 
-**Launch execution plan:** [SideBy and Snap ecosystem readiness](ECOSYSTEM_LAUNCH_PLAN.md) — current product gates, shared workspace and billing proof, SnapPoints, and Product Hunt preparation.
-
 <p align="center">
-  <strong>AI-Powered Research & Comparison Platform</strong><br/>
-  Every claim cited. Every source verified.
+  <strong>Source-backed AI comparisons.</strong><br/>
+  Ask "React vs Vue" and get a verdict where every claim links to the page it came from.
 </p>
 
 <p align="center">
-  <a href="https://sideby-kappa.vercel.app" target="_blank"><strong>Live Demo</strong></a> ·
-  <a href="#quick-start">Quick Start</a> ·
+  <a href="https://sideby-kappa.vercel.app"><strong>Live demo</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#deployment">Deployment</a> ·
-  <a href="#contributing">Contributing</a>
+  <a href="#environment-variables">Environment</a> ·
+  <a href="SECURITY.md">Security</a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"/>
-  <img src="https://img.shields.io/badge/TypeScript-5.5+-3178C6?logo=typescript&logoColor=white" alt="TypeScript"/>
-  <img src="https://img.shields.io/badge/React-18+-61DAFB?logo=react&logoColor=white" alt="React"/>
-  <img src="https://img.shields.io/badge/Vite-6+-646CFF?logo=vite&logoColor=white" alt="Vite"/>
-  <img src="https://img.shields.io/badge/Postgres-Neon-4169E1?logo=postgresql&logoColor=white" alt="Postgres"/>
+  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"/>
+  <img src="https://img.shields.io/badge/TypeScript-5.5+-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.5+"/>
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18"/>
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white" alt="Vite 6"/>
+  <img src="https://img.shields.io/badge/Postgres-Neon-4169E1?logo=postgresql&logoColor=white" alt="Neon Postgres"/>
 </p>
 
 ---
 
 ## What is SideBy?
 
-SideBy is a source-backed AI comparison platform. You enter a query like **"React vs Vue"** or **"Stripe vs Dodo for SaaS payments"**, and SideBy:
+SideBy turns a comparison question into a cited, scored research report. Enter a query such as **"React vs Vue"** or **"Stripe vs Dodo for SaaS payments"**, and SideBy:
 
-1. **Classifies** the query into a category (software, SaaS, AI tool, product, etc.)
-2. **Searches** the web for authoritative sources
-3. **Extracts** facts with citations
-4. **Scores** each option across dimensions
-5. **Generates** a verdict — every claim linked to its source
+1. Parses the query into entities, dimensions, and a category
+2. Searches the web for sources
+3. Extracts the content of those pages
+4. Generates dimensions suited to the category
+5. Extracts facts, de-duplicated by SHA-256 and embedded for search
+6. Scores each entity on each dimension
+7. Writes a verdict that points back to the facts and sources behind it
 
-Unlike generic chatbots, SideBy doesn't hallucinate rankings. It researches, cites, and shows its work.
-
-### Demo
-
-<a href="https://sideby-kappa.vercel.app" target="_blank">
-  <img src="assets/sideby.ico" alt="SideBy Screenshot" width="100%"/>
-</a>
+Generic chatbots answer from memory. SideBy shows the sources it used for every fact it reports.
 
 ---
 
 ## Features
 
-- **AI Comparison Pipeline** — 8-step research engine: parse → search → extract → generate dimensions → extract facts → score → verdict → build result
-- **Source-Backed Results** — Every fact is tied to a real URL, not made up
-- **Category-Aware Taxonomy** — Software, developer tools, AI tools, products, companies, places, education, careers, finance, health, methods, and technical standards each get custom dimensions and search rules
-- **Vector Search Follow-ups** — Ask follow-up questions; SideBy searches its embedded fact database
-- **Comparison Refresh** — Re-run research on the same query to get fresh data
-- **Public & Private Sharing** — Share comparisons via public URLs or keep them private
-- **Rate-Limited Free Tier** — Built-in usage caps with Redis-backed enforcement
-- **Knowledge Base** — Upload documents and compare against your own content
-- **Export** — Download comparisons as Markdown or JSON
-- **Real-time Analytics** — PostHog + Sentry integration
-- **Premium UI** — Tailwind CSS + shadcn/ui with Framer Motion animations
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Frontend** | Vite 6, React 18, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, GSAP |
-| **Backend** | Vercel Serverless Functions (Node.js) |
-| **Auth** | Clerk (users, orgs, memberships, webhooks) |
-| **Database** | Neon Postgres with Drizzle ORM |
-| **Cache / Queues** | Upstash Redis |
-| **AI** | DeepSeek (primary), OpenRouter (fallback), Anthropic, Gemini |
-| **Search** | Tavily, Google Custom Search |
-| **Extraction** | Firecrawl |
-| **Embeddings** | OpenAI `text-embedding-3-small` |
-| **Analytics** | PostHog |
-| **Error Tracking** | Sentry |
-| **File Storage** | Vercel Blob |
-| **Package Manager** | pnpm |
+- **Eight-step research pipeline** with per-job guardrails: $0.50 cost cap, 5-minute time limit, 12 searches, and 6 AI calls
+- **Source-backed results**: every stored fact keeps the URL it was extracted from
+- **Category taxonomy**: software, developer tools, AI tools, products, companies, and more, each with its own dimensions and search rules (`frontend/src/lib/comparisonTaxonomy.ts`)
+- **Follow-up questions** answered by vector search over the facts already gathered
+- **Refresh** a comparison to re-run research on the same query
+- **Public and private sharing** of comparisons
+- **Knowledge base** for uploaded documents, with semantic search
+- **Export** comparisons as Markdown or JSON
+- **Daily usage limits** enforced in Redis, returning `429` with `Retry-After`
+- **Analytics and errors**: PostHog and Sentry
 
 ---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  Q[Query] --> P[1 Parse]
+  P --> S[2 Search · Tavily]
+  S --> E[3 Extract · Firecrawl]
+  E --> D[4 Dimensions]
+  D --> F[5 Facts · embeddings + dedup]
+  F --> SC[6 Score per dimension]
+  SC --> V[7 Verdict]
+  V --> R[8 Result JSON]
+```
+
+Each job retries up to two times with exponential backoff (1 s, then 2 s), tracked in `comparisons.retry_count`.
+
+| Layer | Technology |
+|-------|------------|
+| **Frontend** | Vite 6, React 18, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, GSAP |
+| **API** | Vercel Functions on Node.js, `frontend/api/` |
+| **Auth** | Clerk (users, organizations, memberships, webhooks) |
+| **Database** | Neon Postgres with Drizzle ORM |
+| **Cache and limits** | Upstash Redis |
+| **AI** | DeepSeek (primary), with Azure OpenAI and OpenRouter as fallbacks |
+| **Search** | Tavily |
+| **Extraction** | Firecrawl |
+| **Embeddings** | OpenAI `text-embedding-3-small` |
+| **Files** | Vercel Blob |
+| **Analytics / errors** | PostHog / Sentry |
+
+### Repository layout
+
 ```
 frontend/
-├── src/
-│   ├── pages/              # Route pages (marketing + app)
-│   ├── components/         # UI components (shadcn + custom)
-│   ├── contexts/           # React contexts (auth, workspace, projects)
-│   ├── lib/                # Utilities (api, posthog, sentry)
-│   └── db/
-│       ├── schema.ts       # Drizzle schema (~20 tables)
-│       └── index.ts        # Neon connection
-├── api/                    # Vercel API routes
-│   └── _lib/
-│       ├── job-engine.ts   # 8-step comparison pipeline
-│       ├── followup-engine.ts
-│       ├── refresh-engine.ts
-│       ├── export-engine.ts
-│       ├── rate-limit.ts
-│       ├── route-guard.ts
-│       └── providers/      # AI adapters (deepseek, openrouter, anthropic, gemini)
-└── vercel.json             # Security headers + rewrites
+├── src/           React app: pages, components, contexts, lib, db (Drizzle schema)
+├── api/           Vercel Functions
+│   ├── [...path].ts   catch-all router
+│   ├── _routes/       route handlers
+│   └── _lib/          shared code: job-engine.ts (pipeline), followup-engine.ts,
+│                      refresh-engine.ts, export-engine.ts, rate-limit.ts,
+│                      route-guard.ts, providers/
+├── drizzle/       migrations
+├── scripts/       seed, smoke test, Neon migration and check scripts
+├── e2e/           Playwright tests
+└── vercel.json    security headers and rewrites
+backend/           legacy Spring Boot service (transitional)
 ```
-
-### Comparison Pipeline
-
-```
-User Query
-    │
-    ▼
-[1] Parse → Extract entities, context, category
-    │
-    ▼
-[2] Search → Tavily for each entity
-    │
-    ▼
-[3] Extract → Firecrawl page content
-    │
-    ▼
-[4] Generate Dimensions → Category-specific scoring axes
-    │
-    ▼
-[5] Extract Facts → With pgvector embeddings + SHA-256 dedup
-    │
-    ▼
-[6] Score → Per entity per dimension (0-100)
-    │
-    ▼
-[7] Verdict → Overall winner with rationale
-    │
-    ▼
-[8] Build Result JSON → Sources, facts, scores, verdict
-```
-
-**Guardrails per job:** $0.50 cost, 5 minutes, 12 searches, 6 AI calls.
 
 ---
 
-## Quick Start
+## Quick start
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 10+
-- PostgreSQL 15+ (or a [Neon](https://neon.tech) account)
-- Redis / [Upstash](https://upstash.com) (HTTP REST API required)
-- [Clerk](https://clerk.dev) account
-- AI API keys (at least one)
+- Node.js 20 or newer (CI runs Node 24)
+- pnpm 10 (the repository pins `pnpm@10.33.0`)
+- A [Neon](https://neon.tech) Postgres database
+- An [Upstash](https://upstash.com) Redis database with its REST URL and token
+- A [Clerk](https://clerk.com) application
+- API keys for DeepSeek, Tavily, Firecrawl, and OpenAI (embeddings)
 
-### 1. Clone & Install
+### 1. Clone and install
 
 ```bash
 git clone https://github.com/AminSS99/SideBy.git
 cd SideBy/frontend
-pnpm install
+pnpm install --frozen-lockfile
 ```
 
-### 2. Environment Variables
+### 2. Configure environment variables
 
 ```bash
 cp .env.example .env.local
 ```
 
-Fill in the required variables. See [frontend/.env.example](frontend/.env.example) for the full list.
+Fill in the values listed under [Environment variables](#environment-variables). Keep `.env.local` out of version control; the repository already ignores it.
 
-**Minimum required:**
-
-```env
-VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-CLERK_WEBHOOK_SECRET=whsec_...
-DATABASE_URL=postgres://user:password@host/db?sslmode=require
-REDIS_URL=https://your-db.upstash.io
-REDIS_TOKEN=your-upstash-rest-api-token
-DEEPSEEK_API_KEY=sk-...
-TAVILY_API_KEY=tvly-...
-OPENAI_API_KEY=sk-...
-```
-
-### 3. Database Setup
+### 3. Set up the database
 
 ```bash
-# Generate and push schema
-pnpm db:generate
 pnpm db:push
-
-# Or use the Neon migration script
-pnpm db:neon:migrate
-pnpm db:neon:check
 ```
 
-### 4. Run Dev Server
+Use `pnpm db:generate` and `pnpm db:migrate` if you prefer versioned migrations.
+
+### 4. Run locally
 
 ```bash
-# Frontend + Vercel API functions
+# Terminal 1: frontend on http://localhost:5173
 pnpm dev
 
-# For full Vercel serverless parity (recommended)
+# Terminal 2: API functions on http://localhost:3000
 npx vercel dev
 ```
 
-The app will be available at `http://localhost:5173`.
+`pnpm dev` proxies `/api` requests to `http://localhost:3000`, where `vercel dev` serves the Vercel Functions.
 
-### 5. Build for Production
+---
 
-```bash
-pnpm build
-```
+## Scripts
+
+All scripts run from `frontend/`.
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm dev` | Vite dev server on port 5173 |
+| `pnpm build` | Sitemap and SEO validation, production build, homepage generation, HTML verification |
+| `pnpm preview` | Serves the production build locally |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | Type-checks the app and the API |
+| `pnpm test` | Unit tests with Vitest |
+| `pnpm test:e2e` | Builds with test auth enabled, then runs Playwright |
+| `pnpm db:generate` | Generates Drizzle migrations from the schema |
+| `pnpm db:push` | Pushes the schema to `DATABASE_URL` |
+| `pnpm db:migrate` | Applies Drizzle migrations |
+| `pnpm db:studio` | Opens Drizzle Studio |
+| `pnpm db:seed` | Runs the seed script |
+| `pnpm db:neon:migrate` / `pnpm db:neon:check` | Neon migration and check scripts |
+
+---
+
+## Environment variables
+
+The full list, with placeholder values, is in [`frontend/.env.example`](frontend/.env.example). Copy it to `.env.local` and fill in only what you use.
+
+**Required to run the core app**
+
+| Variable | Purpose |
+|----------|---------|
+| `VITE_CLERK_PUBLISHABLE_KEY` | Clerk publishable key (public, used in the browser) |
+| `CLERK_SECRET_KEY` | Clerk secret key (server only) |
+| `CLERK_WEBHOOK_SECRET` | Verifies Clerk webhook deliveries |
+| `DATABASE_URL` | Neon Postgres connection string |
+| `REDIS_URL` | Upstash Redis REST URL |
+| `REDIS_TOKEN` | Upstash Redis REST token |
+| `DEEPSEEK_API_KEY` | Primary language model |
+| `TAVILY_API_KEY` | Web search |
+| `FIRECRAWL_API_KEY` | Page extraction |
+| `OPENAI_API_KEY` | Embeddings (`text-embedding-3-small`) |
+
+**Optional**
+
+| Variable | Purpose |
+|----------|---------|
+| `OPENROUTER_API_KEY` | Fallback model provider |
+| `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` | Azure OpenAI provider |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage for knowledge-base uploads |
+| `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` | Client analytics |
+| `VITE_SENTRY_DSN`, `SENTRY_DSN` | Error tracking |
+| `RESEND_API_KEY` | Transactional email |
+| `CRON_SECRET` | Authenticates scheduled job endpoints |
+| `CLERK_AUTHORIZED_PARTIES` | Comma-separated origins allowed for Clerk sessions |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `VITE_VAPID_PUBLIC_KEY` | Web push notifications |
+| `FREE_COMPARISONS_PER_DAY`, `FREE_FOLLOWUPS_PER_DAY`, `FREE_REFRESHES_PER_DAY`, `FREE_EXPORTS_PER_DAY` | Free-plan daily limits (defaults 5, 10, 3, 10) |
+
+> **Never put a secret in a `VITE_` variable.** Vite compiles `VITE_*` values into the browser bundle, so anyone can read them. Keep provider keys and database credentials in server-side variables only.
 
 ---
 
 ## Deployment
 
-### Vercel (Recommended)
+### Vercel
 
-1. Fork this repository
-2. Create a new project on [Vercel](https://vercel.com)
-3. Link your fork
-4. Set all environment variables from `.env.example`
-5. Deploy
+1. Import the repository into Vercel.
+2. Set the **Root Directory** to `frontend`.
+3. Add the variables from `frontend/.env.example` in the project settings.
+4. Deploy.
 
-The `vercel.json` file already configures:
-- Security headers (CSP, HSTS, X-Frame-Options, etc.)
-- API route rewrites
-- SPA fallback routing
+`frontend/vercel.json` sets the security headers (including Content Security Policy and HSTS) and the API and SPA rewrites.
 
 ### Docker
 
-```bash
-cd SideBy
-cp .env.docker.example .env
-# Fill in your keys
-docker compose up --build
-```
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:8080`
+`frontend/Dockerfile` builds the static frontend and serves it with nginx on port 5173.
 
 ---
 
-## Project Structure
+## API
 
-```
-SideBy/
-├── frontend/
-│   ├── src/
-│   │   ├── pages/           # Marketing + app pages
-│   │   ├── components/      # Reusable UI components
-│   │   ├── contexts/        # Auth, workspace, projects
-│   │   ├── lib/             # API client, analytics, taxonomy
-│   │   └── db/
-│   │       ├── schema.ts    # Drizzle ORM schema
-│   │       └── index.ts     # Database connection
-│   ├── api/                 # Vercel serverless functions
-│   │   ├── _lib/            # Shared backend libraries
-│   │   ├── comparisons/     # Comparison CRUD + actions
-│   │   ├── webhooks/        # Clerk webhook handler
-│   │   └── ...
-│   ├── public/              # Static assets
-│   ├── drizzle/             # Migration files
-│   └── scripts/             # DB seed, smoke tests
-├── backend/                 # Legacy Spring Boot (transitional)
-├── neon/                    # Neon migration SQL
-├── supabase/                # Supabase configs
-├── assets/                  # Logos, screenshots
-├── docker-compose.yml
-└── vercel.json
-```
+All API routes are served by `frontend/api/[...path].ts`, which dispatches to handlers in `frontend/api/_routes/`. Route groups include:
 
----
+| Area | Routes |
+|------|--------|
+| Comparisons | `comparisons/`, `jobs/`, `comparison-templates.ts`, `decision-matrices.ts` |
+| Workspaces and library | `workspace.ts`, `library.ts`, `collections.ts`, `public-collections.ts`, `prompts.ts`, `watchlists.ts`, `price-alerts.ts` |
+| Knowledge base | `knowledge.ts` |
+| Account and usage | `account.ts`, `usage.ts`, `settings.ts`, `api-keys/`, `team.ts` |
+| Billing and notifications | `billing/`, `push/`, `notifications.ts`, `webhooks/` |
+| Versioned API | `v1/` |
+| Health | `health/` |
 
-## API Overview
-
-### Comparison Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/comparisons` | Create a new comparison job |
-| `GET` | `/api/comparisons` | List user's comparison history |
-| `GET` | `/api/comparisons?action=taxonomy` | Get supported categories |
-| `GET` | `/api/comparisons/[id]` | Get a comparison by ID |
-| `POST` | `/api/comparisons/[id]/actions` | Follow-up questions |
-| `POST` | `/api/comparisons/[id]/visibility` | Toggle public/private |
-| `GET` | `/api/comparisons/by-slug/[slug]` | Public share link |
-
-### Workspace & Projects
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET/POST` | `/api/workspace?resource=workspaces` | Manage workspaces |
-| `GET/POST` | `/api/workspace?resource=projects` | Manage projects |
-
-### Knowledge Base
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/knowledge?action=upload` | Upload a document |
-| `GET` | `/api/knowledge?action=documents` | List documents |
-| `GET` | `/api/knowledge?action=search` | Semantic search |
-| `GET` | `/api/knowledge?action=document&id=` | Get a document |
-
-### Auth & Usage
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/webhooks/clerk` | Clerk webhook sync |
-| `GET` | `/api/usage` | Daily usage status |
-| `GET` | `/api/health` | Shallow service health (no dependency I/O) |
-| `GET` | `/api/health/db` | Bearer-protected Neon health check |
-
-All authenticated routes use `requireAuth()` middleware. Rate limits are enforced via `withRateLimit()`.
-
----
-
-## Rate Limits (Free Tier)
-
-| Feature | Limit |
-|---------|-------|
-| Comparisons | 5 / day |
-| Follow-ups | 10 / day |
-| Refreshes | 3 / day |
-| Exports | 10 / day |
-
-Configurable via environment variables. Returns `429` with `Retry-After` header when exceeded.
-
----
-
-## Customization
-
-### Adding a Comparison Category
-
-Edit `frontend/src/lib/comparisonTaxonomy.ts`:
-
-```typescript
-export const COMPARISON_CATEGORIES = {
-  my_category: {
-    id: "my_category",
-    label: "My Category",
-    description: "...",
-    examples: ["A vs B"],
-    defaultDimensions: dims([
-      ["Dimension 1", "Description", 1.0],
-    ]),
-    keywords: ["keyword"],
-    entityHints: ["entity"],
-    // ...
-  },
-};
-```
-
-### Changing AI Provider
-
-Edit `frontend/api/_lib/providers/` and update the adapter in `ai-adapter.ts`.
-
-### Custom Rate Limits
-
-```env
-FREE_COMPARISONS_PER_DAY=10
-FREE_FOLLOWUPS_PER_DAY=20
-```
-
----
-
-## Database Schema
-
-Key tables:
-
-- `users` / `orgs` / `org_memberships` — synced from Clerk webhooks
-- `workspaces` / `projects` — user-created containers
-- `comparisons` — main research job (status, progress, result JSON)
-- `comparison_entities` / `comparison_dimensions` / `comparison_sources` / `comparison_facts` / `comparison_scores` — normalized result data
-- `ai_runs` / `ai_run_steps` — per-job AI call telemetry
-- `usage_events` — raw usage event log
-- `query_analytics` — rejected/accepted query analytics
-
-See `frontend/src/db/schema.ts` for the full schema.
+Authenticated routes call `requireAuth()`. Expensive routes apply rate limits.
 
 ---
 
 ## Testing
 
 ```bash
-# Type check
-pnpm run typecheck
-
-# Lint
+cd frontend
 pnpm lint
-
-# Smoke test (requires .env.local)
-# pnpm tsx scripts/smoke-test.ts
+pnpm typecheck
+pnpm test
+pnpm test:e2e
 ```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, tests, build, and the Playwright suite.
 
 ---
 
 ## Contributing
 
-We welcome contributions! Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for guidelines.
-
-Quick contribution flow:
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Short version:
 
 ```bash
-git checkout -b feature/your-feature-name
-# Make changes
-pnpm lint
-pnpm build
-git commit -m "feat: your feature"
-git push origin feature/your-feature-name
-# Open a Pull Request
+git checkout -b feat/your-change
+# make the change, then run the checks above
+git commit -m "feat: your change"
+git push origin feat/your-change
+# open a pull request
 ```
+
+---
+
+## Security
+
+- Authentication through Clerk; API routes require a verified session
+- Ownership checks on comparison, workspace, and team routes
+- Rate limits and daily quotas on expensive endpoints
+- Content Security Policy and security headers in `frontend/vercel.json`
+- Clerk and Slack webhook signature verification
+- Provider API keys are used only on the server
+
+To report a vulnerability, follow [SECURITY.md](SECURITY.md). Please do not open a public issue for security problems.
+
+---
+
+## License
+
+SideBy is released under the [MIT License](LICENSE).
 
 ---
 
@@ -422,47 +304,24 @@ git push origin feature/your-feature-name
 - [x] Core comparison pipeline
 - [x] Source-backed research
 - [x] Category taxonomy
-- [x] Public/private sharing
+- [x] Public and private sharing
 - [x] Knowledge base
-- [x] Rate limiting & usage tracking
-- [ ] Verify central SnapSolve/Dodo checkout, entitlement, and cancellation end to end
+- [x] Rate limiting and usage tracking
+- [ ] Verify the central SnapSolve/Dodo checkout, entitlement, and cancellation flow end to end
 - [ ] Pro plan features
-- [ ] Multi-entity comparisons (3+)
+- [ ] Multi-entity comparisons (3 or more)
 - [ ] Team collaboration
 - [ ] API for third-party integrations
 
-See [SNAPSOLVE_MASTER_PLAN.md](./SNAPSOLVE_MASTER_PLAN.md) for the full roadmap.
+Longer-term plans live in [SNAPSOLVE_MASTER_PLAN.md](SNAPSOLVE_MASTER_PLAN.md).
 
 ---
 
-## Security
-
-- Content Security Policy (CSP) configured
-- HSTS, X-Frame-Options, X-XSS-Protection headers
-- Rate limiting on expensive endpoints
-- Input validation via Zod
-- SQL injection prevention via Drizzle ORM
-- API keys never exposed to frontend
-- Clerk webhook request signing
-
-For responsible disclosure, see [SECURITY.md](./SECURITY.md).
-
----
-
-## License
-
-[MIT License](./LICENSE)
-
----
-
-## Community & Support
+## Community
 
 - **Issues:** [GitHub Issues](https://github.com/AminSS99/SideBy/issues)
-- **Discussions:** [GitHub Discussions](https://github.com/AminSS99/SideBy/discussions)
-- **Website:** [https://snapsolve.ink](https://snapsolve.ink)
-- **Live Demo:** [https://sideby-kappa.vercel.app](https://sideby-kappa.vercel.app)
-
----
+- **Website:** [snapsolve.ink](https://snapsolve.ink)
+- **Live demo:** [sideby-kappa.vercel.app](https://sideby-kappa.vercel.app)
 
 <p align="center">
   <strong>Made with ❤️ by the SnapSolve team</strong><br/>

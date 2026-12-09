@@ -20,10 +20,19 @@ Thumbs.db
 *.log
 npm-debug.log*
 
-# Environment
+# Environment and credentials (only *.example templates are tracked)
 .env
+.env.*
+!.env.example
+!.env.*.example
 .env.local
 .env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 frontend/.env
 frontend/.env.local
 frontend/.env.*.local
