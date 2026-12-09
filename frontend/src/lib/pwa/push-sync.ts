@@ -15,6 +15,7 @@
  */
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl, envConfig } from "@/config/env";
+import { sendActivityHeartbeat } from "@/lib/pwa/activity";
 
 // ─── Platform detection ─────────────────────────────────────────────────────
 
@@ -290,6 +291,9 @@ export async function enablePushOnThisDevice(userId: string | null | undefined):
     const subscription = await ensureBrowserSubscription(registration, vapidKey);
     await registerOnServer(subscription);
     setDevicePushPref(userId, "on");
+    // Teach the server this person's timezone and language so the first
+    // suggestion lands at a sensible local time. Never blocks enabling.
+    void sendActivityHeartbeat({ force: true });
     return { ok: true, endpoint: subscription.endpoint };
   } catch (error) {
     return {

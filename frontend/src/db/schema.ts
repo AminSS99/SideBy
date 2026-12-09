@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   integer,
+  smallint,
   boolean,
   jsonb,
   numeric,
@@ -1039,6 +1040,54 @@ export const pushSubscriptions = pgTable(
   (table) => [
     uniqueIndex("push_subscriptions_endpoint_unique_idx").on(table.endpoint),
     index("push_subscriptions_user_idx").on(table.clerkUserId),
+  ],
+);
+
+// ─── Push engagement (neon/migrations/022) ──────────────────────────────────
+
+export const pushEngagementState = pgTable(
+  "push_engagement_state",
+  {
+    clerkUserId: text("clerk_user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    frequency: text("frequency").default("balanced").notNull(),
+    allowResults: boolean("allow_results").default(true).notNull(),
+    allowSuggestions: boolean("allow_suggestions").default(true).notNull(),
+    allowReminders: boolean("allow_reminders").default(true).notNull(),
+    timezone: text("timezone"),
+    locale: text("locale").default("en").notNull(),
+    lastActiveAt: timestamp("last_active_at", { withTimezone: true }),
+    lastEngagementAt: timestamp("last_engagement_at", { withTimezone: true }),
+    nextEligibleAt: timestamp("next_eligible_at", { withTimezone: true }),
+    engagementSentCount: integer("engagement_sent_count").default(0).notNull(),
+    ignoredStreak: integer("ignored_streak").default(0).notNull(),
+    welcomeSentAt: timestamp("welcome_sent_at", { withTimezone: true }),
+    preferredHour: smallint("preferred_hour"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("push_engagement_due_idx").on(table.nextEligibleAt)],
+);
+
+export const pushDeliveryLog = pgTable(
+  "push_delivery_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: text("kind").notNull(),
+    topic: text("topic"),
+    category: text("category"),
+    variant: text("variant"),
+    devicesReached: integer("devices_reached").default(0).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).defaultNow().notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("push_delivery_log_user_idx").on(table.clerkUserId, table.sentAt),
+    index("push_delivery_log_sent_idx").on(table.sentAt),
   ],
 );
 

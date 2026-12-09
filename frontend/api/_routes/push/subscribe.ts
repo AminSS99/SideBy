@@ -7,6 +7,7 @@ import { requireAuth } from "../../_lib/auth.js";
 import { ensureUserRow } from "../../_lib/db-auth.js";
 import { sendJson } from "../../_lib/sideby.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
+import { onDeviceSubscribed } from "../../_lib/engagement-engine.js";
 import { logger } from "../../_lib/log.js";
 import { checkRateLimit } from "../../_lib/rate-limit.js";
 import {
@@ -60,6 +61,10 @@ export default async function handler(
     // push_subscriptions references users(id); a fresh sign-up may beat the Clerk webhook.
     await ensureUserRow(db, auth.userId);
     const stored = await upsertSubscription(db, auth.userId, subscription, userAgent);
+    // Schedule the welcome nudge. Best-effort: the device is stored either way.
+    await onDeviceSubscribed(db, auth.userId).catch((error) =>
+      logger.warn("Engagement scheduling failed", { error: error instanceof Error ? error.message : String(error) }),
+    );
 
     captureServerEvent(auth.userId, "push_subscription_created", {
       endpoint_host: safeHost(subscription.endpoint),

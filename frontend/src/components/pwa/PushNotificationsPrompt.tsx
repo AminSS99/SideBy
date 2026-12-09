@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Bell, X } from "@/components/icons";
 import { useAuth } from "@/contexts/AuthContext";
 import { useT } from "@/i18n";
+import { sendActivityHeartbeat } from "@/lib/pwa/activity";
 import {
   enablePushOnThisDevice,
   fetchPushStatus,
@@ -51,6 +52,18 @@ export function PushNotificationsPrompt() {
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [userId]);
+
+  // Activity heartbeat: tells the server this person is around (so nudges go to
+  // people who've been away) and attributes taps on a notification. Throttled.
+  useEffect(() => {
+    if (!userId || !inApp) return;
+    void sendActivityHeartbeat();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void sendActivityHeartbeat();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [userId, inApp]);
 
   // 2. Installed-app opt-in card.
   useEffect(() => {

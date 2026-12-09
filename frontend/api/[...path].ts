@@ -68,11 +68,14 @@ import healthHandler from "./_routes/health.js";
 import healthDbHandler from "./_routes/health/db.js";
 import integrationsSlack from "./_routes/integrations/slack.js";
 import jobsDrain from "./_routes/jobs/drain.js";
+import jobsEngagement from "./_routes/jobs/engagement.js";
 import openapiHandler from "./_routes/openapi.js";
 import promptsHandler from "./_routes/prompts.js";
 import pushSubscribe from "./_routes/push/subscribe.js";
 import pushUnsubscribe from "./_routes/push/unsubscribe.js";
 import pushStatus from "./_routes/push/status.js";
+import pushActivity from "./_routes/push/activity.js";
+import pushPreferences from "./_routes/push/preferences.js";
 import pushTestSend from "./_routes/push/test-send.js";
 import searchHandler from "./_routes/search.js";
 import webSearchHandler from "./_routes/web-search.js";
@@ -339,9 +342,18 @@ async function routeRequest(
     if (segment1 === "test" && segment2 === undefined) {
       return pushTestSend(request, response);
     }
+    if (segment1 === "activity" && segment2 === undefined) {
+      return pushActivity(request, response);
+    }
+    if (segment1 === "preferences" && segment2 === undefined) {
+      return pushPreferences(request, response);
+    }
   }
   if (segment0 === "jobs" && segment1 === "drain") {
     return jobsDrain(request, response);
+  }
+  if (segment0 === "jobs" && segment1 === "engagement") {
+    return jobsEngagement(request, response);
   }
   if (segment0 === "seo" && segment1 === "sitemap") {
     return seoSitemap(request, response);

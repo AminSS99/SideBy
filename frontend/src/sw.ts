@@ -10,8 +10,9 @@
  * - SPA navigations fall back to the precached shell when the network fails.
  *
  * Push: notifications are only shown for validated payloads carrying an
- * explicit type; clicking opens the deep-linked comparison URL on the
- * same origin.
+ * explicit type; clicking opens the deep-linked URL on the same origin and
+ * tags it (?sbn=<id>) so the app can attribute the open. Action buttons,
+ * haptics and the home-screen badge are progressive enhancements.
  */
 /// <reference lib="webworker" />
 
@@ -35,7 +36,11 @@ declare const self: ServiceWorkerGlobalScope & {
 const NOTIFICATION_TYPES = [
   "comparison.completed",
   "comparison.failed",
+  "comparison.reminder",
   "price.alert",
+  "engage.welcome",
+  "engage.suggest",
+  "engage.winback",
   "test",
 ] as const;
 
@@ -48,7 +53,55 @@ interface SideByPushPayload {
   tag?: string;
   type: NotificationType;
   comparisonId?: string;
+  /** Delivery-log id so the app can attribute the open. */
+  nid?: string;
 }
+
+/**
+ * Notification fields that the TypeScript DOM/worker libs omit but Chrome,
+ * Edge, Firefox (Android) and Safari honour. Unsupported fields are ignored.
+ */
+interface RichNotificationOptions extends NotificationOptions {
+  actions?: Array<{ action: string; title: string }>;
+  renotify?: boolean;
+  vibrate?: number[];
+  timestamp?: number;
+}
+
+const ACTION_LABELS = {
+  en: { open: "Open", compare: "Compare now", view: "View results", retry: "Retry", later: "Not now" },
+  ru: { open: "Открыть", compare: "Сравнить", view: "Смотреть", retry: "Повторить", later: "Не сейчас" },
+  az: { open: "Aç", compare: "Müqayisə et", view: "Bax", retry: "Yenidən", later: "İndi yox" },
+} as const;
+
+function actionLabels() {
+  const lang = (self.navigator.language || "en").slice(0, 2).toLowerCase();
+  return lang === "ru" || lang === "az" ? ACTION_LABELS[lang] : ACTION_LABELS.en;
+}
+
+function actionsFor(type: NotificationType): Array<{ action: string; title: string }> {
+  const label = actionLabels();
+  switch (type) {
+    case "comparison.completed":
+    case "comparison.reminder":
+      return [{ action: "open", title: label.view }];
+    case "comparison.failed":
+      return [{ action: "open", title: label.retry }];
+    case "engage.welcome":
+    case "engage.suggest":
+    case "engage.winback":
+      return [
+        { action: "open", title: label.compare },
+        { action: "later", title: label.later },
+      ];
+    default:
+      return [];
+  }
+}
+
+/** Gentle haptics: a double tap for results, a single tap for suggestions. */
+const vibrationFor = (type: NotificationType): number[] =>
+  type === "comparison.completed" || type === "comparison.failed" ? [80, 60, 80] : [60];
 
 const isNotificationType = (value: unknown): value is NotificationType =>
   typeof value === "string" && (NOTIFICATION_TYPES as readonly string[]).includes(value);
@@ -86,6 +139,9 @@ function parseSideByPushPayload(raw: unknown): SideByPushPayload | null {
 
   if (typeof candidate.tag === "string" && candidate.tag.length > 0 && candidate.tag.length <= 120) {
     payload.tag = candidate.tag;
+  }
+  if (typeof candidate.nid === "string" && /^[0-9a-f-]{36}$/i.test(candidate.nid)) {
+    payload.nid = candidate.nid;
   }
   if (
     typeof candidate.comparisonId === "string" &&
@@ -217,33 +273,75 @@ self.addEventListener("push", (event) => {
   const targetUrl = new URL(payload.url, self.location.origin).toString();
 
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/icon-192.png",
-      // Android draws the badge as an alpha mask in the status bar, so it
-      // must be a white silhouette on transparency.
-      badge: "/notification-badge.png",
-      tag: payload.tag ?? `sideby:${payload.type}`,
-      data: {
-        url: targetUrl,
-        type: payload.type,
-        comparisonId: payload.comparisonId ?? null,
-      },
-    }),
+    (async () => {
+      const options: RichNotificationOptions = {
+        body: payload.body,
+        icon: "/icon-192.png",
+        // Android draws the badge as an alpha mask in the status bar, so it
+        // must be a white silhouette on transparency.
+        badge: "/notification-badge.png",
+        tag: payload.tag ?? `sideby:${payload.type}`,
+        // Same-tag replacements (completed → reminder) should still alert.
+        renotify: true,
+        vibrate: vibrationFor(payload.type),
+        timestamp: Date.now(),
+        actions: actionsFor(payload.type),
+        data: {
+          url: targetUrl,
+          type: payload.type,
+          comparisonId: payload.comparisonId ?? null,
+          nid: payload.nid ?? null,
+        },
+      };
+      await self.registration.showNotification(payload.title, options);
+
+      // Home-screen badge (installed apps): number of notifications still waiting.
+      try {
+        const nav = self.navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void> };
+        if (nav.setAppBadge) {
+          const waiting = await self.registration.getNotifications();
+          await nav.setAppBadge(Math.max(1, waiting.length));
+        }
+      } catch {
+        // Badging is cosmetic and unsupported on many platforms.
+      }
+    })(),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const data = event.notification.data as { url?: unknown } | undefined;
-  const target =
+  // "Not now" just dismisses; everything else opens the deep link.
+  if (event.action === "later") return;
+
+  const data = event.notification.data as { url?: unknown; nid?: unknown } | undefined;
+  const base =
     typeof data?.url === "string" && data.url.length > 0
       ? data.url
       : "/app";
 
+  // Tag the open so the signed-in app can attribute it (see lib/pwa/activity.ts).
+  const target = (() => {
+    if (typeof data?.nid !== "string" || data.nid.length === 0) return base;
+    try {
+      const url = new URL(base, self.location.origin);
+      url.searchParams.set("sbn", data.nid);
+      return url.toString();
+    } catch {
+      return base;
+    }
+  })();
+
   event.waitUntil(
     (async () => {
+      try {
+        const nav = self.navigator as Navigator & { clearAppBadge?: () => Promise<void> };
+        await nav.clearAppBadge?.();
+      } catch {
+        // Cosmetic.
+      }
+
       const windowClients = await self.clients.matchAll({
         type: "window",
         includeUncontrolled: true,

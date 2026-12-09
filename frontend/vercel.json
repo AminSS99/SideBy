@@ -10,6 +10,10 @@
     {
       "path": "/api/watchlists-run",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/jobs/engagement",
+      "schedule": "0 14 * * *"
     }
   ],
   "headers": [

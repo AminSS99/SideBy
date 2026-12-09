@@ -3,6 +3,8 @@
  *
  * Bridges Vercel Hobby's once-per-day cron limitation by triggering:
  *  - Every 2 minutes (`*\/2 * * * *`): POST /api/jobs/drain (reclaims orphaned jobs & drains queued comparisons)
+ *  - Every 15 minutes (`*\/15 * * * *`): POST /api/jobs/engagement (push engagement cycle: welcome /
+ *    suggestion / win-back nudges and "your comparison is waiting" reminders)
  *  - Every hour (`0 * * * *`): POST /api/watchlists-run (executes due watchlist refreshes)
  *
  * Required secret:
@@ -34,7 +36,7 @@ function constantTimeEquals(a: string, b: string): boolean {
 
 async function invokeSideByCronEndpoint(
   env: Env,
-  path: "/api/jobs/drain" | "/api/watchlists-run",
+  path: "/api/jobs/drain" | "/api/watchlists-run" | "/api/jobs/engagement",
 ): Promise<{ path: string; status: number; ok: boolean; body: unknown; durationMs: number }> {
   const baseUrl = (env.SIDEBY_BASE_URL || "https://sideby.ink").replace(/\/+$/, "");
   const secret = env.CRON_SECRET?.trim();
@@ -69,20 +71,26 @@ async function invokeSideByCronEndpoint(
   };
 }
 
+const log = (event: string, controller: ScheduledController) => (res: unknown) => {
+  console.log(JSON.stringify({ event, cron: controller.cron, ...(res as object) }));
+};
+
 export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    const tasks: Array<Promise<unknown>> = [
-      invokeSideByCronEndpoint(env, "/api/jobs/drain").then((res) => {
-        console.log(JSON.stringify({ event: "cron.drain", cron: controller.cron, ...res }));
-      }),
-    ];
+    const tasks: Array<Promise<unknown>> = [];
+
+    // The drain runs on every tick except the dedicated 15-minute engagement cron,
+    // so it keeps its 2-minute cadence without being fired twice on shared minutes.
+    if (controller.cron !== "*/15 * * * *") {
+      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/drain").then(log("cron.drain", controller)));
+    }
+
+    if (controller.cron === "*/15 * * * *") {
+      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/engagement").then(log("cron.engagement", controller)));
+    }
 
     if (controller.cron === "0 * * * *") {
-      tasks.push(
-        invokeSideByCronEndpoint(env, "/api/watchlists-run").then((res) => {
-          console.log(JSON.stringify({ event: "cron.watchlists", cron: controller.cron, ...res }));
-        }),
-      );
+      tasks.push(invokeSideByCronEndpoint(env, "/api/watchlists-run").then(log("cron.watchlists", controller)));
     }
 
     ctx.waitUntil(
@@ -123,10 +131,13 @@ export default {
         return Response.json({ error: "Not found" }, { status: 404 });
       }
 
+      const job = url.searchParams.get("job");
       const targetPath =
-        url.searchParams.get("job") === "watchlists"
+        job === "watchlists"
           ? "/api/watchlists-run"
-          : "/api/jobs/drain";
+          : job === "engagement"
+            ? "/api/jobs/engagement"
+            : "/api/jobs/drain";
 
       const result = await invokeSideByCronEndpoint(env, targetPath);
       return Response.json(result, { status: result.ok ? 200 : 502 });

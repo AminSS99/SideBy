@@ -13,6 +13,7 @@ import { I18nProvider, useI18n } from "@/i18n";
 import { clerkAz } from "@/i18n/clerk-az";
 import { envConfig } from "@/config/env";
 import { initServiceWorker } from "@/lib/pwa/register";
+import { capturePendingNotificationOpen } from "@/lib/pwa/activity";
 import { installChunkRecovery } from "@/lib/chunk-recovery";
 import { installDomMutationGuard } from "@/lib/dom-mutation-guard";
 import gsap from "gsap";
@@ -37,6 +38,8 @@ installDomMutationGuard();
 void import("@/lib/sentry")
   .then(({ initSentry }) => initSentry())
   .catch(() => { /* Offline or blocked reporting never prevents rendering. */ });
+// Before the router mounts: notification taps arrive as /…?sbn=<id>.
+capturePendingNotificationOpen();
 initServiceWorker();
 
 const clerkOptions = {

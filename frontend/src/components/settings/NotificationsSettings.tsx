@@ -5,6 +5,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { GlowCard } from "@/components/GlowCard";
 import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
+import { NotificationPreview } from "@/components/pwa/NotificationPreview";
+import { NotificationPreferences } from "@/components/settings/NotificationPreferences";
 import { getPushAvailability, isIosDevice } from "@/lib/pwa/push-sync";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -55,8 +57,9 @@ export function NotificationsSettings() {
         </div>
 
         <p className="text-sm leading-relaxed text-[#fdfbf7]/55">
-          Get notified the moment a comparison finishes — or when research fails and needs your attention.
-          SideBy never sends notifications for progress updates.
+          Start a comparison, close the app, and carry on with your day — research keeps running on our servers and
+          we notify you the moment it finishes or needs attention. SideBy never sends notifications for progress
+          updates.
         </p>
 
         {error && (
@@ -194,19 +197,29 @@ export function NotificationsSettings() {
         )}
       </GlowCard>
 
-      <GlowCard className="p-8">
+      {isEnabled && <NotificationPreferences enabled={isEnabled} />}
+
+      <GlowCard className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">
           <Smartphone className="h-5 w-5 text-cyan-400" />
           <h2 className="font-serif text-2xl text-[#fdfbf7]">What you&apos;ll be notified about</h2>
         </div>
+        <div className="mb-6">
+          <NotificationPreview />
+        </div>
         <ul className="space-y-3 text-sm leading-relaxed text-[#fdfbf7]/60">
           <li className="flex items-start gap-3">
             <CheckCircle2 className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-            A comparison you started completes successfully.
+            A comparison you started completes successfully — even if you closed SideBy.
           </li>
           <li className="flex items-start gap-3">
             <ShieldAlert className="mt-1 h-3.5 w-3.5 shrink-0 text-amber-400" />
             Research fails after automatic retries and needs your attention.
+          </li>
+          <li className="flex items-start gap-3">
+            <Bell className="mt-1 h-3.5 w-3.5 shrink-0 text-yellow-300" />
+            A comparison idea picked from what you research, now and then, when you&apos;ve been away (you choose how
+            often).
           </li>
           <li className="flex items-start gap-3">
             <Send className="mt-1 h-3.5 w-3.5 shrink-0 text-cyan-400" />

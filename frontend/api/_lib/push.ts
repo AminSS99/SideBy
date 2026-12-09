@@ -8,7 +8,7 @@ import { and, eq } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
 import { createDbClient, type DbClient } from "../../src/db/index.js";
-import { pushSubscriptions } from "../../src/db/schema.js";
+import { pushDeliveryLog, pushEngagementState, pushSubscriptions } from "../../src/db/schema.js";
 import { logger } from "./log.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
@@ -41,9 +41,20 @@ export function getPublicVapidKey(): string {
 export const PUSH_NOTIFICATION_TYPES = [
   "comparison.completed",
   "comparison.failed",
+  "comparison.reminder",
   "price.alert",
+  "engage.welcome",
+  "engage.suggest",
+  "engage.winback",
   "test",
 ] as const;
+
+/** Types that report the outcome of something the user asked for (gated by "results"). */
+const RESULT_TYPES: ReadonlySet<PushNotificationType> = new Set([
+  "comparison.completed",
+  "comparison.failed",
+  "price.alert",
+]);
 
 export type PushNotificationType = (typeof PUSH_NOTIFICATION_TYPES)[number];
 
@@ -54,6 +65,8 @@ export interface PushPayload {
   tag?: string;
   type: PushNotificationType;
   comparisonId?: string;
+  /** Delivery-log id; echoed back by the app when the notification is opened. */
+  nid?: string;
 }
 
 const truncate = (value: string, max: number) =>
@@ -316,18 +329,86 @@ export async function sendPayloadToSubscriptions(
   return summary;
 }
 
+function isUniqueViolation(error: unknown): boolean {
+  const candidate = error as { code?: unknown; cause?: { code?: unknown } } | null;
+  return candidate?.code === "23505" || candidate?.cause?.code === "23505";
+}
+
+export interface PushLogMeta {
+  topic?: string | null;
+  category?: string | null;
+  variant?: string | null;
+}
+
+/**
+ * Sends one payload to every device of a user, logs it (so opens can be
+ * attributed) and prunes dead endpoints. Result-type pushes honour the user's
+ * "results" preference; all pushes are skipped when the user has no devices.
+ * Never throws.
+ */
 export async function notifyUserOfComparisonEvent(params: {
   userId: string;
   payload: PushPayload;
+  log?: PushLogMeta;
+  /** Reuse a caller's client (the engagement cycle sends many pushes per run). */
+  db?: DbClient;
+  /** Injected in tests. */
+  deliver?: PushDeliveryFn;
 }): Promise<DeliverySummary | null> {
-  if (!isPushConfigured()) return null;
+  if (!isPushConfigured() && !params.deliver) return null;
 
   try {
-    const db = createDbClient();
+    const db = params.db ?? createDbClient();
+
+    if (RESULT_TYPES.has(params.payload.type)) {
+      // Best-effort: before migration 022 is applied the table is missing and
+      // result alerts must keep working.
+      const prefs = await db
+        .select({ allowResults: pushEngagementState.allowResults })
+        .from(pushEngagementState)
+        .where(eq(pushEngagementState.clerkUserId, params.userId))
+        .limit(1)
+        .then((rows) => rows[0])
+        .catch(() => undefined);
+      if (prefs && !prefs.allowResults) return null;
+    }
+
     const subscriptions = await listUserSubscriptions(db, params.userId);
     if (subscriptions.length === 0) return null;
 
-    const summary = await sendPayloadToSubscriptions(subscriptions, params.payload);
+    let payload = params.payload;
+    let logId: string | null = null;
+    try {
+      const [row] = await db
+        .insert(pushDeliveryLog)
+        .values({
+          clerkUserId: params.userId,
+          kind: payload.type,
+          topic: params.log?.topic ?? payload.comparisonId ?? null,
+          category: params.log?.category ?? null,
+          variant: params.log?.variant ?? null,
+        })
+        .returning({ id: pushDeliveryLog.id });
+      logId = row?.id ?? null;
+      if (logId) payload = { ...payload, nid: logId };
+    } catch (error) {
+      // A second reminder for the same comparison hits the partial unique index: stay quiet.
+      if (payload.type === "comparison.reminder" && isUniqueViolation(error)) return null;
+      // Logging is best-effort: a missing table must never block delivery.
+      logger.warn("Push delivery log insert failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    const summary = await sendPayloadToSubscriptions(subscriptions, payload, params.deliver);
+
+    if (logId) {
+      if (summary.sent > 0) {
+        await db.update(pushDeliveryLog).set({ devicesReached: summary.sent }).where(eq(pushDeliveryLog.id, logId));
+      } else {
+        await db.delete(pushDeliveryLog).where(eq(pushDeliveryLog.id, logId));
+      }
+    }
 
     // Prune dead endpoints so future sends stay fast.
     if (summary.expiredEndpoints.length > 0) {

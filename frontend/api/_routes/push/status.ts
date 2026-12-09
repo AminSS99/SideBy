@@ -7,6 +7,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../../_lib/auth.js";
 import { sendJson } from "../../_lib/sideby.js";
 import { getPublicVapidKey, isPushConfigured, listUserSubscriptions } from "../../_lib/push.js";
+import { getPreferences } from "../../_lib/engagement-engine.js";
 import { createDbClient } from "../../../src/db/index.js";
 
 export const config = {
@@ -30,14 +31,19 @@ export default async function handler(
         configured: false,
         publicVapidKey: null,
         devices: [],
+        preferences: null,
       });
     }
 
     const db = createDbClient();
-    const subscriptions = await listUserSubscriptions(db, auth.userId);
+    const [subscriptions, preferences] = await Promise.all([
+      listUserSubscriptions(db, auth.userId),
+      getPreferences(db, auth.userId).catch(() => null),
+    ]);
 
     return sendJson(response, {
       configured: true,
+      preferences,
       publicVapidKey: getPublicVapidKey(),
       devices: subscriptions.map((subscription) => ({
         endpoint: subscription.endpoint,
