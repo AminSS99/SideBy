@@ -1,5 +1,6 @@
 import React from "react";
 import type { ComparisonTaxonomySummary } from "@/lib/comparisonTaxonomy";
+import type { EntityImage } from "@/lib/entityImages";
 
 export type EntityKey = "a" | "b";
 
@@ -9,6 +10,8 @@ export type Entity = {
   mark: string;
   hex: string;
   logoUrl?: string;
+  /** Ordered, licensed images; the first is the hero. Absent or empty means fall back to logo/monogram. */
+  images?: EntityImage[];
 };
 
 export type ComparisonFact = {
@@ -84,6 +87,7 @@ export type ComparisonData = {
   context: string;
   taxonomy?: ComparisonTaxonomySummary;
   entities: { a: Entity; b: Entity };
+  imagesCheckedAt?: string;
   sourceCount: number;
   updatedAt: string;
   verdict: {

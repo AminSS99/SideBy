@@ -4,6 +4,7 @@ import { useGSAP } from "@gsap/react";
 import { colors } from "@/config/brand";
 import { resolveLogo } from "@/lib/logos";
 import { panelClass } from "./constants";
+import { EntityGallery } from "./EntityGallery";
 import type { Entity } from "./types";
 import { useT } from "@/i18n";
 
@@ -70,6 +71,7 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
       className={`${panelClass} overflow-hidden border-t-2 p-6 sm:p-8 transition-shadow hover:shadow-[0_20px_40px_rgba(0,0,0,0.5)]`}
       style={{ borderTopColor: accentColor }}
     >
+      <EntityGallery entity={entity} accentColor={accentColor} className="mb-5" />
       <div className="mb-6 flex items-center gap-4 sm:gap-5 transform-translate-z-20">
         {logo && !logoFailed ? (
           <div 

@@ -18,6 +18,7 @@ import {
 } from "@/components/icons";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api";
+import { useEntityImageBackfill } from "@/hooks/useEntityImageBackfill";
 import { buildApiUrl } from "@/config/env";
 import { researchSteps } from "@/lib/comparisonUtils";
 import { captureEvent } from "@/lib/posthog";
@@ -199,6 +200,7 @@ const ComparisonDetailPage = () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [job?.status, comparisonQuery]);
+  useEntityImageBackfill(id, job?.status === "completed" ? job.result : null, viewedHistoricalVersionNumber === undefined, () => void comparisonQuery.refetch());
   const translation = useResultTranslation(id, job?.status === "completed" ? job.result : null);
   const result = viewedHistoricalResult || (job?.status === "completed" ? translation.displayed : job?.result);
   const isFirstFlow = searchParams.get("first") === "1" || isStoredFirstComparison(user?.id, id);
