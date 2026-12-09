@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getJobLimits } from "../job-limits.js";
 
-const defaults = { maxCostUsd: 0.5, maxTimeMs: 300_000, maxSearchCalls: 12, maxAiCalls: 6 };
+const defaults = { maxCostUsd: 0.5, maxTimeMs: 300_000, maxSearchCalls: 12, maxAiCalls: 10 };
 const keys = ["MAX_JOB_COST_USD", "MAX_JOB_TIME_MS", "MAX_SEARCH_CALLS", "MAX_AI_CALLS"];
 afterEach(() => vi.unstubAllEnvs());
 
@@ -45,7 +45,7 @@ describe("retry budget checkpoints", () => {
   it("a new worker inherits spent calls, dollars, and the original clock", async () => {
     const { restoreJobBudget, reserveJobCall } = await import("../job-limits.js");
     const now = Date.now();
-    const restored = restoreJobBudget({ totalCost: 0.1, startTime: now - 1000, searchCalls: 7, aiCalls: 6 }, true, now);
+    const restored = restoreJobBudget({ totalCost: 0.1, startTime: now - 1000, searchCalls: 7, aiCalls: 10 }, true, now);
     expect(restored.startTime).toBe(now - 1000);
     expect(restored.totalCost).toBe(0.1);
     expect(() => reserveJobCall(restored, "ai", defaults)).toThrow(/budget/);

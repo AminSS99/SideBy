@@ -45,7 +45,7 @@ Generic chatbots answer from memory. SideBy shows the sources it used for every 
 
 ## Features
 
-- **Eight-step research pipeline** with per-job guardrails: $0.50 cost cap, 5-minute time limit, 12 searches, and 6 AI calls
+- **Eight-step research pipeline** with per-job guardrails: $0.50 cost cap, 5-minute time limit, 12 searches, and 10 AI calls
 - **Source-backed results**: every stored fact keeps the URL it was extracted from
 - **Category taxonomy**: software, developer tools, AI tools, products, companies, and more, each with its own dimensions and search rules (`frontend/src/lib/comparisonTaxonomy.ts`)
 - **Follow-up questions** answered by vector search over the facts already gathered
@@ -81,7 +81,7 @@ Each job retries up to two times with exponential backoff (1 s, then 2 s), track
 | **Auth** | Clerk (users, organizations, memberships, webhooks) |
 | **Database** | Neon Postgres with Drizzle ORM |
 | **Cache and limits** | Upstash Redis |
-| **AI** | DeepSeek (primary), with Azure OpenAI and OpenRouter as fallbacks |
+| **AI** | Configurable providers: DeepSeek, OpenAI, Azure OpenAI, Anthropic, Gemini, OpenRouter. `AI_PRIMARY_PROVIDER` picks the preferred one |
 | **Search** | Tavily |
 | **Extraction** | Firecrawl |
 | **Embeddings** | OpenAI `text-embedding-3-small` |
@@ -193,7 +193,7 @@ The full list, with placeholder values, is in [`frontend/.env.example`](frontend
 | `DATABASE_URL` | Neon Postgres connection string |
 | `REDIS_URL` | Upstash Redis REST URL |
 | `REDIS_TOKEN` | Upstash Redis REST token |
-| `DEEPSEEK_API_KEY` | Primary language model |
+| `DEEPSEEK_API_KEY` | Language model (DeepSeek by default; any one configured provider is enough) |
 | `TAVILY_API_KEY` | Web search |
 | `FIRECRAWL_API_KEY` | Page extraction |
 | `OPENAI_API_KEY` | Embeddings (`text-embedding-3-small`) |
@@ -202,8 +202,12 @@ The full list, with placeholder values, is in [`frontend/.env.example`](frontend
 
 | Variable | Purpose |
 |----------|---------|
-| `OPENROUTER_API_KEY` | Fallback model provider |
+| `AI_PRIMARY_PROVIDER` | Preferred model provider (`deepseek`, `openai`, `azure`, and others in `frontend/api/_lib/llm.ts`) |
 | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT` | Azure OpenAI provider |
+| `ANTHROPIC_API_KEY` | Anthropic provider |
+| `GEMINI_API_KEY` | Gemini provider |
+| `OPENROUTER_API_KEY` | OpenRouter provider |
+| `MAX_AI_CALLS` | Per-job AI call cap |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage for knowledge-base uploads |
 | `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` | Client analytics |
 | `VITE_SENTRY_DSN`, `SENTRY_DSN` | Error tracking |

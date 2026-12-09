@@ -197,8 +197,8 @@ export function listSelectableModels(): SelectableModel[] {
   }
 
   if (isKeyPresent(process.env.GEMINI_API_KEY)) {
-    const m = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
-    models.push({ id: `gemini:${m}`, label: "Gemini Flash", provider: "gemini", model: m });
+    const m = process.env.GEMINI_MODEL?.trim() || "gemini-4-hydrogen";
+    models.push({ id: `gemini:${m}`, label: "Gemini 4 Hydrogen", provider: "gemini", model: m });
   }
 
   if (isKeyPresent(process.env.OPENROUTER_API_KEY)) {
