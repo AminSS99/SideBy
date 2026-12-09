@@ -90,15 +90,8 @@ export function useResultTranslation(comparisonId: string | undefined, original:
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
-  return {
-    supported,
-    lang,
-    status,
-    wanted,
-    enable,
-    disable,
-    retry,
-    displayed: supported && wanted && status === "done" && translated && original
+  const displayed = useMemo(
+    () => supported && wanted && status === "done" && translated && original
       ? {
           ...translated,
           imagesCheckedAt: original.imagesCheckedAt,
@@ -108,6 +101,18 @@ export function useResultTranslation(comparisonId: string | undefined, original:
           },
         }
       : original ?? null,
+    [supported, wanted, status, translated, original],
+  );
+
+  return {
+    supported,
+    lang,
+    status,
+    wanted,
+    enable,
+    disable,
+    retry,
+    displayed,
     isTranslated: supported && wanted && status === "done" && translated !== null,
   };
 }

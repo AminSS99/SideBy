@@ -50,6 +50,33 @@ async function assertNoHorizontalOverflow(page: Page) {
 
 test.use({ serviceWorkers: "block" });
 
+for (const locale of [
+  { lang: "en", open: "Enlarge image", alt: "Supabase product photo", thumb: "Show image 2 of 2: internals", internalAlt: "Supabase internals", close: "Close" },
+  { lang: "az", open: "Şəkli böyüt", alt: "Supabase məhsul şəkli", thumb: "2/2 şəkli göstər: daxili quruluş", internalAlt: "Supabase daxili quruluş", close: "Bağla" },
+  { lang: "ru", open: "Увеличить изображение", alt: "Supabase, фото продукта", thumb: "Показать изображение 2 из 2: внутреннее устройство", internalAlt: "Supabase, внутреннее устройство", close: "Закрыть" },
+]) {
+  test(`localized image gallery ${locale.lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setup(page, responseWith({ a: [image("a-hero.svg", "product"), image("a-pcb.svg", "internals")], b: [image("b-hero.svg", "product")] }));
+    await page.goto(`/app/comparisons/${COMPARISON_ID}?lang=${locale.lang}`);
+    const gallery = page.getByTestId("entity-gallery").first();
+    const trigger = gallery.getByRole("button", { name: `${locale.open}: ${locale.alt}`, exact: true });
+    await expect(trigger.locator("img")).toBeVisible();
+    await expect(trigger.locator("img")).toHaveAttribute("alt", locale.alt);
+    await gallery.getByRole("button", { name: locale.thumb, exact: true }).click();
+    await expect(gallery.getByRole("button", { name: `${locale.open}: ${locale.internalAlt}`, exact: true }).locator("img")).toHaveCSS("opacity", "1");
+    await gallery.getByRole("button", { name: `${locale.open}: ${locale.internalAlt}`, exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("img")).toHaveAttribute("alt", locale.internalAlt);
+    await expect(dialog.getByRole("link", { name: /Jane Doe/ })).toBeVisible();
+    await dialog.getByRole("button", { name: locale.close, exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await assertNoHorizontalOverflow(page);
+    if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/localized-${locale.lang}-390.png`, fullPage: false });
+  });
+}
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test.describe(`entity images at ${viewport.width}px`, () => {
     test.use({ viewport });
