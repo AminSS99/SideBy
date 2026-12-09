@@ -24,6 +24,7 @@
  * and stripping them would silently change public rendering.
  */
 
+import { readEntityImages, type EntityImage } from "./entityImages.js";
 import { readComparisonBenchmarkSnapshot, type ComparisonBenchmarks } from "./ai-benchmarks.js";
 
 const VERSION = "public-projection/v2";
@@ -35,6 +36,7 @@ export type PublicEntity = {
   /** Presentation color used by the shared score/chart components. */
   hex: string;
   logoUrl?: string;
+  images?: EntityImage[];
 };
 
 export type PublicFact = {
@@ -176,6 +178,8 @@ function projectEntity(value: unknown): PublicEntity | null {
   };
   const logoUrl = pickSafePublicUrl(value.logoUrl);
   if (logoUrl) entity.logoUrl = logoUrl;
+  const images = readEntityImages(value.images);
+  if (images.length > 0) entity.images = images;
   return entity;
 }
 

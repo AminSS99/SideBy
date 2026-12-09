@@ -17,6 +17,8 @@ export interface ExtractedPage {
     sourceURL?: string;
     url?: string;
     title?: string;
+    ogImage?: string | string[];
+    twitterImage?: string | string[];
   };
   contentHash: string;
 }
@@ -88,7 +90,7 @@ export async function extractPage(url: string): Promise<ExtractedPage | null> {
   const data = (await response.json()) as {
     data?: {
       markdown?: string;
-      metadata?: { title?: string; sourceURL?: string; url?: string };
+      metadata?: ExtractedPage["metadata"];
     };
   };
 

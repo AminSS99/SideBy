@@ -29,6 +29,9 @@ import { computeResultDiff } from "./diff-engine.js";
 import { getPrimaryProvider } from "./providers/index.js";
 import { searchEntitySources } from "./search.js";
 import { extractPage } from "./firecrawl.js";
+import { pageImageUrl } from "./entity-images/providers/page.js";
+import { resolveEntityImages, type PageImageHint } from "./entity-images/index.js";
+import type { EntityImage } from "../../src/lib/entityImages.js";
 import { redisAcquireLockToken, redisForceReleaseLock, redisReleaseLock, redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
 import { embedText, embedTexts } from "./embeddings.js";
@@ -614,6 +617,13 @@ export async function runComparisonJob(
     const extracted = await runExtractionStep(ctx, sources, benchmarkPackets);
     await updateComparisonProgress(ctx, 50, 3);
 
+    // Best-effort entity images run beside steps 4-7 with their own budget; the stage never throws.
+    const imagesPromise = resolveEntityImages({
+      entities: parsed.entities.slice(0, 2).map(entity => ({ name: entity.name, type: entity.type, category: ctx.taxonomy.category })),
+      pages: extracted.flatMap((page): PageImageHint[] => page.ogImage ? [{ pageUrl: page.url, pageTitle: page.title, entityName: page.entityName, imageUrl: page.ogImage }] : []),
+      userId,
+    });
+
     // Step 4: Generate dimensions
     const dimensions = await runDimensionStep(ctx, parsed);
     await updateComparisonProgress(ctx, 60, 4, { dimensionsCount: dimensions.length });
@@ -652,6 +662,9 @@ export async function runComparisonJob(
       ctx.taxonomy,
     );
     if (benchmarkSnapshot) result.benchmarks = benchmarkSnapshot;
+    const [imagesA = [], imagesB = []] = await imagesPromise;
+    result.entities.a = attachImages(result.entities.a, imagesA);
+    result.entities.b = attachImages(result.entities.b, imagesB);
 
     // Phase 11: Calibrate overall confidence
     const normalized = normalizeQuery(ctx.query, {
@@ -1361,6 +1374,7 @@ async function runExtractionStep(
     title: string;
     markdown: string;
     entityName: string;
+    ogImage?: string;
   }> = benchmarkPackets.map(packet => ({ url: packet.url, title: packet.title, markdown: packet.content, entityName: packet.entityName }));
   const verifiedUrls = new Set(benchmarkPackets.map(packet => citationKey(packet.url)));
   const scrapeSources = sources.filter(source => !verifiedUrls.has(citationKey(source.url)));
@@ -1391,6 +1405,7 @@ async function runExtractionStep(
             title: page.title || source?.title || "",
             markdown: page.markdown,
             entityName: source?.entityName || "",
+            ogImage: pageImageUrl(page.metadata),
           });
 
           // Update source with extraction status
@@ -2297,6 +2312,10 @@ function buildVerdictSlots(
   }
 
   return slots;
+}
+
+function attachImages<T extends object>(entity: T, images: EntityImage[]): T {
+  return images.length > 0 ? { ...entity, images } : entity;
 }
 
 export function buildResultJson(

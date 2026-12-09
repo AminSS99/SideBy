@@ -187,6 +187,7 @@ type Entity = {
   color: string;
   hex: string;
   logoUrl?: string;
+  images?: import("../../src/lib/entityImages.js").EntityImage[];
 };
 
 type Verdict = {
