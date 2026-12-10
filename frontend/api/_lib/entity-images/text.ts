@@ -1,4 +1,4 @@
-import type { EntityImageRole } from "./types.js";
+import type { EntityImageRole, ImageCandidate, ImageEntity } from "./types.js";
 
 const VARIANT_WORDS = new Set(["pro", "max", "plus", "ultra", "mini", "xl", "fold", "lite", "se", "air", "ti", "super", "slim"]);
 const NOISE = /\b(\d{3,4}p|vp9|opus|fps|hands-?on|screenshot from|thumbnail|wallpaper|poster|banner|vector)\b|\.(svg|gif)$/i;
@@ -48,6 +48,7 @@ export function titleMatchesEntity(title: string, entityName: string): boolean {
 const ROLE_WORDS = new Set([
   "logo", "wordmark", "pcb", "board", "internals", "internal", "teardown", "motherboard", "circuit", "diagram",
   "architecture", "schematic", "screenshot", "flowchart", "infographic", "front", "back", "rear", "top", "bottom", "side", "view", "the", "of", "a", "and", "file", "main",
+  "flag", "map", "outline", "satellite",
 ]);
 
 /** For unreviewed extra images: the title may add only role words (logo, PCB, diagram...) to the entity name, nothing else. */
@@ -105,4 +106,27 @@ export function entityKind(type: string | undefined, category: string | undefine
   if (HARDWARE_TYPES.test(haystack)) return "hardware";
   if (SOFTWARE_TYPES.test(haystack)) return "software";
   return "general";
+}
+
+export function candidateMatchesContext(candidate: ImageCandidate, entity: ImageEntity): boolean {
+  if (candidate.origin === "page" && candidate.official) return true;
+  const metadata = normalizeText(`${candidate.title} ${candidate.description ?? ""}`);
+  const context = `${entity.type ?? ""} ${entity.category ?? ""}`;
+  if (entityKind(entity.type, entity.category) === "software") {
+    if (/\b(commune|municipality|village|landscape|skyline|mountain|seaside|church|cathedral)\b/.test(metadata)) return false;
+    const softwareSubject = /\b(software|framework|javascript|typescript|programming|frontend|sdk|database|application)\b|\bvue js\b/.test(metadata);
+    if (!softwareSubject && !titleIsOnlyEntityAndRole(candidate.title, entity.name)) return false;
+  }
+  if (/\b(football|soccer|basketball|team|club|sports)\b/i.test(context)) {
+    if (/\b(city|municipality|stadium|venue|museum|trophy|skyline|palacio|camp nou)\b/.test(metadata)) return false;
+    if (!/\b(football|soccer|basketball|team|club|players|squad|crest)\b/.test(metadata) && !titleIsOnlyEntityAndRole(candidate.title, entity.name)) return false;
+  }
+  if (/\b(country|countries|nation)\b/i.test(context)) {
+    if (candidate.origin === "wikipedia") {
+      if (!/\b(country|nation|sovereign state|republic|kingdom)\b/.test(normalizeText(candidate.description ?? ""))) return false;
+    }
+    const imageTitle = candidate.origin === "wikipedia" ? candidate.title.split(" — ").at(-1) ?? candidate.title : candidate.title;
+    if (!titleIsOnlyEntityAndRole(imageTitle, entity.name)) return false;
+  }
+  return true;
 }

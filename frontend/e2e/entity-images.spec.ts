@@ -56,6 +56,8 @@ for (const locale of [
   { lang: "ru", open: "Увеличить изображение", alt: "Supabase, фото продукта", thumb: "Показать изображение 2 из 2: внутреннее устройство", internalAlt: "Supabase, внутреннее устройство", close: "Закрыть" },
 ]) {
   test(`localized image gallery ${locale.lang}`, async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await page.setViewportSize({ width: 390, height: 844 });
     await setup(page, responseWith({ a: [image("a-hero.svg", "product"), image("a-pcb.svg", "internals")], b: [image("b-hero.svg", "product")] }));
     await page.goto(`/app/comparisons/${COMPARISON_ID}?lang=${locale.lang}`);
@@ -63,6 +65,8 @@ for (const locale of [
     const trigger = gallery.getByRole("button", { name: `${locale.open}: ${locale.alt}`, exact: true });
     await expect(trigger.locator("img")).toBeVisible();
     await expect(trigger.locator("img")).toHaveAttribute("alt", locale.alt);
+    await gallery.getByRole("button", { name: locale.thumb, exact: true }).click();
+    await gallery.getByRole("list").getByRole("button").first().click();
     await gallery.getByRole("button", { name: locale.thumb, exact: true }).click();
     await expect(gallery.getByRole("button", { name: `${locale.open}: ${locale.internalAlt}`, exact: true }).locator("img")).toHaveCSS("opacity", "1");
     await gallery.getByRole("button", { name: `${locale.open}: ${locale.internalAlt}`, exact: true }).click();
@@ -73,6 +77,7 @@ for (const locale of [
     await dialog.getByRole("button", { name: locale.close, exact: true }).click();
     await expect(dialog).toBeHidden();
     await assertNoHorizontalOverflow(page);
+    expect(pageErrors).toEqual([]);
     if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/localized-${locale.lang}-390.png`, fullPage: false });
   });
 }

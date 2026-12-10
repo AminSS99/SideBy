@@ -70,7 +70,7 @@ export function maxImagesPerEntity(env: (name: string) => string | undefined = (
 }
 
 export function entityImageCacheKey(entity: ImageEntity, max: number): string {
-  return `entity-images:v1:${normalizeText(entity.name)}:${normalizeText(entity.category ?? "general") || "general"}:${max}`;
+  return `entity-images:v2:${normalizeText(entity.name)}:${normalizeText(entity.type ?? "unknown")}:${normalizeText(entity.category ?? "general") || "general"}:${max}`;
 }
 
 function defaultDeps(): ResolveDeps {

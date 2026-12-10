@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronLeft, ChevronRight, X } from "@/components/icons";
 import { readEntityImages, type EntityImage } from "@/lib/entityImages";
@@ -39,14 +39,21 @@ export const EntityGallery = ({ entity, accentColor, className = "" }: EntityGal
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const heroRef = useRef<HTMLImageElement>(null);
 
   const images = useMemo(() => readEntityImages(entity.images).filter((image) => !failed.has(image.url)), [entity.images, failed]);
   const markLoaded = useCallback((url: string) => setLoaded((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
   const markFailed = useCallback((url: string) => setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url))), []);
 
-  if (images.length === 0) return null;
   const index = Math.min(activeIndex, images.length - 1);
   const active = images[index];
+  const activeUrl = active?.url;
+  useEffect(() => {
+    const node = heroRef.current;
+    if (activeUrl && node?.complete && node.naturalWidth > 0) markLoaded(activeUrl);
+  }, [activeUrl, markLoaded]);
+
+  if (!active) return null;
   const roleLabel = (image: EntityImage) => t(`res.image.role.${image.role}` as MessageKey);
   const altFor = (image: EntityImage) => t("res.image.alt", { name: entity.name, role: roleLabel(image) });
   const step = (delta: number) => setActiveIndex((index + delta + images.length) % images.length);
@@ -54,9 +61,7 @@ export const EntityGallery = ({ entity, accentColor, className = "" }: EntityGal
   const renderImage = (image: EntityImage, extra: string, onLoaded: boolean) => (
     <img
       key={image.url}
-      ref={(node) => {
-        if (node?.complete && node.naturalWidth > 0) markLoaded(image.url);
-      }}
+      ref={heroRef}
       src={image.url}
       alt={altFor(image)}
       width={image.width ?? 1200}

@@ -11,6 +11,16 @@ afterEach(() => {
 });
 
 describe("wikipedia provider", () => {
+  it("returns no image when Wikipedia supplies no pageimage, without borrowing a Pro variant", async () => {
+    const ctx = ctxFor({
+      "generator=search": { query: { pages: [
+        { title: "Pixel 9", index: 1, description: "2024 Android smartphones developed by Google" },
+        { title: "Pixel 9 Pro Fold", index: 2, pageimage: "Google_Pixel_9_Pro_Fold.jpg" },
+      ] } },
+    });
+    expect(await wikipediaProvider.search({ name: "Google Pixel 9", type: "smartphone" }, ctx)).toEqual([]);
+    expect(ctx.calls).toHaveLength(1);
+  });
   it("returns the lead image of the matching article with licence and attribution", async () => {
     const ctx = ctxFor({
       "generator=search": {
