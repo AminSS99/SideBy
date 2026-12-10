@@ -118,7 +118,9 @@ export function candidateMatchesContext(candidate: ImageCandidate, entity: Image
     if (!softwareSubject && !titleIsOnlyEntityAndRole(candidate.title, entity.name)) return false;
   }
   if (/\b(football|soccer|basketball|team|club|sports)\b/i.test(context)) {
-    if (/\b(city|municipality|stadium|venue|museum|trophy|skyline|palacio|camp nou)\b/.test(metadata)) return false;
+    const nameTokens = new Set(tokens(entity.name));
+    const subjectMetadata = metadata.split(" ").filter((token) => !nameTokens.has(token)).join(" ");
+    if (/\b(city|municipality|stadium|venue|museum|trophy|skyline|palacio|camp nou)\b/.test(subjectMetadata)) return false;
     if (!/\b(football|soccer|basketball|team|club|players|squad|crest)\b/.test(metadata) && !titleIsOnlyEntityAndRole(candidate.title, entity.name)) return false;
   }
   if (/\b(country|countries|nation)\b/i.test(context)) {

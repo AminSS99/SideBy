@@ -54,4 +54,24 @@ describe("entity context before deterministic or model selection", () => {
   it("does not share ambiguous-name choices across detected entity types", () => {
     expect(entityImageCacheKey({ name: "Barcelona", type: "city" }, 4)).not.toBe(entityImageCacheKey({ name: "Barcelona", type: "football club" }, 4));
   });
+
+  it.each(["Manchester City", "Oklahoma City Thunder"])("keeps %s team images when City is part of the name", async (name) => {
+    const generate = vi.fn(async () => '{"picks":[]}');
+    const image = candidate({
+      title: `${name} (lead image of Wikipedia article) — ${name} team.jpg`,
+      description: "Professional sports club and team",
+      origin: "wikipedia",
+      exactTitle: true,
+    });
+    expect((await selectImages({ name, type: "sports team" }, [image], 4, { generate })).picks).toEqual([image]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("still rejects a City club's stadium, skyline and trophy", async () => {
+    const generate = vi.fn(async () => '{"picks":[{"id":0,"role":"photo"}]}');
+    for (const subject of ["stadium", "skyline", "trophy"]) {
+      expect((await selectImages({ name: "Manchester City", type: "football club" }, [candidate({ title: `Manchester City ${subject}.jpg` })], 4, { generate })).picks).toEqual([]);
+    }
+    expect(generate).not.toHaveBeenCalled();
+  });
 });

@@ -182,6 +182,7 @@ type ResearchScheduler = (promise: Promise<void>) => void;
 
 type Entity = {
   name: string;
+  type?: string;
   subtitle: string;
   mark: string;
   color: string;

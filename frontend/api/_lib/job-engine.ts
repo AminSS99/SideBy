@@ -30,7 +30,7 @@ import { getPrimaryProvider } from "./providers/index.js";
 import { searchEntitySources } from "./search.js";
 import { extractPage } from "./firecrawl.js";
 import { pageImageUrl } from "./entity-images/providers/page.js";
-import { resolveEntityImages, type PageImageHint } from "./entity-images/index.js";
+import { imagesEnabled, resolveEntityImages, type PageImageHint } from "./entity-images/index.js";
 import type { EntityImage } from "../../src/lib/entityImages.js";
 import { redisAcquireLockToken, redisForceReleaseLock, redisReleaseLock, redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
@@ -651,7 +651,7 @@ export async function runComparisonJob(
       .from(comparisons)
       .where(eq(comparisons.id, comparisonId))
       .limit(1);
-    const result: ReturnType<typeof buildResultJson> & { benchmarks?: ComparisonBenchmarks } = buildResultJson(
+    const result: ReturnType<typeof buildResultJson> & { benchmarks?: ComparisonBenchmarks; imagesCheckedAt?: string } = buildResultJson(
       parsed,
       sources,
       facts,
@@ -665,6 +665,7 @@ export async function runComparisonJob(
     const [imagesA = [], imagesB = []] = await imagesPromise;
     result.entities.a = attachImages(result.entities.a, imagesA);
     result.entities.b = attachImages(result.entities.b, imagesB);
+    if (imagesEnabled()) result.imagesCheckedAt = new Date().toISOString();
 
     // Phase 11: Calibrate overall confidence
     const normalized = normalizeQuery(ctx.query, {
@@ -2363,12 +2364,14 @@ export function buildResultJson(
     entities: {
       a: {
         name: nameA,
+        ...(entityA?.type ? { type: entityA.type } : {}),
         subtitle: parsed.comparisonType || parsed.context || "",
         mark: nameA[0]?.toUpperCase() || "A",
         hex: entityHex(nameA),
       },
       b: {
         name: nameB,
+        ...(entityB?.type ? { type: entityB.type } : {}),
         subtitle: parsed.comparisonType || parsed.context || "",
         mark: nameB[0]?.toUpperCase() || "B",
         hex: entityHex(nameB),

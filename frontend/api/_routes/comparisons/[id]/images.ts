@@ -2,23 +2,26 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createDbClient } from '../../../../src/db/index.js';
-import { comparisons } from '../../../../src/db/schema.js';
+import { comparisonEntities, comparisons } from '../../../../src/db/schema.js';
 import { readEntityImages, type EntityImage } from '../../../../src/lib/entityImages.js';
 import { requireAuth } from '../../../_lib/auth.js';
 import { canAccessComparison } from '../../../_lib/db-auth.js';
 import { imagesEnabled, resolveEntityImages } from '../../../_lib/entity-images/index.js';
 import { redisAcquireLock } from '../../../_lib/redis.js';
 import { withRateLimit } from '../../../_lib/route-guard.js';
+import { normalizeText } from '../../../_lib/entity-images/text.js';
+import type { ImageEntity } from '../../../_lib/entity-images/types.js';
 import { sendJson } from '../../../_lib/sideby.js';
 import { httpError, methodNotAllowed, requireUuidParam, sendRouteError } from '../../../_lib/route-utils.js';
 
 type StoredResult = {
-  entities?: { a?: { name?: unknown; images?: unknown }; b?: { name?: unknown; images?: unknown } };
+  entities?: { a?: { name?: unknown; type?: unknown; images?: unknown }; b?: { name?: unknown; type?: unknown; images?: unknown } };
   taxonomy?: { category?: unknown };
   imagesCheckedAt?: unknown;
 };
 
 const nameOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 120) : null);
+const typeOf = (value: unknown) => typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : undefined;
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
   response.setHeader('Cache-Control', 'private, no-store');
@@ -46,20 +49,31 @@ export default async function handler(request: VercelRequest, response: VercelRe
       }
 
       const category = typeof result.taxonomy?.category === 'string' ? result.taxonomy.category : undefined;
-      const [imagesA, imagesB] = await resolveEntityImages({
-        entities: [{ name: nameA, category }, { name: nameB, category }],
+      const storedEntities = typeOf(result.entities?.a?.type) && typeOf(result.entities?.b?.type) ? [] : await db
+        .select({ name: comparisonEntities.name, metadata: comparisonEntities.metadata })
+        .from(comparisonEntities).where(eq(comparisonEntities.comparisonId, id));
+      const requested: Array<{ side: 'a' | 'b'; entity: ImageEntity }> = [];
+      for (const [side, name] of [['a', nameA], ['b', nameB]] as const) {
+        const stored = storedEntities.find((entity) => normalizeText(entity.name) === normalizeText(name));
+        const metadata = stored?.metadata;
+        const recoveredType = metadata && typeof metadata === 'object' && 'detectedType' in metadata ? typeOf(metadata.detectedType) : undefined;
+        const type = typeOf(result.entities?.[side]?.type) ?? recoveredType;
+        if (type) requested.push({ side, entity: { name, type, category } });
+      }
+      const resolved = requested.length ? await resolveEntityImages({
+        entities: requested.map(({ entity }) => entity),
         userId: auth.userId,
-    });
-    const checkedAt = new Date().toISOString();
-    let patched = sql`jsonb_set(${comparisons.result}, '{imagesCheckedAt}', to_jsonb(${checkedAt}::text))`;
-    const set = (side: 'a' | 'b', images: EntityImage[]) => {
-      if (images.length === 0) return;
-      patched = sql`jsonb_set(${patched}, ${`{entities,${side},images}`}::text[], ${JSON.stringify(images)}::jsonb)`;
-    };
-    set('a', imagesA ?? []);
-    set('b', imagesB ?? []);
-    await db.update(comparisons).set({ result: patched }).where(and(eq(comparisons.id, id), eq(comparisons.status, 'completed'), sql`${comparisons.result} = ${JSON.stringify(row.result)}::jsonb`));
-    return sendJson(response, { comparisonId: id, status: 'resolved', images: { a: imagesA ?? [], b: imagesB ?? [] } });
+      }) : [];
+      const images: Record<'a' | 'b', EntityImage[]> = { a: [], b: [] };
+      const checkedAt = new Date().toISOString();
+      let patched = sql`jsonb_set(${comparisons.result}, '{imagesCheckedAt}', to_jsonb(${checkedAt}::text))`;
+      for (const [index, { side, entity }] of requested.entries()) {
+        images[side] = resolved[index] ?? [];
+        patched = sql`jsonb_set(${patched}, ${`{entities,${side},type}`}::text[], ${JSON.stringify(entity.type)}::jsonb)`;
+        if (images[side].length) patched = sql`jsonb_set(${patched}, ${`{entities,${side},images}`}::text[], ${JSON.stringify(images[side])}::jsonb)`;
+      }
+      await db.update(comparisons).set({ result: patched }).where(and(eq(comparisons.id, id), eq(comparisons.status, 'completed'), sql`${comparisons.result} = ${JSON.stringify(row.result)}::jsonb`));
+      return sendJson(response, { comparisonId: id, status: 'resolved', images });
     });
   } catch (error) {
     return sendRouteError(response, error, 'Unable to load comparison images.');

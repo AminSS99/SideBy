@@ -6,6 +6,7 @@ export type EntityKey = "a" | "b";
 
 export type Entity = {
   name: string;
+  type?: string;
   subtitle: string;
   mark: string;
   hex: string;
