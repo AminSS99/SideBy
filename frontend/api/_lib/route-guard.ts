@@ -8,6 +8,7 @@ import { checkRouteLimit, formatLimitError } from "./rate-limit.js";
 import type { RateLimitAction } from "./rate-limit.js";
 import { sendJson } from "./sideby.js";
 import { assertRedisAvailable } from "./redis.js";
+import { checkEntityImageUserLimit } from "./entity-images/user-limit.js";
 import { captureServerEvent } from "./analytics.js";
 
 function readFirstHeaderValue(
@@ -61,13 +62,15 @@ async function admitOrCapacity<T>(
 export async function withRateLimit(
   request: VercelRequest,
   response: VercelResponse,
-  action: RateLimitAction,
+  action: RateLimitAction | "entityImages",
   handler: () => Promise<unknown>,
 ): Promise<unknown> {
   const auth = await authenticateRequest(request);
   const ip = getClientIp(request);
 
-  const admission = await admitOrCapacity(response, () => checkRouteLimit(auth.userId, ip, action, auth.orgId));
+  const admission = await admitOrCapacity(response, () => action === "entityImages"
+    ? checkEntityImageUserLimit(auth.userId)
+    : checkRouteLimit(auth.userId, ip, action, auth.orgId));
   if ("sent" in admission) return admission.sent;
   const limitResult = admission.result;
 
@@ -177,4 +180,3 @@ export function sendAtCapacityResponse(
     503,
   );
 }
-

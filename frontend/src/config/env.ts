@@ -5,7 +5,6 @@ const removeTrailingSlash = (value: string) => value.replace(/\/+$/, "");
 const apiBaseUrl = removeTrailingSlash(
   normalizeEnv(import.meta.env.VITE_API_BASE_URL),
 );
-const pexelsApiKey = normalizeEnv(import.meta.env.VITE_PEXELS_API_KEY);
 const turnstileSiteKey = normalizeEnv(import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY);
 const rawClerkPublishableKey = normalizeEnv(
   import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
@@ -55,12 +54,10 @@ const vapidPublicKey = normalizeEnv(import.meta.env.VITE_VAPID_PUBLIC_KEY);
 
 export const envConfig = {
   apiBaseUrl,
-  pexelsApiKey,
   turnstileSiteKey,
   clerkPublishableKey,
   isProductionBuild,
   hasApiBaseUrl: apiBaseUrl.length > 0,
-  hasPexelsApiKey: pexelsApiKey.length > 0,
   hasTurnstileConfig: turnstileSiteKey.length > 0,
   hasClerkConfig,
   canUseTestAuth,

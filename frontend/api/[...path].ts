@@ -22,6 +22,7 @@ import comparisonsIdVotes from "./_routes/comparisons/[id]/votes.js";
 import comparisonsIdFactFlags from "./_routes/comparisons/[id]/fact-flags.js";
 import comparisonsIdInsights from "./_routes/comparisons/[id]/insights.js";
 import comparisonsIdBenchmarks from "./_routes/comparisons/[id]/benchmarks.js";
+import comparisonsIdImages from "./_routes/comparisons/[id]/images.js";
 import comparisonsIdRelated from "./_routes/comparisons/[id]/related.js";
 import comparisonsIdActivity from "./_routes/comparisons/[id]/activity.js";
 import comparisonsIdPriceHistory from "./_routes/comparisons/[id]/price-history.js";
@@ -180,6 +181,7 @@ async function routeRequest(
       if (segment2 === "fact-flags") return comparisonsIdFactFlags(request, response);
       if (segment2 === "insights") return comparisonsIdInsights(request, response);
       if (segment2 === "benchmarks") return comparisonsIdBenchmarks(request, response);
+      if (segment2 === "images") return comparisonsIdImages(request, response);
       if (segment2 === "related") return comparisonsIdRelated(request, response);
       if (segment2 === "activity") return comparisonsIdActivity(request, response);
       if (segment2 === "price-history") return comparisonsIdPriceHistory(request, response);

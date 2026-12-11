@@ -90,6 +90,20 @@ export function useResultTranslation(comparisonId: string | undefined, original:
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
+  const displayed = useMemo(
+    () => supported && wanted && status === "done" && translated && original
+      ? {
+          ...translated,
+          imagesCheckedAt: original.imagesCheckedAt,
+          entities: {
+            a: { ...translated.entities.a, images: original.entities.a.images },
+            b: { ...translated.entities.b, images: original.entities.b.images },
+          },
+        }
+      : original ?? null,
+    [supported, wanted, status, translated, original],
+  );
+
   return {
     supported,
     lang,
@@ -98,7 +112,7 @@ export function useResultTranslation(comparisonId: string | undefined, original:
     enable,
     disable,
     retry,
-    displayed: supported && wanted && status === "done" && translated ? translated : original ?? null,
+    displayed,
     isTranslated: supported && wanted && status === "done" && translated !== null,
   };
 }
