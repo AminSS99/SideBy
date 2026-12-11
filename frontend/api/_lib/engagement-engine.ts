@@ -41,7 +41,8 @@ import {
   type HistoryItem,
   type Rng,
 } from "./engagement-planner.js";
-import { notifyUserOfComparisonEvent, type PushDeliveryFn } from "./push.js";
+import { notifyUserOfComparisonEvent, type PushDeliveryFn, type PushNotificationType } from "./push.js";
+import { markDiscoveryOpenedFromPush, markDiscoveryPushed, prepareDiscoveryPush } from "./discovery-engine.js";
 
 const DAY_MS = 86_400_000;
 const CYCLE_USER_LIMIT = 40;
@@ -210,8 +211,13 @@ export async function recordActivity(
           isNull(pushDeliveryLog.openedAt),
         ),
       )
-      .returning({ id: pushDeliveryLog.id });
+      .returning({ id: pushDeliveryLog.id, kind: pushDeliveryLog.kind, topic: pushDeliveryLog.topic });
     opened = marked.length > 0;
+    for (const entry of marked) {
+      if (entry.kind === "engage.discovery" && entry.topic && UUID_RE.test(entry.topic)) {
+        await markDiscoveryOpenedFromPush(db, userId, entry.topic, now);
+      }
+    }
 
     if (opened) {
       const recent = await db
@@ -451,7 +457,7 @@ async function processDueUser(
       and(
         eq(pushDeliveryLog.clerkUserId, userId),
         gte(pushDeliveryLog.sentAt, weekAgo),
-        inArray(pushDeliveryLog.kind, ["engage.welcome", "engage.suggest", "engage.winback"]),
+        inArray(pushDeliveryLog.kind, ["engage.welcome", "engage.suggest", "engage.winback", "engage.discovery"]),
       ),
     );
 
@@ -526,40 +532,64 @@ async function processDueUser(
   const kind = chooseEngagementKind({ welcomeSent: state.welcomeSentAt !== null, inactiveDays });
   const locale = normalizeLocale(state.locale);
 
-  const suggestions = pickSuggestions(
-    {
-      now,
-      history,
-      openedCategories: engageLogs.flatMap((row) => (row.openedAt && row.category ? [row.category] : [])),
-      recentlySuggested: engageLogs.flatMap((row) => (row.topic ? [row.topic] : [])),
-      count: 3,
-    },
-    rng,
-  );
-  if (suggestions.length === 0) return reschedule(new Date(now.getTime() + DAY_MS));
+  // A grounded discovery from the user's own data beats a generic suggestion.
+  // Welcome stays a welcome; with nothing good to say we fall back as before.
+  const discovery = kind === "engage.welcome" ? null : await prepareDiscoveryPush(db, userId, locale, { now, rng });
 
-  const lastVariant = engageLogs.find((row) => row.kind === kind)?.variant ?? null;
-  const copy = buildEngagementCopy(
-    { locale, kind, suggestions, inactiveDays: inactiveDays ?? undefined, personalized: history.length > 0 },
-    rng,
-    lastVariant,
-  );
-  const lead = suggestions[0];
-  const url = composeUrl(lead);
+  let outbound: {
+    type: PushNotificationType;
+    title: string;
+    body: string;
+    url: string;
+    tag: string;
+    log: { topic: string; category: string; variant: string };
+  };
+  if (discovery) {
+    outbound = {
+      type: "engage.discovery",
+      title: discovery.title,
+      body: discovery.body,
+      url: discovery.url,
+      tag: "sideby:discovery",
+      log: { topic: discovery.id, category: discovery.category, variant: discovery.kind },
+    };
+  } else {
+    const suggestions = pickSuggestions(
+      {
+        now,
+        history,
+        openedCategories: engageLogs.flatMap((row) => (row.openedAt && row.category ? [row.category] : [])),
+        recentlySuggested: engageLogs.flatMap((row) => (row.topic ? [row.topic] : [])),
+        count: 3,
+      },
+      rng,
+    );
+    if (suggestions.length === 0) return reschedule(new Date(now.getTime() + DAY_MS));
+
+    const lastVariant = engageLogs.find((row) => row.kind === kind)?.variant ?? null;
+    const copy = buildEngagementCopy(
+      { locale, kind, suggestions, inactiveDays: inactiveDays ?? undefined, personalized: history.length > 0 },
+      rng,
+      lastVariant,
+    );
+    const lead = suggestions[0];
+    outbound = {
+      type: kind,
+      title: copy.title,
+      body: copy.body,
+      url: composeUrl(lead),
+      // One slot for engagement nudges: a newer suggestion replaces an unseen older one.
+      tag: "sideby:engage",
+      log: { topic: lead.query, category: lead.category, variant: copy.variant },
+    };
+  }
 
   const summary = await notifyUserOfComparisonEvent({
     userId,
     db,
     deliver,
-    log: { topic: lead.query, category: lead.category, variant: copy.variant },
-    payload: {
-      type: kind,
-      title: copy.title,
-      body: copy.body,
-      url,
-      // One slot for engagement nudges: a newer suggestion replaces an unseen older one.
-      tag: "sideby:engage",
-    },
+    log: outbound.log,
+    payload: { type: outbound.type, title: outbound.title, body: outbound.body, url: outbound.url, tag: outbound.tag },
   });
 
   if (!summary || summary.sent === 0) {
@@ -592,13 +622,15 @@ async function processDueUser(
     .where(eq(pushEngagementState.clerkUserId, userId));
 
   // Mirror into the in-app inbox so the bell shows it even if the push is dismissed.
+  if (discovery) await markDiscoveryPushed(db, discovery.id, now).catch(() => undefined);
+
   await createNotification(db, {
     userId,
     kind: "system",
-    title: copy.title,
-    body: copy.body,
-    link: url,
-    metadata: { engagement: kind, category: lead.category },
+    title: outbound.title,
+    body: outbound.body,
+    link: outbound.url,
+    metadata: { engagement: outbound.type, category: outbound.log.category },
     dedupeKey: `engage:${userId}:${now.toISOString().slice(0, 13)}`,
   }).catch(() => undefined);
 

@@ -12,9 +12,10 @@ import * as studio from "./studio";
 import * as benchmarks from "./benchmarks";
 import * as push from "./push";
 import * as everyday from "./everyday";
+import * as discoveries from "./discoveries";
 
-export const extraScopes = { billing, settings, share, decisionIntel, decisionMatrix, decisionWatch, workspaces, insight, marketing, serverAndMobile, studio, benchmarks, push, everyday } as const;
+export const extraScopes = { billing, settings, share, decisionIntel, decisionMatrix, decisionWatch, workspaces, insight, marketing, serverAndMobile, studio, benchmarks, push, everyday, discoveries } as const;
 
-export const enExtra = { ...billing.en, ...settings.en, ...share.en, ...decisionIntel.en, ...decisionMatrix.en, ...decisionWatch.en, ...workspaces.en, ...insight.en, ...marketing.en, ...serverAndMobile.en, ...studio.en, ...benchmarks.en, ...push.en, ...everyday.en } as const;
-export const azExtra: Record<string, string> = { ...billing.az, ...settings.az, ...share.az, ...decisionIntel.az, ...decisionMatrix.az, ...decisionWatch.az, ...workspaces.az, ...insight.az, ...marketing.az, ...serverAndMobile.az, ...studio.az, ...benchmarks.az, ...push.az, ...everyday.az };
-export const ruExtra: Record<string, string> = { ...billing.ru, ...settings.ru, ...share.ru, ...decisionIntel.ru, ...decisionMatrix.ru, ...decisionWatch.ru, ...workspaces.ru, ...insight.ru, ...marketing.ru, ...serverAndMobile.ru, ...studio.ru, ...benchmarks.ru, ...push.ru, ...everyday.ru };
+export const enExtra = { ...billing.en, ...settings.en, ...share.en, ...decisionIntel.en, ...decisionMatrix.en, ...decisionWatch.en, ...workspaces.en, ...insight.en, ...marketing.en, ...serverAndMobile.en, ...studio.en, ...benchmarks.en, ...push.en, ...everyday.en, ...discoveries.en } as const;
+export const azExtra: Record<string, string> = { ...billing.az, ...settings.az, ...share.az, ...decisionIntel.az, ...decisionMatrix.az, ...decisionWatch.az, ...workspaces.az, ...insight.az, ...marketing.az, ...serverAndMobile.az, ...studio.az, ...benchmarks.az, ...push.az, ...everyday.az, ...discoveries.az };
+export const ruExtra: Record<string, string> = { ...billing.ru, ...settings.ru, ...share.ru, ...decisionIntel.ru, ...decisionMatrix.ru, ...decisionWatch.ru, ...workspaces.ru, ...insight.ru, ...marketing.ru, ...serverAndMobile.ru, ...studio.ru, ...benchmarks.ru, ...push.ru, ...everyday.ru, ...discoveries.ru };

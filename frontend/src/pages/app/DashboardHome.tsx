@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { DiscoveryCard } from "@/components/discoveries/DiscoveryCard";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Clock3,
@@ -141,6 +142,7 @@ const DashboardHome = () => {
 
   return (
     <div className="max-w-6xl space-y-6 sm:space-y-8" data-motion-owner="corbel">
+      <DiscoveryCard />
       {/* Hero Header */}
       <Land i={0}>
         <div className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-orange-500/[0.09] via-[#111]/80 to-fuchsia-500/[0.06] p-5 sm:p-8">

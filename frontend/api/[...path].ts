@@ -78,6 +78,8 @@ import pushStatus from "./_routes/push/status.js";
 import pushActivity from "./_routes/push/activity.js";
 import pushPreferences from "./_routes/push/preferences.js";
 import pushTestSend from "./_routes/push/test-send.js";
+import discoveriesCurrent from "./_routes/discoveries/current.js";
+import discoveriesEvent from "./_routes/discoveries/event.js";
 import searchHandler from "./_routes/search.js";
 import webSearchHandler from "./_routes/web-search.js";
 import seoSitemap from "./_routes/seo/sitemap.js";
@@ -349,6 +351,15 @@ async function routeRequest(
     }
     if (segment1 === "preferences" && segment2 === undefined) {
       return pushPreferences(request, response);
+    }
+  }
+  // Proactive discoveries
+  if (segment0 === "discoveries") {
+    if (segment1 === "current" && segment2 === undefined) {
+      return discoveriesCurrent(request, response);
+    }
+    if (segment1 === "event" && segment2 === undefined) {
+      return discoveriesEvent(request, response);
     }
   }
   if (segment0 === "jobs" && segment1 === "drain") {

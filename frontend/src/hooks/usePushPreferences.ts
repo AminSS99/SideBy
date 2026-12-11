@@ -10,6 +10,7 @@ export interface PushPreferences {
   allowResults: boolean;
   allowSuggestions: boolean;
   allowReminders: boolean;
+  allowDiscoveries: boolean;
 }
 
 const DEFAULTS: PushPreferences = {
@@ -17,6 +18,7 @@ const DEFAULTS: PushPreferences = {
   allowResults: true,
   allowSuggestions: true,
   allowReminders: true,
+  allowDiscoveries: true,
 };
 
 /**

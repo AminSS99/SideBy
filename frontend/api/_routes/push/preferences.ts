@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireAuth } from "../../_lib/auth.js";
 import { ensureUserRow } from "../../_lib/db-auth.js";
 import { getPreferences, updatePreferences } from "../../_lib/engagement-engine.js";
+import { getDiscoveriesEnabled, setDiscoveriesEnabled } from "../../_lib/discovery-engine.js";
 import { FREQUENCIES } from "../../_lib/engagement-planner.js";
 import { methodNotAllowed, sendRouteError } from "../../_lib/route-utils.js";
 import { sendJson } from "../../_lib/sideby.js";
@@ -25,6 +26,7 @@ const PreferencesPatchSchema = z
     allowResults: z.boolean(),
     allowSuggestions: z.boolean(),
     allowReminders: z.boolean(),
+    allowDiscoveries: z.boolean(),
   })
   .partial()
   .strict();
@@ -35,12 +37,24 @@ export default async function handler(request: VercelRequest, response: VercelRe
     const db = createDbClient();
 
     if (request.method === "GET") {
-      return sendJson(response, { preferences: await getPreferences(db, auth.userId) });
+      const [preferences, allowDiscoveries] = await Promise.all([
+        getPreferences(db, auth.userId),
+        getDiscoveriesEnabled(db, auth.userId),
+      ]);
+      return sendJson(response, { preferences: { ...preferences, allowDiscoveries } });
     }
     if (request.method === "PUT") {
-      const patch = PreferencesPatchSchema.parse(request.body ?? {});
+      const { allowDiscoveries, ...pushPatch } = PreferencesPatchSchema.parse(request.body ?? {});
       await ensureUserRow(db, auth.userId);
-      return sendJson(response, { preferences: await updatePreferences(db, auth.userId, patch) });
+      const preferences =
+        Object.keys(pushPatch).length > 0
+          ? await updatePreferences(db, auth.userId, pushPatch)
+          : await getPreferences(db, auth.userId);
+      const discoveriesEnabled =
+        allowDiscoveries === undefined
+          ? await getDiscoveriesEnabled(db, auth.userId)
+          : await setDiscoveriesEnabled(db, auth.userId, allowDiscoveries);
+      return sendJson(response, { preferences: { ...preferences, allowDiscoveries: discoveriesEnabled } });
     }
     return methodNotAllowed(response, ["GET", "PUT"]);
   } catch (error) {

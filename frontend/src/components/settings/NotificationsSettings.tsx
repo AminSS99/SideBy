@@ -6,7 +6,7 @@ import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { GlowCard } from "@/components/GlowCard";
 import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
 import { NotificationPreview } from "@/components/pwa/NotificationPreview";
-import { NotificationPreferences } from "@/components/settings/NotificationPreferences";
+import { DiscoveriesSettingCard, NotificationPreferences } from "@/components/settings/NotificationPreferences";
 import { getPushAvailability, isIosDevice } from "@/lib/pwa/push-sync";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -197,7 +197,7 @@ export function NotificationsSettings() {
         )}
       </GlowCard>
 
-      {isEnabled && <NotificationPreferences enabled={isEnabled} />}
+      {isEnabled ? <NotificationPreferences enabled={isEnabled} /> : <DiscoveriesSettingCard />}
 
       <GlowCard className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">

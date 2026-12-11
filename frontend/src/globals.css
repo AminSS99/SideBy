@@ -752,3 +752,29 @@ select {
     animation: none !important;
   }
 }
+
+/* ── Discoveries ("We found something for you"): one-time ember sheen ───────── */
+@keyframes sb-discovery-sheen {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.sb-discovery-sheen {
+  animation: sb-discovery-sheen 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-discovery-sheen {
+    display: none;
+    animation: none;
+  }
+}
