@@ -44,7 +44,7 @@ const freshnessMap: Record<string, FreshnessClass> = {
 };
 
 /** Max age in days before a comparison should be refreshed */
-const freshnessMaxAge: Record<FreshnessClass, number> = {
+export const freshnessMaxAge: Record<FreshnessClass, number> = {
   volatile: 7,   // AI tools, frameworks change weekly
   medium: 30,     // Backend, databases change monthly
   stable: 180,    // Cities, geography change slowly

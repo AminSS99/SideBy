@@ -8,6 +8,7 @@ import { createDbClient } from "../../src/db/index.js";
 import {
   apiKeys,
   comparisons,
+  discoveries,
   promptTemplates,
   userSettings,
   users,
@@ -89,6 +90,11 @@ export default async function handler(
           db.select().from(watchlists).where(eq(watchlists.createdBy, auth.userId)),
         ]);
 
+      // Added in migration 023; an account export must keep working before it is applied.
+      const discoveryRows = await Promise.resolve(
+        db.select().from(discoveries).where(eq(discoveries.clerkUserId, auth.userId)),
+      ).catch(() => []);
+
       return sendJson(response, {
         exportedAt: new Date().toISOString(),
         user: user[0] ?? null,
@@ -98,6 +104,7 @@ export default async function handler(
         apiKeys: keyRows,
         settings: settingsRow[0] ?? null,
         watchlists: watchlistRows,
+        discoveries: discoveryRows,
       });
     }
 

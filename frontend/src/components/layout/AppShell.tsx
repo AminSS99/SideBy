@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { CommandMenu } from "@/components/CommandMenu";
 import { BrandFooter } from "@/components/brand/BrandFooter";
+import { DiscoveryToastHost } from "@/components/discoveries/DiscoveryToastHost";
 
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { readOnboardingAttribution } from "@/lib/onboardingAttribution";
@@ -316,6 +317,7 @@ const AppShell = () => {
           )}
 
           <Outlet />
+          <DiscoveryToastHost />
 
           <div className="mt-12 pt-6 border-t border-white/10 lg:hidden flex justify-center pb-4">
             <BrandFooter />

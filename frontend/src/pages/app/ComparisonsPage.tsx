@@ -30,6 +30,7 @@ import { notifyResearchStarted } from "@/lib/background-research";
 import { markFirstComparisonStarted } from "@/lib/onboardingAttribution";
 import { EmptyState } from "@/components/EmptyState";
 import { GlowCard } from "@/components/GlowCard";
+import { DiscoveryCard } from "@/components/discoveries/DiscoveryCard";
 import { ComparisonComposer } from "@/components/ComparisonComposer";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
@@ -517,6 +518,7 @@ const ComparisonsPage = () => {
 
   return (
     <div ref={containerRef} className="space-y-6 sm:space-y-8">
+      <DiscoveryCard />
       {isFirstComparisonFlow && (
         <section className="first-flow-step relative overflow-hidden rounded-[28px] border border-orange-300/20 bg-[radial-gradient(circle_at_90%_0%,rgba(168,162,158,.14),transparent_36%),linear-gradient(135deg,rgba(250,204,21,.12),rgba(255,255,255,.025))] p-5 sm:p-7">
           <div className="relative z-10 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">

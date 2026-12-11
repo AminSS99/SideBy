@@ -6,6 +6,7 @@ import {
   timestamp,
   integer,
   smallint,
+  real,
   boolean,
   jsonb,
   numeric,
@@ -1090,6 +1091,45 @@ export const pushDeliveryLog = pgTable(
     index("push_delivery_log_sent_idx").on(table.sentAt),
   ],
 );
+
+// ─── Proactive discoveries (neon/migrations/023) ────────────────────────────
+
+export const discoveries = pgTable(
+  "discoveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    comparisonId: uuid("comparison_id").references(() => comparisons.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    variant: smallint("variant").default(0).notNull(),
+    score: real("score").default(0).notNull(),
+    url: text("url").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().default({}).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    shownAt: timestamp("shown_at", { withTimezone: true }),
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
+    openedAt: timestamp("opened_at", { withTimezone: true }),
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+    notInterestedAt: timestamp("not_interested_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("discoveries_user_dedupe_unique_idx").on(table.clerkUserId, table.dedupeKey),
+    index("discoveries_user_created_idx").on(table.clerkUserId, table.createdAt),
+  ],
+);
+
+export const discoveryPreferences = pgTable("discovery_preferences", {
+  clerkUserId: text("clerk_user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").default(true).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // ─── Research workspace expansion (neon/migrations/021) ─────────────────────
 

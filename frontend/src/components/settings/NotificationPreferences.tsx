@@ -6,6 +6,7 @@ import { GlowCard } from "@/components/GlowCard";
 import { cn } from "@/lib/utils";
 import { EASE, runGsapMotion } from "@/lib/motion";
 import { usePushPreferences, type PushFrequency } from "@/hooks/usePushPreferences";
+import { useI18n } from "@/i18n";
 
 const FREQUENCY_OPTIONS: Array<{ value: PushFrequency; label: string; hint: string; beats: number }> = [
   { value: "off", label: "Off", hint: "No suggestions", beats: 0 },
@@ -14,7 +15,7 @@ const FREQUENCY_OPTIONS: Array<{ value: PushFrequency; label: string; hint: stri
   { value: "lively", label: "Lively", hint: "Almost daily", beats: 3 },
 ];
 
-function Switch({
+export function Switch({
   checked,
   onChange,
   label,
@@ -70,6 +71,7 @@ function Switch({
  */
 export function NotificationPreferences({ enabled }: { enabled: boolean }) {
   const { preferences, loaded, saving, update } = usePushPreferences(enabled);
+  const { t } = useI18n();
   const root = useRef<HTMLDivElement>(null);
 
   // A small pop on the chosen cadence so the change feels acknowledged.
@@ -158,6 +160,14 @@ export function NotificationPreferences({ enabled }: { enabled: boolean }) {
             label="Reminders"
             description="One nudge if a finished comparison is still waiting for you."
           />
+          <Switch
+            checked={preferences.allowDiscoveries && preferences.frequency !== "off"}
+            disabled={saving || preferences.frequency === "off"}
+            onChange={(next) => void update({ allowDiscoveries: next })}
+            icon={<Sparkles className="h-4 w-4" />}
+            label={t("discoveries.setting.label")}
+            description={preferences.frequency === "off" ? t("discoveries.setting.offHint") : t("discoveries.setting.description")}
+          />
         </div>
 
         <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-[#fdfbf7]/35">
@@ -165,6 +175,31 @@ export function NotificationPreferences({ enabled }: { enabled: boolean }) {
           Never at night: suggestions only arrive between 9:00 and 21:00 your time, and at most a few a week.
         </p>
       </div>
+    </GlowCard>
+  );
+}
+
+/**
+ * The Discoveries switch for people who have not enabled push on this device:
+ * the in-app card works without notifications, so its control must too.
+ */
+export function DiscoveriesSettingCard() {
+  const { t } = useI18n();
+  const { preferences, saving, update } = usePushPreferences(true);
+  return (
+    <GlowCard className="p-6 sm:p-8" glowColor="rgba(250,204,21, 0.12)">
+      <div className="mb-5 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">
+        <Sparkles className="h-5 w-5 text-yellow-300" />
+        <h2 className="font-serif text-2xl text-[#fdfbf7]">{t("discoveries.setting.cardTitle")}</h2>
+      </div>
+      <Switch
+        checked={preferences.allowDiscoveries && preferences.frequency !== "off"}
+        disabled={saving || preferences.frequency === "off"}
+        onChange={(next) => void update({ allowDiscoveries: next })}
+        icon={<Sparkles className="h-4 w-4" />}
+        label={t("discoveries.setting.label")}
+        description={preferences.frequency === "off" ? t("discoveries.setting.offHint") : t("discoveries.setting.description")}
+      />
     </GlowCard>
   );
 }

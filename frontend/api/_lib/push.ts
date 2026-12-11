@@ -46,6 +46,7 @@ export const PUSH_NOTIFICATION_TYPES = [
   "engage.welcome",
   "engage.suggest",
   "engage.winback",
+  "engage.discovery",
   "test",
 ] as const;
 

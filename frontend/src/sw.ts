@@ -41,6 +41,7 @@ const NOTIFICATION_TYPES = [
   "engage.welcome",
   "engage.suggest",
   "engage.winback",
+  "engage.discovery",
   "test",
 ] as const;
 
@@ -87,6 +88,11 @@ function actionsFor(type: NotificationType): Array<{ action: string; title: stri
       return [{ action: "open", title: label.view }];
     case "comparison.failed":
       return [{ action: "open", title: label.retry }];
+    case "engage.discovery":
+      return [
+        { action: "open", title: label.open },
+        { action: "later", title: label.later },
+      ];
     case "engage.welcome":
     case "engage.suggest":
     case "engage.winback":
