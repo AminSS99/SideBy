@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DISCOVERY_WEEKLY_CAP,
+  staleAfterDays,
   MIN_DISCOVERY_SCORE,
   bridgePairs,
   evaluateDiscoveryGate,
@@ -87,12 +88,24 @@ describe("candidate generation", () => {
     expect(generateCandidates(snapshot([digest("A1", "B1", { changedFacts: 3, lastRefreshedAt: ago(40) })])).some((c) => c.kind === "facts_changed")).toBe(false);
   });
 
+  it("uses the pipeline's real freshness classes (volatile / medium / stable)", () => {
+    expect(staleAfterDays("volatile")).toBe(14);
+    expect(staleAfterDays("medium")).toBe(45);
+    expect(staleAfterDays("stable")).toBe(270);
+    expect(staleAfterDays("something-else")).toBe(45);
+  });
+
   it("suggests a refresh only past the freshness class threshold", () => {
-    const fast = digest("News A", "News B", { freshnessClass: "fast", createdAt: ago(20), updatedAt: ago(20) });
-    const fresh = digest("Docs A", "Docs B", { freshnessClass: "slow", createdAt: ago(20), updatedAt: ago(20) });
+    const fast = digest("News A", "News B", { freshnessClass: "volatile", createdAt: ago(20), updatedAt: ago(20) });
+    const fresh = digest("Docs A", "Docs B", { freshnessClass: "stable", createdAt: ago(60), updatedAt: ago(60) });
     const kinds = generateCandidates(snapshot([fast, fresh])).filter((c) => c.kind === "stale_refresh");
     expect(kinds).toHaveLength(1);
     expect(kinds[0].facts.days).toBe(20);
+  });
+
+  it("measures staleness from the last refresh run, not from creation", () => {
+    const refreshed = digest("Old A", "Old B", { createdAt: ago(90), updatedAt: ago(1), lastRefreshedAt: ago(1) });
+    expect(generateCandidates(snapshot([refreshed])).some((c) => c.kind === "stale_refresh")).toBe(false);
   });
 
   it("spots a close call from real dimension scores only", () => {
@@ -154,6 +167,7 @@ describe("candidate generation", () => {
     const publics = generateCandidates(snapshot(mine, [], pool)).filter((c) => c.kind === "public_trending");
     expect(publics.map((c) => c.url)).toEqual(["/compare/oneplus-13-vs-xiaomi-15"]);
     expect(publics[0].facts.votes).toBe(18);
+    expect(publics[0].comparisonId).toBe("p1");
   });
 });
 

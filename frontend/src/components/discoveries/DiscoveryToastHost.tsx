@@ -21,7 +21,16 @@ export function DiscoveryToastHost() {
   const { pathname } = useLocation();
   const { discovery, markShown, record } = useDiscovery();
   const announced = useRef<Set<string>>(new Set());
+  const visibleToast = useRef<string | null>(null);
   const onCardPage = /^\/app\/?$|^\/app\/comparisons\/?$/.test(pathname);
+
+  // Opting out (or any cache clear) also removes a toast that is already on screen.
+  useEffect(() => {
+    if (!discovery && visibleToast.current) {
+      toast.dismiss(visibleToast.current);
+      visibleToast.current = null;
+    }
+  }, [discovery]);
 
   useEffect(() => {
     if (!discovery || onCardPage || announced.current.has(discovery.id)) return;
@@ -32,6 +41,7 @@ export function DiscoveryToastHost() {
       announced.current.add(discovery.id);
       let handled = false;
       markShown(discovery, "toast");
+      visibleToast.current = `discovery-${discovery.id}`;
       toast.custom(
         (toastId) => (
           <div

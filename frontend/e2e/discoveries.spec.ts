@@ -168,3 +168,33 @@ for (const lang of LANGS) {
     await expect.poll(() => harness.events.map((e) => e.event)).toEqual(expect.arrayContaining(["shown", "not_interested"]));
   });
 }
+
+test("opting out of Discoveries clears the cached card and cancels the idle toast", async ({ page }) => {
+  await setup(page, "en");
+  await page.route("**/api/push/status", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ configured: true, publicVapidKey: null, devices: [] }) }),
+  );
+  let enabled = true;
+  await page.route("**/api/push/preferences", async (route) => {
+    const request = route.request();
+    if (request.method() === "PUT") enabled = (request.postDataJSON() as { allowDiscoveries: boolean }).allowDiscoveries;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ preferences: { frequency: "balanced", allowResults: true, allowSuggestions: true, allowReminders: true, allowDiscoveries: enabled } }),
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await page.goto("/app/settings?tab=notifications&lang=en");
+  const toggle = page.getByRole("switch", { name: /Discoveries/ });
+  await expect(toggle).toBeVisible({ timeout: 15_000 });
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await page.clock.fastForward(60_000);
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: discoveryFor("en").title })).toHaveCount(0);
+  await page.locator('a[href="/app/comparisons"]').first().click();
+  await expect(page).toHaveURL(/\/app\/comparisons/);
+  await expect(page.getByRole("heading", { name: discoveryFor("en").title })).toHaveCount(0);
+});

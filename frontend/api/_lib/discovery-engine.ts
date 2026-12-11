@@ -128,6 +128,12 @@ const numberOrNull = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const toDate = (value: unknown): Date | null => {
+  if (value === null || value === undefined) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
 const mean = (value: unknown): number | null => {
   if (!Array.isArray(value)) return null;
   const numbers = value.map(numberOrNull).filter((entry): entry is number => entry !== null);
@@ -167,7 +173,7 @@ async function loadMine(db: DbClient, userId: string): Promise<ComparisonDigest[
       isFavorited: comparisons.isFavorited,
       createdAt: comparisons.createdAt,
       updatedAt: comparisons.updatedAt,
-      lastRefreshedAt: comparisons.lastRefreshedAt,
+      columnRefreshedAt: comparisons.lastRefreshedAt,
       freshnessClass: comparisons.freshnessClass,
       sourceCount: comparisons.sourceCount,
       overallConfidence: comparisons.overallConfidence,
@@ -181,7 +187,10 @@ async function loadMine(db: DbClient, userId: string): Promise<ComparisonDigest[
       bHex: b.hex,
       bLogo: b.logo,
       bImage: b.image,
-      changedFacts: sql<number>`coalesce(jsonb_array_length(jsonb_path_query_array(${comparisons.result}, '$.categories[*].facts[*] ? (@.changed == true)')), 0)`,
+      // The pipeline records every completed run in comparison_versions; version > 1 is a
+      // refresh, and its stored diff is the authoritative record of what changed.
+      refreshedAt: sql<string | null>`(select v.created_at from comparison_versions v where v.comparison_id = ${comparisons.id} and v.version_number > 1 order by v.version_number desc limit 1)`,
+      changedFacts: sql<number | null>`(select greatest(jsonb_array_length(jsonb_path_query_array(v.change_summary, '$.diff.facts.added[*]')), jsonb_array_length(jsonb_path_query_array(v.change_summary, '$.diff.facts.removed[*]'))) from comparison_versions v where v.comparison_id = ${comparisons.id} and v.version_number > 1 order by v.version_number desc limit 1)`,
       dimA: sql<unknown>`jsonb_path_query_array(${comparisons.result}, '$.dimensions[*].a')`,
       dimB: sql<unknown>`jsonb_path_query_array(${comparisons.result}, '$.dimensions[*].b')`,
       fullMark: sql<string | null>`${comparisons.result}->'dimensions'->0->>'fullMark'`,
@@ -204,7 +213,7 @@ async function loadMine(db: DbClient, userId: string): Promise<ComparisonDigest[
         isFavorited: row.isFavorited,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
-        lastRefreshedAt: row.lastRefreshedAt,
+        lastRefreshedAt: toDate(row.refreshedAt) ?? row.columnRefreshedAt,
         freshnessClass: row.freshnessClass ?? "medium",
         sourceCount: row.sourceCount,
         overallConfidence: numberOrNull(row.overallConfidence),
@@ -284,6 +293,38 @@ async function loadPublicPool(db: DbClient, userId: string, mine: ComparisonDige
     });
   }
   return pool;
+}
+
+/**
+ * Public discoveries point at someone else's comparison: re-check, every time
+ * one is about to be shown or pushed, that it is still publicly servable.
+ * A withdrawn one is retired (expired now) and never surfaced again.
+ */
+async function stillServable(db: DbClient, row: DiscoveryRow, now: Date): Promise<boolean> {
+  if (row.kind !== "public_trending") return true;
+  let servable = false;
+  if (row.comparisonId) {
+    const [source] = await db
+      .select({
+        visibility: comparisons.visibility,
+        status: comparisons.status,
+        inputScope: comparisons.inputScope,
+        safetyLevel: comparisons.safetyLevel,
+        result: comparisons.result,
+      })
+      .from(comparisons)
+      .where(eq(comparisons.id, row.comparisonId))
+      .limit(1);
+    servable =
+      !!source?.result &&
+      source.visibility === "public" &&
+      source.status === "completed" &&
+      source.inputScope === "public" &&
+      source.safetyLevel === "standard" &&
+      assessPublishEligibility(source.result as Record<string, unknown>, await loadPublishEvidence(db, row.comparisonId)).eligible;
+  }
+  if (!servable) await db.update(discoveries).set({ expiresAt: now }).where(eq(discoveries.id, row.id));
+  return servable;
 }
 
 async function loadHistoryRows(db: DbClient, userId: string): Promise<DiscoveryRow[]> {
@@ -387,7 +428,10 @@ async function ensureDiscovery(db: DbClient, userId: string, options: EnsureOpti
 
   const historyRows = await loadHistoryRows(db, userId);
   const open = historyRows.find((row) => isOpen(row, now));
-  if (open) return { row: open, locale, fresh: false };
+  if (open) {
+    if (await stillServable(db, open, now)) return { row: open, locale, fresh: false };
+    open.expiresAt = now;
+  }
 
   const history = historyRows.map(toRecord);
   const gate = evaluateDiscoveryGate({ now, frequency: profile.frequency, enabled, history });

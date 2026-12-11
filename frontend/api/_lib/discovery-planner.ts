@@ -8,6 +8,7 @@
  */
 import { entitiesMatch } from "../../src/lib/insights/entity-match.js";
 import { DORMANT_AFTER_IGNORED, type EngagementFrequency } from "./engagement-planner.js";
+import { freshnessMaxAge, type FreshnessClass } from "./reuse-engine.js";
 import type { DiscoveryKind } from "./discovery-copy.js";
 
 const DAY = 86_400_000;
@@ -32,13 +33,14 @@ export interface ComparisonDigest {
   isFavorited: boolean;
   createdAt: Date;
   updatedAt: Date;
-  lastRefreshedAt: Date | null;
   freshnessClass: string;
   sourceCount: number;
   overallConfidence: number | null;
   a: EntityVisual;
   b: EntityVisual;
-  /** Facts the last refresh flagged as changed. */
+  /** When the latest refresh run (comparison_versions, version > 1) finished; null if never refreshed. */
+  lastRefreshedAt: Date | null;
+  /** Facts that run added or removed versus the previous run (its stored diff). */
   changedFacts: number;
   /** Mean dimension score per side and the scale they are on. */
   scoreA: number | null;
@@ -107,7 +109,9 @@ export interface ScoredCandidate extends DiscoveryCandidate {
 
 export const MIN_DISCOVERY_SCORE = 44;
 export const DISCOVERY_TTL_MS = 3 * DAY;
-export const STALE_AFTER_DAYS: Record<string, number> = { fast: 14, medium: 45, slow: 120 };
+/** Nudge a refresh 1.5x past the pipeline's own max age, never sooner than every two weeks. */
+export const staleAfterDays = (freshnessClass: string): number =>
+  Math.max(14, Math.round((freshnessMaxAge[freshnessClass as FreshnessClass] ?? freshnessMaxAge.medium) * 1.5));
 const MAX_STALE_DAYS = 365;
 const CLOSE_CALL_MAX_GAP = 0.03;
 const THIN_SOURCE_MAX = 3;
@@ -154,7 +158,7 @@ function factsChanged(item: ComparisonDigest, now: Date): DiscoveryCandidate | n
 function staleRefresh(item: ComparisonDigest, now: Date): DiscoveryCandidate | null {
   const checked = item.lastRefreshedAt ?? item.createdAt;
   const age = daysBetween(now, checked);
-  const threshold = STALE_AFTER_DAYS[item.freshnessClass] ?? STALE_AFTER_DAYS.medium;
+  const threshold = staleAfterDays(item.freshnessClass);
   if (age < threshold || age > MAX_STALE_DAYS) return null;
   return {
     kind: "stale_refresh",
@@ -307,7 +311,7 @@ export function publicTrending(snapshot: DiscoverySnapshot, affinity: Map<string
       kind: "public_trending",
       dedupeKey: `public_trending:${item.slug}`,
       baseScore: 50 + Math.min(item.votes, 20) * 0.8 + Math.min(weight, 4) * 2,
-      comparisonId: null,
+      comparisonId: item.id,
       category: item.category,
       url: `/compare/${encodeURIComponent(item.slug)}`,
       a: item.a,
