@@ -143,11 +143,11 @@ test.beforeAll(async () => {
   // budget under parallel-suite load.
   test.setTimeout(300_000);
   const port = await findFreePort();
-  BASE = `http://localhost:${port}`;
+  BASE = `http://127.0.0.1:${port}`;
   await buildWithMarker("build-a");
   server = spawn(
     "pnpm",
-    ["exec", "vite", "preview", "--outDir", OUT_DIR, "--port", String(port), "--strictPort"],
+    ["exec", "vite", "preview", "--outDir", OUT_DIR, "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
     { cwd: process.cwd(), stdio: ["ignore", "ignore", "pipe"], detached: process.platform !== "win32" },
   );
   server.stderr?.on("data", (chunk: Buffer) => {
@@ -218,6 +218,17 @@ test("real two-build update preserves unsaved input and activates the new build"
   });
   const prompt = page.locator('div[role="alert"]:has-text("New version available")');
   await expect(prompt).toBeVisible({ timeout: 90_000 });
+
+  // Build A still controls this browser while its replacement is waiting.
+  // A new online navigation must nevertheless get build B's network HTML.
+  const freshPage = await page.context().newPage();
+  try {
+    await freshPage.goto(`${BASE}/`);
+    expect(await freshPage.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await expect(freshPage.locator(`meta[name="${MARKER_NAME}"]`)).toHaveAttribute("content", "build-b");
+  } finally {
+    await freshPage.close();
+  }
 
   // 5. Dirty-aware prompt copy and action, then user-initiated activation.
   await expect(prompt).toContainText(
