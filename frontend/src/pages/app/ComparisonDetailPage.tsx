@@ -201,7 +201,7 @@ const ComparisonDetailPage = () => {
     };
   }, [job?.status, comparisonQuery]);
   useEntityImageBackfill(id, job?.status === "completed" ? job.result : null, viewedHistoricalVersionNumber === undefined, () => void comparisonQuery.refetch());
-  const translation = useResultTranslation(id, job?.status === "completed" ? job.result : null);
+  const translation = useResultTranslation(id, job?.status === "completed" && !viewedHistoricalResult ? job.result : null);
   const result = viewedHistoricalResult || (job?.status === "completed" ? translation.displayed : job?.result);
   const isFirstFlow = searchParams.get("first") === "1" || isStoredFirstComparison(user?.id, id);
   const showCompletionBridge = Boolean(isFirstFlow && job?.status === "completed" && result);

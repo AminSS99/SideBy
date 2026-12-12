@@ -144,11 +144,11 @@ export default function HelpfulRating({
       >
         <div className="flex flex-col items-center text-center">
           <Face level={level} look={shown - MIDDLE} sent={sent} />
-          <div className="relative mt-3 h-6 w-full">
+          <div className="relative mt-3 min-h-6 w-full">
             <AnimatePresence initial={false} mode="popLayout">
               <motion.p
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                className="font-semibold text-[16px] tracking-tight"
+                className="break-words text-[16px] font-semibold leading-snug tracking-tight"
                 exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
                 initial={{ opacity: 0, y: 6, filter: "blur(2px)" }}
                 key={sent ? "sent" : "ask"}
@@ -158,7 +158,7 @@ export default function HelpfulRating({
               </motion.p>
             </AnimatePresence>
           </div>
-          <div className="relative mt-0.5 h-5 w-full text-[13px] text-zinc-500 dark:text-zinc-400">
+          <div className="relative mt-1 min-h-5 w-full text-[13px] text-zinc-500 dark:text-zinc-400">
             <AnimatePresence initial={false} mode="popLayout">
               <motion.p
                 animate={{ opacity: 1, y: 0 }}
@@ -256,7 +256,7 @@ export default function HelpfulRating({
                       opacity: { duration: 0.2, delay: 0.05 },
                     }}
                   >
-                    <div className="relative h-9">
+                    <div className="relative min-h-9">
                       <AnimatePresence initial={false} mode="popLayout">
                         <motion.p
                           animate={{ opacity: 1, y: 0 }}
@@ -266,7 +266,7 @@ export default function HelpfulRating({
                           key={low ? "low" : "high"}
                           transition={{ duration: 0.18, ease: EASE_OUT }}
                         >
-                          {low ? "What went wrong?" : "What helped most?"}
+                          {t(low ? "rate.prompt.low" : "rate.prompt.high")}
                         </motion.p>
                       </AnimatePresence>
                     </div>

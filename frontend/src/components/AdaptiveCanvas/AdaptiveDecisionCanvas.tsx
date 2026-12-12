@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { Trophy } from "@/components/icons";
 import { SafePanel } from "@/components/SafePanel";
+import { ComparisonEntityCards } from "@/components/Comparison/EntityCard";
+import { useT } from "@/i18n";
 import {
   planAdaptivePresentation,
   validatePresentationSpec,
@@ -151,6 +153,7 @@ export const AdaptiveDecisionCanvas: React.FC<AdaptiveDecisionCanvasProps> = ({
   };
 
   // 3. Navigation View State
+  const t = useT();
   const [activeView, setActiveView] = useState<"overview" | "tradeoffs" | "flips" | "evidence">("overview");
 
   // 4. Evidence focus modal state
@@ -235,7 +238,7 @@ export const AdaptiveDecisionCanvas: React.FC<AdaptiveDecisionCanvasProps> = ({
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-orange-400">
                 <Trophy className="h-4 w-4" />
-                <span>AI Recommendation & Research Verdict</span>
+                <span>{t("res.canvas.recommendation")}</span>
               </div>
               <VerdictPanel result={comparison} />
             </div>
@@ -384,6 +387,7 @@ export const AdaptiveDecisionCanvas: React.FC<AdaptiveDecisionCanvasProps> = ({
         tabIndex={0}
         className="space-y-8 focus-visible:outline-none"
       >
+        {activeView === "overview" && <ComparisonEntityCards result={comparison} />}
         {bodyModules.map((mod) => renderRegistryModule(mod))}
       </div>
 

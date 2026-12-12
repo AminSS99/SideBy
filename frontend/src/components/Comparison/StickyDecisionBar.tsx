@@ -114,8 +114,8 @@ export function StickyDecisionBar({
           onClick={onScrollToEvidence}
           className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 px-3 text-[9px] font-bold uppercase tracking-wider text-black shadow-md shadow-orange-500/20 transition hover:brightness-110 sm:flex-initial sm:px-4 sm:text-[10px]"
         >
-          <span className="max-w-[96px] truncate sm:hidden">{t("res.bar.evidence")}</span><span className="hidden sm:inline">{t("res.bar.scroll")}</span>
-          <ArrowDown className="h-3 w-3" />
+          <span className="max-w-[115px] break-words text-center leading-tight sm:hidden">{t("res.bar.evidence")}</span><span className="hidden sm:inline">{t("res.bar.scroll")}</span>
+          <ArrowDown className="h-3 w-3 shrink-0" aria-hidden="true" />
         </motion.button>
 
         <motion.button
