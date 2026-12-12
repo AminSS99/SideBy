@@ -129,3 +129,28 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     });
   });
 }
+
+test("Russian results translate automatically and mobile feedback labels do not overlap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const job = responseWith({ b: [image("b-product.svg", "product")] });
+  job.result.entities.a.name = "SnapSolve";
+  const localized = { ...job.result, verdict: { ...job.result.verdict, summary: "Итог исследования на русском" } };
+  await setup(page, job);
+  await page.route(`**/api/comparisons/${COMPARISON_ID}/translate`, async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ language: "ru" });
+    return route.fulfill({ json: { result: localized, translated: true } });
+  });
+  await page.goto(`/app/comparisons/${COMPARISON_ID}?lang=ru`);
+  await expect(page.getByText("Итог исследования на русском").first()).toBeVisible();
+  await expect(page.locator('img[src="/snapsolve-mark.png"][alt="SnapSolve"]')).toBeVisible();
+  await expect(page.getByTestId("entity-gallery")).toHaveCount(1);
+
+  const question = page.getByText("Было ли это сравнение полезным?", { exact: true });
+  const rating = page.getByText("Нормально", { exact: true });
+  await question.scrollIntoViewIfNeeded();
+  const [questionBox, ratingBox] = await Promise.all([question.boundingBox(), rating.boundingBox()]);
+  expect(questionBox).not.toBeNull();
+  expect(ratingBox).not.toBeNull();
+  expect(questionBox!.y + questionBox!.height).toBeLessThanOrEqual(ratingBox!.y);
+  await assertNoHorizontalOverflow(page);
+});

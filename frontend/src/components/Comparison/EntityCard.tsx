@@ -5,7 +5,8 @@ import { colors } from "@/config/brand";
 import { resolveLogo } from "@/lib/logos";
 import { panelClass } from "./constants";
 import { EntityGallery } from "./EntityGallery";
-import type { Entity } from "./types";
+import type { ComparisonData, Entity } from "./types";
+import { readEntityImages } from "@/lib/entityImages";
 import { useT } from "@/i18n";
 
 interface EntityCardProps {
@@ -18,9 +19,11 @@ interface EntityCardProps {
 export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
   const t = useT();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [logoFailed, setLogoFailed] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const accentColor = side === "a" ? colors.entityA : colors.entityB;
-  const logo = resolveLogo(entity.name);
+  const verifiedLogo = readEntityImages(entity.images).find((image) => image.role === "logo");
+  const knownLogo = resolveLogo(entity.name);
+  const logoUrl = knownLogo?.source === "local" ? knownLogo.url : verifiedLogo?.url ?? knownLogo?.url;
 
   // 3D Tilt Effect on Mouse Move (fine pointers only, respecting reduced motion)
   useGSAP(() => {
@@ -73,16 +76,16 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
     >
       <EntityGallery entity={entity} accentColor={accentColor} className="mb-5" />
       <div className="mb-6 flex items-center gap-4 sm:gap-5 transform-translate-z-20">
-        {logo && !logoFailed ? (
+        {logoUrl && logoUrl !== failedLogoUrl ? (
           <div 
             className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-sm overflow-hidden bg-[#1a1a1a] border border-[#333] shadow-lg shrink-0"
             style={{ background: `${accentColor}10` }}
           >
             <img
-              src={logo.url}
+              src={logoUrl}
               alt={entity.name}
               className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
-              onError={() => setLogoFailed(true)}
+              onError={() => setFailedLogoUrl(logoUrl)}
               loading="lazy"
             />
           </div>
@@ -125,3 +128,31 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
     </div>
   );
 };
+
+const entityStats = (result: ComparisonData, side: "a" | "b") => {
+  let facts = 0;
+  let sum = 0;
+  let wins = 0;
+  for (const category of result.categories) {
+    if (category.winner === side) wins++;
+    for (const fact of category.facts) {
+      if (fact.entity !== side) continue;
+      facts++;
+      sum += fact.confidence;
+    }
+  }
+  return { facts, confidence: facts > 0 ? Math.round((sum / facts) * 100) : null, wins };
+};
+
+/** Classic and adaptive results share the same verified images and logo fallback. */
+export function ComparisonEntityCards({ result, className = "" }: { result: ComparisonData; className?: string }) {
+  return (
+    <div className={`grid grid-cols-1 gap-3 break-inside-avoid sm:gap-5 md:grid-cols-2 ${className}`}>
+      {(["a", "b"] as const).map((side) => (
+        <div key={side} className="ch-card perspective-1000">
+          <EntityCard entity={result.entities[side]} side={side} stats={entityStats(result, side)} />
+        </div>
+      ))}
+    </div>
+  );
+}

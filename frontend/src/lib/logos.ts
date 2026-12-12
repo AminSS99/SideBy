@@ -1,3 +1,11 @@
+const localLogos: ReadonlyMap<string, string> = new Map([
+  ["snapsolve", "/snapsolve-mark.png"],
+  ["snapsolve ink", "/snapsolve-mark.png"],
+  ["snapsolve.ink", "/snapsolve-mark.png"],
+  ["sideby", "/sideby-mark.png"],
+  ["sideby.ink", "/sideby-mark.png"],
+]);
+
 const knownLogos: Record<string, string> = {
   // Frontend
   react: "https://cdn.simpleicons.org/react/61DAFB",
@@ -262,7 +270,10 @@ export const getEntityFavicon = (entityName: string): string | null => {
   return null;
 };
 
-export const resolveLogo = (entityName: string): { url: string; source: "simple-icons" | "favicon" | "none" } | null => {
+export const resolveLogo = (entityName: string): { url: string; source: "local" | "simple-icons" | "favicon" | "none" } | null => {
+  const local = localLogos.get(entityName.normalize("NFKC").toLowerCase().trim());
+  if (local) return { url: local, source: "local" };
+
   const logo = getEntityLogo(entityName);
   if (logo) return { url: logo, source: "simple-icons" };
 

@@ -5,7 +5,7 @@ import { Download, Info, RefreshCw, ShieldCheck } from "@/components/icons";
 import { ParticleButton } from "@/components/kokonutui/particle-button";
 import { ShareButton } from "@/components/ShareModal";
 import { ExportModal } from "./ExportModal";
-import { EntityCard } from "./EntityCard";
+import { ComparisonEntityCards } from "./EntityCard";
 import { OrizonteTrackerCta } from "./OrizonteTrackerCta";
 import type { ComparisonData } from "./types";
 import { formatDate, useI18n, type Lang, type TFunction } from "@/i18n";
@@ -35,21 +35,6 @@ const formatUpdatedAt = (value: string, lang: Lang, t: TFunction) => {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return t("res.updatedUnavailable");
   return t("res.updatedOn", { date: formatDate(date, lang) });
-};
-
-const entityStats = (result: ComparisonData, side: "a" | "b") => {
-  let facts = 0;
-  let sum = 0;
-  let wins = 0;
-  for (const category of result.categories) {
-    if (category.winner === side) wins++;
-    for (const fact of category.facts) {
-      if (fact.entity !== side) continue;
-      facts++;
-      sum += fact.confidence;
-    }
-  }
-  return { facts, confidence: facts > 0 ? Math.round((sum / facts) * 100) : null, wins };
 };
 
 export const ComparisonHeader = ({
@@ -186,10 +171,7 @@ export const ComparisonHeader = ({
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-1 gap-3 break-inside-avoid sm:mb-10 sm:gap-5 md:grid-cols-2">
-        <div className="ch-card perspective-1000"><EntityCard entity={result.entities.a} side="a" stats={entityStats(result, "a")} /></div>
-        <div className="ch-card perspective-1000"><EntityCard entity={result.entities.b} side="b" stats={entityStats(result, "b")} /></div>
-      </div>
+      <ComparisonEntityCards result={result} className="mb-8 sm:mb-10" />
 
       <OrizonteTrackerCta result={result} />
 

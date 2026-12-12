@@ -88,6 +88,23 @@ describe("typed image backfill", () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: "resolved", images: { a: [], b: [] } }));
   });
 
+  it("only fetches the missing side and preserves an existing photo", async () => {
+    const photo = {
+      url: "https://example.com/vue.jpg", role: "product", alt: "Vue image",
+      source: "Commons", sourceUrl: "https://example.com/vue", fetchedAt: "2026-12-12",
+    };
+    deps.rows.push([{ status: "completed", result: { entities: {
+      a: { name: "Vue", type: "framework", images: [photo] },
+      b: { name: "React", type: "library" },
+    } } }]);
+    const res = response();
+    await handler(request, res as unknown as VercelResponse);
+    expect(deps.resolve).toHaveBeenCalledWith(expect.objectContaining({ entities: [
+      { name: "React", type: "library", category: undefined },
+    ] }));
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ images: { a: [photo], b: [] } }));
+  });
+
   it("does not re-run a completed image check that returned none", async () => {
     deps.rows.push([{ status: "completed", result: { entities, imagesCheckedAt: "2026-12-10T20:00:00Z" } }]);
     const res = response();

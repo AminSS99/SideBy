@@ -3,11 +3,27 @@ import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import type { ComparisonData } from "@/components/Comparison/types";
 
-const attempted = new Set<string>();
+type BackfillStatus = "resolved" | "skipped" | "busy";
+const inFlight = new Map<string, Promise<BackfillStatus | undefined>>();
+
+function requestBackfill(comparisonId: string) {
+  const existing = inFlight.get(comparisonId);
+  if (existing) return existing;
+  const pending = apiFetch(buildApiUrl(`/api/comparisons/${comparisonId}/images`), { method: "POST" })
+    .then(async (response) => {
+      if (!response.ok) return undefined;
+      const body = (await response.json()) as { status?: BackfillStatus };
+      return body.status;
+    })
+    .catch(() => undefined)
+    .finally(() => inFlight.delete(comparisonId));
+  inFlight.set(comparisonId, pending);
+  return pending;
+}
 
 /**
  * Comparisons finished before entity images existed get them lazily, once, when opened.
- * The server enforces the global daily caps and marks the record as checked, so this never loops.
+ * Share the in-flight POST across remounts. The server enforces caps and marks checked records.
  */
 export function useEntityImageBackfill(
   comparisonId: string | undefined,
@@ -23,21 +39,15 @@ export function useEntityImageBackfill(
       result &&
       result.provenance !== "illustrative" &&
       !result.imagesCheckedAt &&
-      !result.entities.a.images?.length &&
-      !result.entities.b.images?.length,
+      (!result.entities.a.images?.length || !result.entities.b.images?.length),
   );
 
   useEffect(() => {
-    if (!needed || !comparisonId || attempted.has(comparisonId)) return;
-    attempted.add(comparisonId);
-    const controller = new AbortController();
-    void apiFetch(buildApiUrl(`/api/comparisons/${comparisonId}/images`), { method: "POST", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const body = (await response.json()) as { status?: string };
-        if (body.status === "resolved") onResolvedRef.current();
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
+    if (!needed || !comparisonId) return;
+    let mounted = true;
+    void requestBackfill(comparisonId).then((status) => {
+      if (mounted && status === "resolved") onResolvedRef.current();
+    });
+    return () => { mounted = false; };
   }, [needed, comparisonId]);
 }

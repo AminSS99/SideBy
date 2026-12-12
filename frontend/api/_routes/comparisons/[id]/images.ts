@@ -40,7 +40,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (row.status !== 'completed' || !result || !nameA || !nameB) throw httpError(409, 'Images are available once research has finished.', 'NOT_READY');
 
     const existing = { a: readEntityImages(result.entities?.a?.images), b: readEntityImages(result.entities?.b?.images) };
-    if (!imagesEnabled() || result.imagesCheckedAt || existing.a.length + existing.b.length > 0) {
+    if (!imagesEnabled() || result.imagesCheckedAt || (existing.a.length > 0 && existing.b.length > 0)) {
       return sendJson(response, { comparisonId: id, status: 'skipped', images: existing });
     }
     return await withRateLimit(request, response, 'entityImages', async () => {
@@ -54,6 +54,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         .from(comparisonEntities).where(eq(comparisonEntities.comparisonId, id));
       const requested: Array<{ side: 'a' | 'b'; entity: ImageEntity }> = [];
       for (const [side, name] of [['a', nameA], ['b', nameB]] as const) {
+        if (existing[side].length > 0) continue;
         const stored = storedEntities.find((entity) => normalizeText(entity.name) === normalizeText(name));
         const metadata = stored?.metadata;
         const recoveredType = metadata && typeof metadata === 'object' && 'detectedType' in metadata ? typeOf(metadata.detectedType) : undefined;
@@ -64,7 +65,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         entities: requested.map(({ entity }) => entity),
         userId: auth.userId,
       }) : [];
-      const images: Record<'a' | 'b', EntityImage[]> = { a: [], b: [] };
+      const images: Record<'a' | 'b', EntityImage[]> = { ...existing };
       const checkedAt = new Date().toISOString();
       let patched = sql`jsonb_set(${comparisons.result}, '{imagesCheckedAt}', to_jsonb(${checkedAt}::text))`;
       for (const [index, { side, entity }] of requested.entries()) {

@@ -10,24 +10,22 @@ const PREF_KEY = "sideby.translate.results";
 
 const readPref = (): boolean => {
   try {
-    return window.localStorage.getItem(PREF_KEY) === "1";
+    return window.localStorage.getItem(PREF_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 };
 const writePref = (on: boolean) => {
   try {
-    if (on) window.localStorage.setItem(PREF_KEY, "1");
-    else window.localStorage.removeItem(PREF_KEY);
+    window.localStorage.setItem(PREF_KEY, on ? "1" : "0");
   } catch {
     /* preference is a convenience only */
   }
 };
 
 /**
- * Optional AI translation of a finished comparison into the UI language.
- * Research stays English; this only swaps prose fields. Once a viewer opts in,
- * later comparisons translate automatically until they switch back.
+ * Translate finished research into the selected UI language by default.
+ * The English original is always available, and that choice is remembered.
  */
 export function useResultTranslation(comparisonId: string | undefined, original: ComparisonData | null | undefined) {
   const { lang } = useI18n();
@@ -36,22 +34,22 @@ export function useResultTranslation(comparisonId: string | undefined, original:
   const [status, setStatus] = useState<Status>("idle");
   const [attempt, setAttempt] = useState(0);
   const cache = useRef(new Map<string, ComparisonData>());
-  const [translated, setTranslated] = useState<ComparisonData | null>(null);
+  const [translated, setTranslated] = useState<{ key: string; result: ComparisonData } | null>(null);
 
   const cacheKey = useMemo(
-    () => (comparisonId && original ? `${comparisonId}:${lang}:${original.updatedAt}:${original.verdict.summary.length}` : null),
+    () => (comparisonId && original ? `${comparisonId}:${lang}:${original.updatedAt}:${original.verdict.summary}` : null),
     [comparisonId, lang, original],
   );
 
   useEffect(() => {
-    if (!supported || !wanted || !comparisonId || !original || !cacheKey) {
+    if (!supported || !wanted || !comparisonId || !cacheKey) {
       setTranslated(null);
       setStatus("idle");
       return;
     }
     const hit = cache.current.get(cacheKey);
     if (hit) {
-      setTranslated(hit);
+      setTranslated({ key: cacheKey, result: hit });
       setStatus("done");
       return;
     }
@@ -66,9 +64,12 @@ export function useResultTranslation(comparisonId: string | undefined, original:
           signal: controller.signal,
         });
         const data = (await response.json()) as { result?: ComparisonData; translated?: boolean };
-        if (!response.ok || !data.result) throw new ApiError("translate failed", response.status);
+        if (controller.signal.aborted) return;
+        if (!response.ok || !data.result || data.translated === false) {
+          throw new ApiError("translate failed", response.status);
+        }
         cache.current.set(cacheKey, data.result);
-        setTranslated(data.result);
+        setTranslated({ key: cacheKey, result: data.result });
         setStatus("done");
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -77,7 +78,7 @@ export function useResultTranslation(comparisonId: string | undefined, original:
       }
     })();
     return () => controller.abort();
-  }, [supported, wanted, comparisonId, original, cacheKey, lang, attempt]);
+  }, [supported, wanted, comparisonId, cacheKey, lang, attempt]);
 
   const enable = useCallback(() => {
     writePref(true);
@@ -90,18 +91,19 @@ export function useResultTranslation(comparisonId: string | undefined, original:
   }, []);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
+  const activeTranslation = translated && translated.key === cacheKey ? translated.result : null;
   const displayed = useMemo(
-    () => supported && wanted && status === "done" && translated && original
+    () => supported && wanted && status === "done" && activeTranslation && original
       ? {
-          ...translated,
+          ...activeTranslation,
           imagesCheckedAt: original.imagesCheckedAt,
           entities: {
-            a: { ...translated.entities.a, images: original.entities.a.images },
-            b: { ...translated.entities.b, images: original.entities.b.images },
+            a: { ...activeTranslation.entities.a, images: original.entities.a.images },
+            b: { ...activeTranslation.entities.b, images: original.entities.b.images },
           },
         }
       : original ?? null,
-    [supported, wanted, status, translated, original],
+    [supported, wanted, status, activeTranslation, original],
   );
 
   return {
@@ -113,6 +115,6 @@ export function useResultTranslation(comparisonId: string | undefined, original:
     disable,
     retry,
     displayed,
-    isTranslated: supported && wanted && status === "done" && translated !== null,
+    isTranslated: supported && wanted && status === "done" && Boolean(activeTranslation),
   };
 }
