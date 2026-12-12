@@ -7,7 +7,7 @@
  *   served from a cache, otherwise an offline page could display stale data
  *   as current.
  * - Static assets use stale-while-revalidate / cache-first with expirations.
- * - SPA navigations fall back to the precached shell when the network fails.
+ * - SPA navigations use fresh network HTML, with a precached offline fallback.
  *
  * Push: notifications are only shown for validated payloads carrying an
  * explicit type; clicking opens the deep-linked URL on the same origin and
@@ -162,22 +162,30 @@ function parseSideByPushPayload(raw: unknown): SideByPushPayload | null {
 
 // ─── Precache + routing ─────────────────────────────────────────────────────
 
-precacheAndRoute(self.__WB_MANIFEST);
-
-cleanupOutdatedCaches();
-
-// SPA navigations: serve the precached application shell (index.html) for
-// client-side routing. Explicitly exclude API routes, auth callbacks, and webhooks.
+// Register navigations before precache routes, which can also match "/" via
+// the directory index. An older worker must not mask a newer network document
+// or turn Refresh into a reload of the same stale hashed assets.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("index.html"), {
+  new NavigationRoute(async (options) => {
+    try {
+      // Don't runtime-cache navigation responses (in particular redirects or
+      // personalized HTML). Preserve real HTTP errors.
+      return await fetch(options.request, { cache: "no-store" });
+    } catch {
+      return createHandlerBoundToURL("index.html")(options);
+    }
+  }, {
     denylist: [
-      /^\/api($|\/)/,
+      /^\/api(?:$|[/?])/,
       /^\/auth\/callback/,
       /^\/auth\/.*-callback/,
-      /^\/webhooks($|\/)/,
+      /^\/webhooks(?:$|[/?])/,
     ],
   }),
 );
+
+precacheAndRoute(self.__WB_MANIFEST);
+cleanupOutdatedCaches();
 
 // ─── Runtime caching ────────────────────────────────────────────────────────
 
