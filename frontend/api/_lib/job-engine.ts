@@ -60,8 +60,11 @@ import { queueSnapSolveEvent } from "./snapsolve-core.js";
 import {
   buildComparisonCompletedPayload,
   buildComparisonFailedPayload,
+  notifySilentDeviceSync,
   notifyUserOfComparisonEvent,
 } from "./push.js";
+import { isApnsConfigured, updateLiveActivities } from "./apns.js";
+import { publishUserSyncEvent } from "./sync-bus.js";
 import { waitUntil as vercelWaitUntil } from "@vercel/functions";
 import { citationKey, groundFacts, validateScores, fallbackEvidence, corroborateReusableFacts, comparableDimensions } from "./research-grounding.js";
 import { httpUrlOrNull } from "./safe-url.js";
@@ -457,6 +460,29 @@ async function updateComparisonProgress(
     .update(comparisons)
     .set({ ...extra, progress, activeStep, updatedAt: new Date() })
     .where(eq(comparisons.id, ctx.comparisonId));
+  // Native Live Activities follow the same server milestones (no-op until APNs is configured).
+  if (progress > 0 && progress < 100 && isApnsConfigured()) {
+    safeWaitUntil(
+      updateLiveActivities({
+        db: ctx.db,
+        comparisonId: ctx.comparisonId,
+        status: "running",
+        progress,
+        sourcesFound: typeof extra.sourceCount === "number" ? extra.sourceCount : undefined,
+        factsExtracted: typeof extra.factsCount === "number" ? extra.factsCount : undefined,
+      }).catch((error) =>
+        logger.warn("Live Activity update failed", { error: error instanceof Error ? error.message : String(error) }),
+      ),
+    );
+  }
+  safeWaitUntil(
+    publishUserSyncEvent(ctx.userId, {
+      type: "comparison.progress",
+      entityId: ctx.comparisonId,
+      source: "server",
+      meta: { progress, activeStep },
+    }),
+  );
 }
 
 async function clearDerivedComparisonData(
@@ -728,9 +754,27 @@ export async function runComparisonJob(
       })
       .where(eq(comparisons.id, comparisonId));
 
-    // Scope freshly completed private jobs to their owner so private research
-    // never leaks into another tenant's hot-cache lookup.
-    comparisonCache.set(userComparisonCacheKey(userId, normalized.canonicalSlug), result, 10 * 60 * 1000);
+    // Scope freshly completed private jobs to their owner and workspace/project
+    // so private research never leaks into another tenant's hot-cache lookup.
+    comparisonCache.set(
+      userComparisonCacheKey(
+        userId,
+        normalized.canonicalSlug,
+        comparisonRow?.workspaceId ?? null,
+        comparisonRow?.projectId ?? null,
+      ),
+      result,
+      10 * 60 * 1000,
+    );
+
+    safeWaitUntil(
+      publishUserSyncEvent(userId, {
+        type: "comparison.completed",
+        entityId: comparisonId,
+        source: "server",
+        meta: { progress: 100 },
+      }),
+    );
 
     // Notify the requesting user's devices that research finished. Only fired
     // on terminal states — never on progress updates.
@@ -997,6 +1041,13 @@ export async function runComparisonJob(
 
       // Terminal failure: tell the user's devices so they can retry. Only
       // fired on the terminal state — retries in progress stay silent.
+      safeWaitUntil(
+        publishUserSyncEvent(userId, {
+          type: "comparison.failed",
+          entityId: comparisonId,
+          source: "server",
+        }),
+      );
       safeWaitUntil(
         notifyUserOfComparisonEvent({
           userId,

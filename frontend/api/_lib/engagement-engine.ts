@@ -13,6 +13,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { DbClient } from "../../src/db/index.js";
 import {
+  apnsDevices,
   comparisons,
   pushDeliveryLog,
   pushEngagementState,
@@ -69,12 +70,19 @@ const activeFrequency = (value: string): Exclude<EngagementFrequency, "off"> =>
   value === "light" || value === "lively" ? value : "balanced";
 
 async function hasDevice(db: DbClient, userId: string): Promise<boolean> {
-  const rows = await db
+  const webRows = await db
     .select({ id: pushSubscriptions.id })
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.clerkUserId, userId))
     .limit(1);
-  return rows.length > 0;
+  if (webRows.length > 0) return true;
+  const appleRows = await db
+    .select({ id: apnsDevices.id })
+    .from(apnsDevices)
+    .where(eq(apnsDevices.clerkUserId, userId))
+    .limit(1)
+    .catch(() => []);
+  return appleRows.length > 0;
 }
 
 /**
@@ -437,12 +445,7 @@ async function processDueUser(
     return "rescheduled" as const;
   };
 
-  const devices = await db
-    .select({ id: pushSubscriptions.id })
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.clerkUserId, userId))
-    .limit(1);
-  if (devices.length === 0) {
+  if (!(await hasDevice(db, userId))) {
     // No device to reach. A fresh subscription wakes the engine via onDeviceSubscribed.
     return reschedule(null);
   }

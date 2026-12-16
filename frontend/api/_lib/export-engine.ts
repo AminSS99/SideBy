@@ -136,6 +136,144 @@ export function formatComparisonMarkdownTable(input: MarkdownTableInput): string
   return md;
 }
 
+export interface ExportSnapshotResult {
+  entities?: {
+    a?: { name?: string | null };
+    b?: { name?: string | null };
+  };
+  dimensions?: Array<{
+    subject?: string;
+    a?: number;
+    b?: number;
+    fullMark?: number;
+  }>;
+  categories?: Array<{
+    name?: string;
+    verdict?: string;
+    facts?: Array<{
+      entity?: string;
+      label?: string;
+      value?: string;
+      source?: string;
+      sourceUrl?: string;
+      sourceTitle?: string;
+      confidence?: number;
+    }>;
+  }>;
+  sources?: Array<{
+    title?: string;
+    url?: string;
+    reliability?: string;
+  }>;
+  verdict?: {
+    bestOverall?: string | null;
+    summary?: string | null;
+  };
+}
+
+export interface HydratedExportData {
+  entities: Array<{ id?: string; normalizedName: string }>;
+  dimensions: Array<{ id?: string; name: string; description?: string | null }>;
+  sources: Array<{ title?: string | null; url?: string | null; reliability?: string | null }>;
+  facts: Array<{ value: string; confidence: string | number; label?: string | null; sourceUrl?: string | null }>;
+  scores: Array<{ dimensionId?: string | null; entityId?: string | null; score: number | string; rationale?: string | null }>;
+  verdict: { title?: string | null; body?: string | null; confidence?: string | null } | null;
+}
+
+/**
+ * Fallback hydration for snapshot-only / hot-cached comparisons whose normalized
+ * relational tables are empty. Preserves any normalized rows already present.
+ */
+export function hydrateExportFromResultSnapshot(
+  rawResult: unknown,
+  existing: HydratedExportData,
+  overallConfidence?: string | number | null,
+): HydratedExportData {
+  const result =
+    rawResult && typeof rawResult === "object"
+      ? (rawResult as ExportSnapshotResult)
+      : null;
+  if (!result) return existing;
+
+  const entities =
+    existing.entities.length > 0
+      ? existing.entities
+      : [
+          result.entities?.a?.name ? { id: "snapshot:a", normalizedName: result.entities.a.name } : null,
+          result.entities?.b?.name ? { id: "snapshot:b", normalizedName: result.entities.b.name } : null,
+        ].filter((item): item is { id: string; normalizedName: string } => item !== null);
+
+  const entityAId = entities[0]?.id ?? "snapshot:a";
+  const entityBId = entities[1]?.id ?? "snapshot:b";
+
+  const snapshotDims = Array.isArray(result.dimensions) ? result.dimensions : [];
+  const dimensions =
+    existing.dimensions.length > 0
+      ? existing.dimensions
+      : snapshotDims
+          .filter((d): d is NonNullable<typeof d> & { subject: string } => typeof d?.subject === "string" && d.subject.trim().length > 0)
+          .map((d, index) => ({
+            id: `snapshot:dim:${index}`,
+            name: d.subject.trim(),
+            description: null,
+          }));
+
+  const scores =
+    existing.scores.length > 0
+      ? existing.scores
+      : snapshotDims.flatMap((d, index) => {
+          const dimId = dimensions[index]?.id ?? `snapshot:dim:${index}`;
+          const fullMark = typeof d?.fullMark === "number" && d.fullMark > 0 ? d.fullMark : 100;
+          const normalizeScore = (val: number | undefined) => {
+            if (typeof val !== "number" || !Number.isFinite(val)) return null;
+            return fullMark === 100 ? Math.round(val) : Math.round((val / fullMark) * 100);
+          };
+          const out: HydratedExportData["scores"] = [];
+          const scoreA = normalizeScore(d?.a);
+          const scoreB = normalizeScore(d?.b);
+          if (scoreA !== null) out.push({ dimensionId: dimId, entityId: entityAId, score: scoreA, rationale: null });
+          if (scoreB !== null) out.push({ dimensionId: dimId, entityId: entityBId, score: scoreB, rationale: null });
+          return out;
+        });
+
+  const sources =
+    existing.sources.length > 0
+      ? existing.sources
+      : (Array.isArray(result.sources) ? result.sources : [])
+          .filter((s) => Boolean(s && (s.url || s.title)))
+          .map((s) => ({
+            title: s.title ?? "Untitled",
+            url: s.url ?? null,
+            reliability: s.reliability ?? "unknown reliability",
+          }));
+
+  const facts =
+    existing.facts.length > 0
+      ? existing.facts
+      : (Array.isArray(result.categories) ? result.categories : []).flatMap((cat) =>
+          (Array.isArray(cat?.facts) ? cat.facts : [])
+            .filter((f) => typeof f?.value === "string" && f.value.trim().length > 0)
+            .map((f) => ({
+              value: f.label ? `${f.label}: ${f.value}` : String(f.value),
+              confidence: typeof f.confidence === "number" ? f.confidence : 0.7,
+              label: f.label ?? null,
+              sourceUrl: f.sourceUrl ?? null,
+            })),
+        );
+
+  const verdict =
+    existing.verdict ??
+    (result.verdict?.summary || result.verdict?.bestOverall
+      ? {
+          title: result.verdict.bestOverall ? `Recommended: ${result.verdict.bestOverall}` : "Overall Verdict",
+          body: result.verdict.summary ?? result.verdict.bestOverall ?? "",
+          confidence: overallConfidence != null ? String(overallConfidence) : null,
+        }
+      : null);
+
+  return { entities, dimensions, sources, facts, scores, verdict };
+}
+
 export async function exportComparison(
   comparisonId: string,
   userId: string,
@@ -163,50 +301,48 @@ export async function exportComparison(
     comp.clerkUserId === userId ||
     (comp.workspaceId ? await canAccessWorkspace(db, userId, comp.workspaceId) : false);
 
-  const entities = await db
-    .select()
-    .from(comparisonEntities)
-    .where(eq(comparisonEntities.comparisonId, comparisonId));
+  const [entitiesRaw, dimensionsRaw, sourcesRaw, factsRaw, scoresRaw, verdictRows, questions] = await Promise.all([
+    db
+      .select()
+      .from(comparisonEntities)
+      .where(eq(comparisonEntities.comparisonId, comparisonId)),
+    db
+      .select()
+      .from(comparisonDimensions)
+      .where(eq(comparisonDimensions.comparisonId, comparisonId)),
+    db
+      .select()
+      .from(comparisonSources)
+      .where(eq(comparisonSources.comparisonId, comparisonId)),
+    db
+      .select()
+      .from(comparisonFacts)
+      .where(eq(comparisonFacts.comparisonId, comparisonId)),
+    db
+      .select()
+      .from(comparisonScores)
+      .where(eq(comparisonScores.comparisonId, comparisonId)),
+    db
+      .select()
+      .from(comparisonVerdicts)
+      .where(eq(comparisonVerdicts.comparisonId, comparisonId))
+      .limit(1),
+    isMember
+      ? db
+          .select({
+            id: comparisonQuestions.id,
+            question: comparisonQuestions.question,
+            answer: comparisonQuestions.answer,
+            groundedIn: comparisonQuestions.groundedIn,
+            answeredAt: comparisonQuestions.answeredAt,
+            createdAt: comparisonQuestions.createdAt,
+          })
+          .from(comparisonQuestions)
+          .where(eq(comparisonQuestions.comparisonId, comparisonId))
+      : Promise.resolve([]),
+  ]);
 
-  const dimensions = await db
-    .select()
-    .from(comparisonDimensions)
-    .where(eq(comparisonDimensions.comparisonId, comparisonId));
-
-  const sources = await db
-    .select()
-    .from(comparisonSources)
-    .where(eq(comparisonSources.comparisonId, comparisonId));
-
-  const facts = await db
-    .select()
-    .from(comparisonFacts)
-    .where(eq(comparisonFacts.comparisonId, comparisonId));
-
-  const scores = await db
-    .select()
-    .from(comparisonScores)
-    .where(eq(comparisonScores.comparisonId, comparisonId));
-
-  const [verdict] = await db
-    .select()
-    .from(comparisonVerdicts)
-    .where(eq(comparisonVerdicts.comparisonId, comparisonId))
-    .limit(1);
-
-  const questions = isMember
-    ? await db
-        .select({
-          id: comparisonQuestions.id,
-          question: comparisonQuestions.question,
-          answer: comparisonQuestions.answer,
-          groundedIn: comparisonQuestions.groundedIn,
-          answeredAt: comparisonQuestions.answeredAt,
-          createdAt: comparisonQuestions.createdAt,
-        })
-        .from(comparisonQuestions)
-        .where(eq(comparisonQuestions.comparisonId, comparisonId))
-    : [];
+  const verdictRaw = verdictRows[0] ?? null;
 
   if (format === "json") {
     const safeComparison = {
@@ -227,16 +363,30 @@ export async function exportComparison(
     };
     return {
       comparison: safeComparison,
-      entities,
-      dimensions,
-      sources,
-      facts: facts.map(({ embedding: _embedding, ...rest }) => rest),
-      scores,
-      verdict,
+      entities: entitiesRaw,
+      dimensions: dimensionsRaw,
+      sources: sourcesRaw,
+      facts: factsRaw.map(({ embedding: _embedding, ...rest }) => rest),
+      scores: scoresRaw,
+      verdict: verdictRaw ?? undefined,
       questions,
       exportedAt: new Date().toISOString(),
     };
   }
+
+  const hydrated = hydrateExportFromResultSnapshot(
+    comp.result,
+    {
+      entities: entitiesRaw,
+      dimensions: dimensionsRaw,
+      sources: sourcesRaw,
+      facts: factsRaw,
+      scores: scoresRaw,
+      verdict: verdictRaw,
+    },
+    comp.overallConfidence,
+  );
+  const { entities, dimensions, sources, facts, scores, verdict } = hydrated;
 
   if (format === "markdown-table") {
     return {

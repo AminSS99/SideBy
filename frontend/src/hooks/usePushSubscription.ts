@@ -8,6 +8,7 @@ import {
   fetchPushStatus,
   getCurrentSubscription,
   setDevicePushPref,
+  type NativeAppleDevice,
 } from "@/lib/pwa/push-sync";
 
 export { detectPushSupport };
@@ -29,6 +30,8 @@ interface UsePushSubscriptionState {
   /** …that is also registered server-side. */
   registeredOnServer: boolean;
   deviceCount: number;
+  nativeDevices: NativeAppleDevice[];
+  apnsConfigured: boolean;
   /** Server has VAPID keys and can deliver pushes. */
   configured: boolean;
   isLoading: boolean;
@@ -38,6 +41,8 @@ interface UsePushSubscriptionState {
   disableThisDevice: () => Promise<void>;
   disableAllDevices: () => Promise<void>;
   sendTestNotification: () => Promise<void>;
+  unlinkNativeDevice: (deviceId: string) => Promise<boolean>;
+  refreshStatus: () => Promise<void>;
 }
 
 /** Best-effort cleanup used on logout so this device stops receiving pushes for the account. */
@@ -67,6 +72,8 @@ export function usePushSubscription(
   const [subscribed, setSubscribed] = useState(false);
   const [registeredOnServer, setRegisteredOnServer] = useState(false);
   const [deviceCount, setDeviceCount] = useState(0);
+  const [nativeDevices, setNativeDevices] = useState<NativeAppleDevice[]>([]);
+  const [apnsConfigured, setApnsConfigured] = useState(false);
   const [configured, setConfigured] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isWorking, setIsWorking] = useState(false);
@@ -81,13 +88,8 @@ export function usePushSubscription(
   }, []);
 
   const refreshStatus = useCallback(async () => {
-    if (!detectPushSupport()) {
-      setPermission("unsupported");
-      setIsLoading(false);
-      return;
-    }
-
-    setPermission(Notification.permission as PushPermissionState);
+    const supported = detectPushSupport();
+    setPermission(supported ? (Notification.permission as PushPermissionState) : "unsupported");
 
     try {
       const data = await fetchPushStatus();
@@ -95,14 +97,18 @@ export function usePushSubscription(
       if (!data) throw new Error("Unable to load notification settings.");
 
       setConfigured(data.configured);
+      setApnsConfigured(Boolean(data.apnsConfigured));
       setDeviceCount(data.devices?.length ?? 0);
+      setNativeDevices(Array.isArray(data.nativeDevices) ? data.nativeDevices : []);
 
-      const current = await getCurrentSubscription();
-      if (!mountedRef.current) return;
-      setSubscribed(!!current);
-      setRegisteredOnServer(
-        !!current && (data.devices ?? []).some((device) => device.endpoint === current.endpoint),
-      );
+      if (supported) {
+        const current = await getCurrentSubscription();
+        if (!mountedRef.current) return;
+        setSubscribed(!!current);
+        setRegisteredOnServer(
+          !!current && (data.devices ?? []).some((device) => device.endpoint === current.endpoint),
+        );
+      }
     } catch (statusError) {
       if (!mountedRef.current) return;
       setError(
@@ -208,13 +214,15 @@ export function usePushSubscription(
       setSubscribed(false);
       setRegisteredOnServer(false);
       setDeviceCount(0);
+      setNativeDevices([]);
       toast.success("Notifications disabled on all devices.");
+      void refreshStatus();
     } catch (disableAllError) {
       setError(disableAllError instanceof Error ? disableAllError.message : "Something went wrong.");
     } finally {
       setIsWorking(false);
     }
-  }, [userId]);
+  }, [refreshStatus, userId]);
 
   const sendTestNotification = useCallback(async () => {
     setIsWorking(true);
@@ -238,11 +246,28 @@ export function usePushSubscription(
     }
   }, []);
 
+  const unlinkNativeDevice = useCallback(async (deviceId: string): Promise<boolean> => {
+    try {
+      const res = await apiFetch(buildApiUrl("/api/push/apns/devices"), {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deviceId }),
+      });
+      if (!res.ok) return false;
+      setNativeDevices((prev) => prev.filter((item) => item.id !== deviceId));
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   return {
     permission,
     subscribed,
     registeredOnServer,
     deviceCount,
+    nativeDevices,
+    apnsConfigured,
     configured,
     isLoading,
     isWorking,
@@ -251,5 +276,7 @@ export function usePushSubscription(
     disableThisDevice,
     disableAllDevices,
     sendTestNotification,
+    unlinkNativeDevice,
+    refreshStatus,
   };
 }

@@ -32,12 +32,16 @@ import type {
   EntityKey,
 } from "./types";
 import { safeHref } from "@/lib/safe-url";
+import { useOptionalAuth } from "@/contexts/AuthContext";
+import { useOptionalWorkspace } from "@/contexts/WorkspaceContext";
 import { formatDate, statusLabel, useI18n, useT, type MessageKey, type TFunction } from "@/i18n";
 
 type DecisionIntelligencePanelProps = {
   result: ComparisonData;
   activity?: ComparisonActivityStep[];
   comparisonId: string;
+  weights?: Record<string, number>;
+  onWeightsChange?: (weights: Record<string, number>) => void;
 };
 
 type FactWithCategory = ComparisonFact & {
@@ -223,11 +227,13 @@ export const DecisionIntelligencePanel = ({
   result,
   activity = [],
   comparisonId,
+  weights,
+  onWeightsChange,
 }: DecisionIntelligencePanelProps) => {
   return (
     <div className="space-y-10">
       <ExecutiveBriefPanel result={result} />
-      <DecisionWeightsPanel result={result} />
+      <DecisionWeightsPanel result={result} externalWeights={weights} onExternalWeightsChange={onWeightsChange} />
       <div className="grid gap-6 xl:grid-cols-2">
         <ChangeTimelinePanel result={result} />
         <ConfidenceHeatmapPanel result={result} />
@@ -390,10 +396,18 @@ const ExecutiveBriefPanel = ({ result }: { result: ComparisonData }) => {
   );
 };
 
-const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
+const DecisionWeightsPanel = ({
+  result,
+  externalWeights,
+  onExternalWeightsChange,
+}: {
+  result: ComparisonData;
+  externalWeights?: Record<string, number>;
+  onExternalWeightsChange?: (weights: Record<string, number>) => void;
+}) => {
   const t = useT();
-  const metrics = buildMetrics(result);
-  const [weights, setWeights] = useState<Record<string, number>>(() => {
+  const metrics = useMemo(() => buildMetrics(result), [result]);
+  const [internalWeights, setInternalWeights] = useState<Record<string, number>>(() => {
     const init: Record<string, number> = {};
     for (const metric of metrics) {
       init[metric.subject] = 1;
@@ -401,15 +415,25 @@ const DecisionWeightsPanel = ({ result }: { result: ComparisonData }) => {
     return init;
   });
 
-  useEffect(() => {
-    setWeights((current) => {
-      const next: Record<string, number> = {};
-      for (const metric of metrics) {
-        next[metric.subject] = current[metric.subject] ?? 1;
-      }
-      return next;
-    });
-  }, [metrics]);
+  const weights = useMemo(() => {
+    const source = externalWeights ?? internalWeights;
+    const merged: Record<string, number> = {};
+    for (const metric of metrics) {
+      merged[metric.subject] = source[metric.subject] ?? 1;
+    }
+    return merged;
+  }, [externalWeights, internalWeights, metrics]);
+
+  const setWeights = (
+    updater: Record<string, number> | ((current: Record<string, number>) => Record<string, number>),
+  ) => {
+    const next = typeof updater === "function" ? updater(weights) : updater;
+    if (onExternalWeightsChange) {
+      onExternalWeightsChange(next);
+    } else {
+      setInternalWeights(next);
+    }
+  };
 
   const weighted = useMemo(() => {
     let sumWeight = 0;
@@ -1329,7 +1353,8 @@ type DecisionBoardRecord = {
   savedAt: string;
 };
 
-const boardStorageKey = "sideby:decision-board:v1";
+const buildBoardStorageKey = (userId?: string | null, workspaceId?: string | null) =>
+  userId ? `sideby:decision-board:v2:${userId}:${workspaceId ?? "default"}` : null;
 
 const DecisionBoardPanel = ({
   result,
@@ -1339,17 +1364,24 @@ const DecisionBoardPanel = ({
   comparisonId: string;
 }) => {
   const { t, lang } = useI18n();
+  const auth = useOptionalAuth();
+  const workspace = useOptionalWorkspace();
+  const storageKey = buildBoardStorageKey(auth?.user?.id ?? auth?.session?.userId ?? null, workspace?.activeWorkspace?.id ?? null);
   const [records, setRecords] = useState<DecisionBoardRecord[]>([]);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
+    if (!storageKey) {
+      setRecords([]);
+      return;
+    }
     try {
-      const parsed = JSON.parse(window.localStorage.getItem(boardStorageKey) || "[]") as DecisionBoardRecord[];
+      const parsed = JSON.parse(window.localStorage.getItem(storageKey) || "[]") as DecisionBoardRecord[];
       setRecords(Array.isArray(parsed) ? parsed : []);
     } catch {
       setRecords([]);
     }
-  }, []);
+  }, [storageKey]);
 
   const saveToBoard = () => {
     const record: DecisionBoardRecord = {
@@ -1361,7 +1393,13 @@ const DecisionBoardPanel = ({
     };
     const next = [record, ...records.filter((item) => item.id !== record.id)].slice(0, 8);
     setRecords(next);
-    window.localStorage.setItem(boardStorageKey, JSON.stringify(next));
+    if (storageKey) {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1600);
   };

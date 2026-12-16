@@ -33,6 +33,11 @@ import { GlowCard } from "@/components/GlowCard";
 import { DiscoveryCard } from "@/components/discoveries/DiscoveryCard";
 import { ComparisonComposer } from "@/components/ComparisonComposer";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
+import {
+  CROSS_DEVICE_SYNC_EVENT,
+  CROSS_DEVICE_SYNC_RESET_EVENT,
+  type ClientSyncEvent,
+} from "@/hooks/useCrossDeviceSync";
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
 import { formatDateTime, statusLabel, useI18n, type Lang, type MessageKey } from "@/i18n";
 import { localizeServerMessage } from "@/i18n/serverMessages";
@@ -207,6 +212,30 @@ const ComparisonsPage = () => {
     const controller = new AbortController();
     void load({ signal: controller.signal });
     return () => controller.abort();
+  }, [load]);
+
+  useEffect(() => {
+    let syncController: AbortController | null = null;
+    const reloadSilently = () => {
+      syncController?.abort();
+      syncController = new AbortController();
+      void load({ silent: true, signal: syncController.signal });
+    };
+    const onSync = (event: Event) => {
+      const events = (event as CustomEvent<ClientSyncEvent[]>).detail;
+      if (!Array.isArray(events)) return;
+      const hasHistoryChange = events.some(
+        (evt) => evt.type.startsWith("comparison.") && evt.type !== "comparison.progress",
+      );
+      if (hasHistoryChange) reloadSilently();
+    };
+    window.addEventListener(CROSS_DEVICE_SYNC_EVENT, onSync);
+    window.addEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, reloadSilently);
+    return () => {
+      window.removeEventListener(CROSS_DEVICE_SYNC_EVENT, onSync);
+      window.removeEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, reloadSilently);
+      syncController?.abort();
+    };
   }, [load]);
 
   // Handle ?q= query param from landing page quick-start

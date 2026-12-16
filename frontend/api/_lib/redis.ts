@@ -385,3 +385,111 @@ if redis.call("TTL", KEYS[1]) < 0 then
 end
 return value
 `;
+
+/**
+ * KEYS[1]=ring key, ARGV[1]=event JSON without seq, ARGV[2]=maxEvents, ARGV[3]=ttlSeconds.
+ * Atomically allocates the next monotonic sequence number and bounds the ring buffer.
+ */
+export const APPEND_RING_EVENT_SCRIPT = `
+local raw = redis.call("GET", KEYS[1])
+local ring = { seq = 0, events = {} }
+if raw and raw ~= "" then
+  local ok, decoded = pcall(cjson.decode, raw)
+  if ok and type(decoded) == "table" then
+    ring = decoded
+  end
+end
+local seq = tonumber(ring.seq) or 0
+local nextSeq = math.floor(seq) + 1
+local okEv, ev = pcall(cjson.decode, ARGV[1])
+if not okEv or type(ev) ~= "table" then
+  return 0
+end
+ev["seq"] = nextSeq
+local events = ring.events
+if type(events) ~= "table" then
+  events = {}
+end
+events[#events + 1] = ev
+local maxEvents = math.max(1, math.floor(tonumber(ARGV[2]) or 50))
+while #events > maxEvents do
+  table.remove(events, 1)
+end
+local updated = cjson.encode({ seq = nextSeq, events = events })
+local ttl = math.max(1, math.floor(tonumber(ARGV[3]) or 86400))
+redis.call("SET", KEYS[1], updated, "EX", ttl)
+return nextSeq
+`;
+
+export async function redisAppendRingEvent<T extends Record<string, unknown>>(
+  key: string,
+  eventWithoutSeq: T,
+  maxEvents = 50,
+  ttlSeconds = 86_400,
+): Promise<number | null> {
+  const safeMax = Math.max(1, Math.min(Math.floor(maxEvents), 200));
+  const effectiveTtl = Math.max(1, Math.min(Math.floor(ttlSeconds), MAX_CACHE_TTL_SECONDS));
+  const eventJson = JSON.stringify(eventWithoutSeq);
+
+  const redis = getRedis();
+  if (!redis) {
+    if (!(await ensurePgStore())) return null;
+    const sql = getPgSql();
+    if (!sql) return null;
+    const rows = await sql`
+      insert into sideby_runtime_kv (key, value, expires_at, updated_at)
+      values (
+        ${key},
+        jsonb_build_object(
+          'seq', 1,
+          'events', jsonb_build_array(${eventJson}::jsonb || jsonb_build_object('seq', 1))
+        ),
+        now() + (${effectiveTtl} * interval '1 second'),
+        now()
+      )
+      on conflict (key) do update set
+        value = (
+          select jsonb_build_object(
+            'seq', state.next_seq,
+            'events', coalesce(
+              (
+                select jsonb_agg(trimmed.elem order by trimmed.ord)
+                from (
+                  select t.elem, t.ord
+                  from jsonb_array_elements(
+                    state.existing_events || jsonb_build_array(${eventJson}::jsonb || jsonb_build_object('seq', state.next_seq))
+                  ) with ordinality as t(elem, ord)
+                  order by t.ord desc
+                  limit ${safeMax}
+                ) trimmed
+              ),
+              '[]'::jsonb
+            )
+          )
+          from (
+            select
+              case
+                when sideby_runtime_kv.expires_at is not null and sideby_runtime_kv.expires_at <= now() then 1
+                when (sideby_runtime_kv.value->>'seq') ~ '^[0-9]+$' then (sideby_runtime_kv.value->>'seq')::integer + 1
+                else 1
+              end as next_seq,
+              case
+                when sideby_runtime_kv.expires_at is not null and sideby_runtime_kv.expires_at <= now() then '[]'::jsonb
+                when jsonb_typeof(sideby_runtime_kv.value->'events') = 'array' then sideby_runtime_kv.value->'events'
+                else '[]'::jsonb
+              end as existing_events
+          ) state
+        ),
+        expires_at = excluded.expires_at,
+        updated_at = now()
+      returning (value->>'seq')::integer as seq
+    ` as Array<{ seq: number | string }>;
+    const seq = Number(rows[0]?.seq ?? 0);
+    return Number.isFinite(seq) && seq > 0 ? seq : null;
+  }
+
+  const seq = Number(
+    await redis.eval(APPEND_RING_EVENT_SCRIPT, [key], [eventJson, safeMax, effectiveTtl]),
+  );
+  return Number.isFinite(seq) && seq > 0 ? seq : null;
+}

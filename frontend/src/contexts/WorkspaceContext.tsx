@@ -11,6 +11,7 @@ const WORKSPACE_CACHE_KEY = "sideby.workspace.cache";
 const WORKSPACE_CACHE_TTL_MS = 1000 * 60 * 5; // 5 minutes
 
 interface CachedWorkspaces {
+  userId: string;
   workspaces: WorkspaceRecord[];
   activeWorkspaceId: string | null;
   timestamp: number;
@@ -63,25 +64,35 @@ function storeWorkspaceId(id: string | null) {
   }
 }
 
-function readCachedWorkspaces(): WorkspaceRecord[] | null {
+function readCachedWorkspaces(userId: string | null): WorkspaceRecord[] | null {
+  if (!userId) return null;
   try {
     const raw = localStorage.getItem(WORKSPACE_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedWorkspaces;
-    if (Date.now() - parsed.timestamp > WORKSPACE_CACHE_TTL_MS) {
+    const parsed = JSON.parse(raw) as Partial<CachedWorkspaces>;
+    if (typeof parsed.userId !== "string" || parsed.userId !== userId) {
       localStorage.removeItem(WORKSPACE_CACHE_KEY);
       return null;
     }
-    return parsed.workspaces;
+    if (!parsed.timestamp || Date.now() - parsed.timestamp > WORKSPACE_CACHE_TTL_MS) {
+      localStorage.removeItem(WORKSPACE_CACHE_KEY);
+      return null;
+    }
+    return Array.isArray(parsed.workspaces) ? parsed.workspaces : null;
   } catch {
     return null;
   }
 }
 
-function writeCachedWorkspaces(workspaces: WorkspaceRecord[], activeWorkspaceId: string | null) {
+function writeCachedWorkspaces(
+  userId: string | null,
+  workspaces: WorkspaceRecord[],
+  activeWorkspaceId: string | null,
+) {
   try {
-    if (workspaces.length > 0) {
+    if (userId && workspaces.length > 0) {
       const cache: CachedWorkspaces = {
+        userId,
         workspaces,
         activeWorkspaceId,
         timestamp: Date.now(),
@@ -110,29 +121,50 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
   const { pathname } = useLocation();
   const sessionUserId = session?.userId ?? null;
   const shouldLoadWorkspaces = pathname.startsWith("/onboarding") || pathname === "/app" || pathname.startsWith("/app/");
-  const cachedWorkspaces = useMemo(() => readCachedWorkspaces(), []);
-  const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>(cachedWorkspaces ?? []);
-  const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string | null>(readStoredWorkspaceId);
-  const [isLoading, setIsLoading] = useState(!cachedWorkspaces);
+  const initialCachedWorkspaces = useMemo(() => readCachedWorkspaces(sessionUserId), [sessionUserId]);
+  const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>(initialCachedWorkspaces ?? []);
+  const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string | null>(() =>
+    sessionUserId ? readStoredWorkspaceId() : null,
+  );
+  const [isLoading, setIsLoading] = useState(!initialCachedWorkspaces);
   const [error, setError] = useState<string | null>(null);
   const fetchAttemptRef = useRef(0);
+  const prevUserIdRef = useRef<string | null>(sessionUserId);
 
-  const applyWorkspaceData = useCallback((data: WorkspaceRecord[]) => {
+  useEffect(() => {
+    if (prevUserIdRef.current === sessionUserId) return;
+    prevUserIdRef.current = sessionUserId;
+    if (!sessionUserId) {
+      setWorkspaces([]);
+      setActiveWorkspaceIdState(null);
+      storeWorkspaceId(null);
+      clearCachedWorkspaces();
+      return;
+    }
+    const nextCached = readCachedWorkspaces(sessionUserId);
+    setWorkspaces(nextCached ?? []);
+    if (!nextCached) {
+      setActiveWorkspaceIdState(null);
+      storeWorkspaceId(null);
+    }
+  }, [sessionUserId]);
+
+  const applyWorkspaceData = useCallback((data: WorkspaceRecord[], userId: string | null) => {
     setWorkspaces(data);
 
     const storedId = readStoredWorkspaceId();
     const validStored = data.find((w) => w.id === storedId);
     if (validStored) {
       setActiveWorkspaceIdState(storedId);
-      writeCachedWorkspaces(data, storedId);
+      writeCachedWorkspaces(userId, data, storedId);
     } else if (data.length > 0) {
       setActiveWorkspaceIdState(data[0].id);
       storeWorkspaceId(data[0].id);
-      writeCachedWorkspaces(data, data[0].id);
+      writeCachedWorkspaces(userId, data, data[0].id);
     } else {
       setActiveWorkspaceIdState(null);
       storeWorkspaceId(null);
-      writeCachedWorkspaces([], null);
+      writeCachedWorkspaces(userId, [], null);
     }
   }, []);
 
@@ -152,7 +184,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
       // Keep workspace retry behavior at the provider level to avoid request amplification.
       const res = await apiFetch(buildApiUrl("/api/workspaces"), {}, { retries: 0 });
       const data = (await res.json()) as { workspaces: WorkspaceRecord[] };
-      applyWorkspaceData(data.workspaces);
+      applyWorkspaceData(data.workspaces, sessionUserId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load workspaces.");
       setWorkspaces([]);
@@ -192,7 +224,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
         if (cancelled) return;
 
-        applyWorkspaceData(data.workspaces);
+        applyWorkspaceData(data.workspaces, sessionUserId);
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to load workspaces.");
@@ -216,10 +248,10 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
   const setActiveWorkspaceId = useCallback((id: string | null) => {
     setActiveWorkspaceIdState(id);
     storeWorkspaceId(id);
-    writeCachedWorkspaces(workspaces, id);
+    writeCachedWorkspaces(sessionUserId, workspaces, id);
     // Invalidate cached query data on workspace switch to avoid stale cross-workspace leakage
     queryClient.invalidateQueries();
-  }, [workspaces, queryClient]);
+  }, [sessionUserId, workspaces, queryClient]);
 
   const activeWorkspace = useMemo(() => {
     return workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
@@ -247,6 +279,8 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 };
+
+export const useOptionalWorkspace = () => useContext(WorkspaceContext);
 
 export const useWorkspace = () => {
   const context = useContext(WorkspaceContext);

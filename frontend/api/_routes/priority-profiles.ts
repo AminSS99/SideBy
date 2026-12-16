@@ -12,6 +12,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../_lib/auth.js";
 import { sendJson, isUniqueViolationError } from "../_lib/sideby.js";
 import { captureServerEvent } from "../_lib/analytics.js";
+import { publishUserSyncEvent } from "../_lib/sync-bus.js";
+import { notifySilentDeviceSync } from "../_lib/push.js";
 import { CleanString, httpError, methodNotAllowed, queryParam, requireUuidParam, sendRouteError } from "../_lib/route-utils.js";
 import { createDbClient } from "../../src/db/index.js";
 import { priorityProfiles } from "../../src/db/schema.js";
@@ -98,6 +100,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
             })
             .returning();
           captureServerEvent(auth.userId, "priority_profile_created", { criteria: Object.keys(body.weights).length, has_budget: Boolean(body.budget) });
+          await Promise.all([
+            publishUserSyncEvent(auth.userId, { type: "priority_profile.updated", entityId: row.id }),
+            notifySilentDeviceSync(auth.userId, "priority_profile.updated", null, db),
+          ]).catch(() => undefined);
           return sendJson(response, { profile: serialize(row) }, 201);
         } catch (error) {
           if (isUniqueViolationError(error)) throw httpError(409, "A profile with that name already exists.", "PROFILE_EXISTS");
@@ -127,6 +133,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
       if (body.isDefault !== undefined) patch.isDefault = body.isDefault;
       try {
         const [row] = await db.update(priorityProfiles).set(patch).where(eq(priorityProfiles.id, id)).returning();
+        await Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "priority_profile.updated", entityId: row.id }),
+          notifySilentDeviceSync(auth.userId, "priority_profile.updated", null, db),
+        ]).catch(() => undefined);
         return sendJson(response, { profile: serialize(row) });
       } catch (error) {
         if (isUniqueViolationError(error)) throw httpError(409, "A profile with that name already exists.", "PROFILE_EXISTS");
@@ -135,6 +145,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
     }
     if (request.method === "DELETE") {
       await db.delete(priorityProfiles).where(eq(priorityProfiles.id, id));
+      await Promise.all([
+        publishUserSyncEvent(auth.userId, { type: "priority_profile.updated", entityId: id }),
+        notifySilentDeviceSync(auth.userId, "priority_profile.updated", null, db),
+      ]).catch(() => undefined);
       return sendJson(response, { deleted: true });
     }
     return methodNotAllowed(response, ["PATCH", "DELETE"]);

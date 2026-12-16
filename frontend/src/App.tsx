@@ -37,6 +37,7 @@ const About = lazy(() => import("./pages/About"));
 const Blog = lazy(() => import("./pages/Blog"));
 const Docs = lazy(() => import("./pages/Docs"));
 const IosApp = lazy(() => import("./pages/IosApp"));
+const HandoffPage = lazy(() => import("./pages/HandoffPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const PrivacyPolicy = lazy(() => import("./pages/legal/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/legal/TermsOfService"));
@@ -161,6 +162,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                     <Route path="/docs" element={<Docs />} />
                     <Route path="/ios" element={<IosApp />} />
                     <Route path="/mobile" element={<Navigate to="/ios" replace />} />
+                    <Route path="/handoff/:token" element={<HandoffPage />} />
                     <Route path="/legal/privacy" element={<PrivacyPolicy />} />
                     <Route path="/legal/terms" element={<TermsOfService />} />
                     <Route path="/legal/cookies" element={<CookiesPolicy />} />

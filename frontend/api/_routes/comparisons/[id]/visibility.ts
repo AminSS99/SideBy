@@ -5,6 +5,9 @@
 import { sendJson } from "../../../_lib/sideby.js";
 import { requireAuth } from "../../../_lib/auth.js";
 import { publishComparison, unpublishComparison } from "../../../_lib/sideby.js";
+import { publishUserSyncEvent } from "../../../_lib/sync-bus.js";
+import { notifySilentDeviceSync } from "../../../_lib/push.js";
+import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
@@ -37,9 +40,23 @@ export default async function handler(
     const body = VisibilityBodySchema.parse(request.body || {});
 
     if (body.action === "publish") {
-      return sendJson(response, await publishComparison(id, auth.userId));
+      const published = await publishComparison(id, auth.userId);
+      waitUntil(
+        Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "comparison.updated", entityId: id }),
+          notifySilentDeviceSync(auth.userId, "comparison.updated", id),
+        ]).catch(() => undefined),
+      );
+      return sendJson(response, published);
     } else {
-      return sendJson(response, await unpublishComparison(id, auth.userId));
+      const unpublished = await unpublishComparison(id, auth.userId);
+      waitUntil(
+        Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "comparison.updated", entityId: id }),
+          notifySilentDeviceSync(auth.userId, "comparison.updated", id),
+        ]).catch(() => undefined),
+      );
+      return sendJson(response, unpublished);
     }
   } catch (error) {
     const status =

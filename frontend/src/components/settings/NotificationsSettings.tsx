@@ -6,6 +6,7 @@ import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { GlowCard } from "@/components/GlowCard";
 import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
 import { NotificationPreview } from "@/components/pwa/NotificationPreview";
+import { ConnectedDevicesCard } from "@/components/settings/ConnectedDevicesCard";
 import { DiscoveriesSettingCard, NotificationPreferences } from "@/components/settings/NotificationPreferences";
 import { getPushAvailability, isIosDevice } from "@/lib/pwa/push-sync";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export function NotificationsSettings() {
     subscribed,
     registeredOnServer,
     deviceCount,
+    nativeDevices,
     configured,
     isLoading,
     isWorking,
@@ -33,6 +35,7 @@ export function NotificationsSettings() {
     disableThisDevice,
     disableAllDevices,
     sendTestNotification,
+    unlinkNativeDevice,
   } = usePushSubscription(!!user, user?.id ?? null);
 
   if (!user || isLoading) {
@@ -158,13 +161,14 @@ export function NotificationsSettings() {
             />
           )}
 
-          {isEnabled && (
+          {(isEnabled || nativeDevices.length > 0) && (
             <>
-              {deviceCount > 1 && (
+              {deviceCount + nativeDevices.length > 1 && (
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Disable push notifications on all ${deviceCount} devices?`)) {
+                    const total = deviceCount + nativeDevices.length;
+                    if (window.confirm(`Disable push notifications on all ${total} devices?`)) {
                       void disableAllDevices();
                     }
                   }}
@@ -175,16 +179,18 @@ export function NotificationsSettings() {
                   Disable Everywhere
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => void sendTestNotification()}
-                disabled={isWorking}
-                title="Sends one message labeled [SideBy Test]"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-orange-500/25 bg-orange-500/[0.08] px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-orange-300 transition-colors hover:bg-orange-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Send Test Notification
-              </button>
+              {isEnabled && (
+                <button
+                  type="button"
+                  onClick={() => void sendTestNotification()}
+                  disabled={isWorking}
+                  title="Sends one message labeled [SideBy Test]"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-orange-500/25 bg-orange-500/[0.08] px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-orange-300 transition-colors hover:bg-orange-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send Test Notification
+                </button>
+              )}
             </>
           )}
         </div>
@@ -198,6 +204,12 @@ export function NotificationsSettings() {
       </GlowCard>
 
       {isEnabled ? <NotificationPreferences enabled={isEnabled} /> : <DiscoveriesSettingCard />}
+
+      <ConnectedDevicesCard
+        webDeviceCount={deviceCount}
+        nativeDevices={nativeDevices}
+        onUnlinkNativeDevice={unlinkNativeDevice}
+      />
 
       <GlowCard className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">

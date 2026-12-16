@@ -153,9 +153,20 @@ export function hashPrompt(prompt: string): string {
   return crypto.createHash("sha256").update(prompt.slice(0, 500)).digest("hex").slice(0, 12);
 }
 
-/** Tenant-scoped in-memory cache key so private comparisons never leak across users. */
-export function userComparisonCacheKey(userId: string, canonicalSlug: string): string {
-  return `user:${userId}:${canonicalSlug}`;
+/**
+ * Tenant- and scope-scoped in-memory cache key so private comparisons never leak
+ * across users, workspaces, or projects.
+ */
+export function userComparisonCacheKey(
+  userId: string,
+  canonicalSlug: string,
+  workspaceId?: string | null,
+  projectId?: string | null,
+): string {
+  if (!workspaceId && !projectId) {
+    return `user:${userId}:${canonicalSlug}`;
+  }
+  return `user:${userId}:ws:${workspaceId ?? "none"}:proj:${projectId ?? "none"}:${canonicalSlug}`;
 }
 
 /** Public-only in-memory cache key, populated strictly from visibility='public' records. */

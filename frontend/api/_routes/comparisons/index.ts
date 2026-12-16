@@ -4,6 +4,7 @@
  */
 import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } from "../../_lib/sideby.js";
 import { requireAuth } from "../../_lib/auth.js";
+import { canAccessWorkspace } from "../../_lib/db-auth.js";
 import { sendGlobalBudgetResponse, withRateLimit } from "../../_lib/route-guard.js";
 import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundUsage } from "../../_lib/rate-limit.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
@@ -116,8 +117,42 @@ export default async function handler(
         : request.query.limit;
       const limit = Number(limitParam || 12);
 
+      const workspaceIdParam = Array.isArray(request.query.workspaceId)
+        ? request.query.workspaceId[0]
+        : request.query.workspaceId;
+      let workspaceId: string | null = null;
+      if (workspaceIdParam && workspaceIdParam.trim()) {
+        const parsedWs = z.string().uuid().safeParse(workspaceIdParam.trim());
+        if (!parsedWs.success) {
+          return sendJson(response, { error: "Invalid workspaceId." }, 400);
+        }
+        const db = createDbClient();
+        const allowed = await canAccessWorkspace(db, auth.userId, parsedWs.data);
+        if (!allowed) {
+          return sendJson(response, { error: "Workspace not found." }, 404);
+        }
+        workspaceId = parsedWs.data;
+      }
+
+      const sinceParam = Array.isArray(request.query.since)
+        ? request.query.since[0]
+        : request.query.since;
+      let since: Date | null = null;
+      if (sinceParam && sinceParam.trim()) {
+        const parsedDate = new Date(sinceParam.trim());
+        if (!Number.isFinite(parsedDate.getTime())) {
+          return sendJson(response, { error: "Invalid since timestamp." }, 400);
+        }
+        since = parsedDate;
+      }
+
       return sendJson(response, {
-        comparisons: await listComparisonHistory(auth.userId, Number.isFinite(limit) ? limit : 12),
+        comparisons: await listComparisonHistory(
+          auth.userId,
+          Number.isFinite(limit) ? limit : 12,
+          workspaceId,
+          since,
+        ),
       });
     } catch (error) {
       const status =

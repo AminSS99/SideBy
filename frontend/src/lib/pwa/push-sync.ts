@@ -166,10 +166,24 @@ export async function getCurrentSubscription(): Promise<PushSubscription | null>
   }
 }
 
+export interface NativeAppleDevice {
+  id: string;
+  environment: string;
+  bundleId: string;
+  locale: string | null;
+  timezone: string | null;
+  showContent: boolean;
+  tokenHint: string;
+  updatedAt: string;
+}
+
 export interface PushServerStatus {
   configured: boolean;
+  apnsConfigured?: boolean;
   publicVapidKey: string | null;
   devices: Array<{ endpoint: string }>;
+  nativeDevices?: NativeAppleDevice[];
+  totalDeviceCount?: number;
 }
 
 export async function fetchPushStatus(): Promise<PushServerStatus | null> {

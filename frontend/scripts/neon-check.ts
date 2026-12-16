@@ -78,6 +78,13 @@ const requiredTables = [
   "fact_flags",
   "price_alerts",
   "notifications",
+  "push_subscriptions",
+  "push_engagement_state",
+  "push_delivery_log",
+  "discoveries",
+  "discovery_preferences",
+  "apns_devices",
+  "apns_live_activities",
 ] as const;
 
 const requiredIndexes = [

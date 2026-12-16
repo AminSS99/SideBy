@@ -19,6 +19,7 @@ import { BrandFooter } from "@/components/brand/BrandFooter";
 import { DiscoveryToastHost } from "@/components/discoveries/DiscoveryToastHost";
 
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { useCrossDeviceSync } from "@/hooks/useCrossDeviceSync";
 import { readOnboardingAttribution } from "@/lib/onboardingAttribution";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ExpandableSidebar, SidebarNavLink, SidebarSection, SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED } from "@/components/ui/expandable-sidebar";
@@ -70,6 +71,7 @@ const AppShell = () => {
   const t = useT();
   usePageTitle(t(routeTitle(location.pathname)));
   const { signOut, user } = useAuth();
+  useCrossDeviceSync(Boolean(user));
   const {
     activeWorkspace,
     error: workspaceError,
