@@ -67,6 +67,11 @@ import { TeamDecisionPanel } from "@/components/Studio/TeamDecisionPanel";
 import { PriceAlertPanel } from "@/components/Studio/PriceAlertPanel";
 import { RelatedComparisonsPanel } from "@/components/Studio/RelatedComparisonsPanel";
 import { AddToCollectionButton } from "@/components/Studio/AddToCollectionButton";
+import {
+  canonicalMapToClassic,
+  clampCanonicalWeights,
+  classicMapToCanonical,
+} from "@/lib/handoff-weights";
 
 type ComparisonJob = {
   id: string;
@@ -156,31 +161,10 @@ const ComparisonDetailPage = () => {
     if (appliedHandoffKeyRef.current === `${id}:${JSON.stringify(state.handoffWeights)}`) return;
     appliedHandoffKeyRef.current = `${id}:${JSON.stringify(state.handoffWeights)}`;
 
-    const incoming = state.handoffWeights;
-    const numericValues = Object.values(incoming).filter(
-      (v): v is number => typeof v === "number" && Number.isFinite(v),
-    );
-    const maxWeight = numericValues.length > 0 ? Math.max(...numericValues) : 1;
-
-    if (maxWeight > 2) {
-      const mappedClassic: Record<string, number> = {};
-      for (const [subject, val] of Object.entries(incoming)) {
-        if (typeof val === "number" && Number.isFinite(val)) {
-          mappedClassic[subject] = Math.min(2, Math.max(0, Number((val / 3).toFixed(1))));
-        }
-      }
-      setCanvasWeights(incoming);
-      setClassicWeights(mappedClassic);
-    } else {
-      const mappedCanvas: Record<string, number> = {};
-      for (const [subject, val] of Object.entries(incoming)) {
-        if (typeof val === "number" && Number.isFinite(val)) {
-          mappedCanvas[subject] = Math.min(5, Math.max(1, Math.round(val * 2 + 1)));
-        }
-      }
-      setClassicWeights(incoming);
-      setCanvasWeights(mappedCanvas);
-    }
+    // Canonical handoff wire format uses 0..5 (default 3) matching iOS WeightedScoring and Adaptive Canvas.
+    const canonical = clampCanonicalWeights(state.handoffWeights);
+    setCanvasWeights(canonical);
+    setClassicWeights(canonicalMapToClassic(canonical));
     toast.info(t("handoff.weightsApplied"));
   }, [id, location.state, t]);
 
@@ -496,10 +480,10 @@ const ComparisonDetailPage = () => {
   );
 
   const activeHandoffWeights = useAdaptiveCanvas
-    ? canvasWeights
+    ? clampCanonicalWeights(canvasWeights)
     : Object.keys(classicWeights).length > 0
-      ? classicWeights
-      : canvasWeights;
+      ? classicMapToCanonical(classicWeights)
+      : clampCanonicalWeights(canvasWeights);
 
   const renderWorkbenchGrid = (resultData: ComparisonData, activityData?: ComparisonActivityStep[]) => {
     return (

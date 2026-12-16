@@ -29,6 +29,7 @@ interface SyncEventsResponse {
 }
 
 export const CROSS_DEVICE_SYNC_EVENT = "sideby:cross-device-sync";
+export const CROSS_DEVICE_SYNC_RESET_EVENT = "sideby:cross-device-sync-reset";
 const POLL_INTERVAL_MS = 12_000;
 
 /**
@@ -95,6 +96,10 @@ export function useCrossDeviceSync(enabled: boolean) {
         void queryClient.invalidateQueries({ queryKey: ["comparison-latest-change", comparisonId] });
         void queryClient.invalidateQueries({ queryKey: studioKeys.collections(comparisonId) });
       }
+      if (serverReset) {
+        void queryClient.invalidateQueries({ queryKey: ["app-comparison"] });
+        void queryClient.invalidateQueries({ queryKey: ["comparison-latest-change"] });
+      }
       if (invalidateHistory) {
         void queryClient.invalidateQueries({ queryKey: ["comparisons"] });
         void queryClient.invalidateQueries({ queryKey: ["studio", "library"] });
@@ -109,12 +114,21 @@ export function useCrossDeviceSync(enabled: boolean) {
         }
       }
 
-      if (hasEvents && typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent<ClientSyncEvent[]>(CROSS_DEVICE_SYNC_EVENT, {
-            detail: data.events,
-          }),
-        );
+      if (typeof window !== "undefined") {
+        if (serverReset) {
+          window.dispatchEvent(
+            new CustomEvent<{ seq: number }>(CROSS_DEVICE_SYNC_RESET_EVENT, {
+              detail: { seq: cursorRef.current },
+            }),
+          );
+        }
+        if (hasEvents) {
+          window.dispatchEvent(
+            new CustomEvent<ClientSyncEvent[]>(CROSS_DEVICE_SYNC_EVENT, {
+              detail: data.events,
+            }),
+          );
+        }
       }
     } catch {
       // Transient network errors never break the UI; next interval catches up.

@@ -19,6 +19,7 @@ vi.mock("@/config/env", () => ({
 
 import {
   CROSS_DEVICE_SYNC_EVENT,
+  CROSS_DEVICE_SYNC_RESET_EVENT,
   useCrossDeviceSync,
   type ClientSyncEvent,
 } from "../useCrossDeviceSync";
@@ -158,6 +159,11 @@ describe("useCrossDeviceSync", () => {
 
     const queryClient = new QueryClient();
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const resetEvents: Array<{ seq: number }> = [];
+    const onReset = (evt: Event) => {
+      resetEvents.push((evt as CustomEvent<{ seq: number }>).detail);
+    };
+    window.addEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, onReset);
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -170,11 +176,13 @@ describe("useCrossDeviceSync", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
+    expect(resetEvents).toHaveLength(0);
 
-    // Ring expired / reset to 0
+    // Ring expired / reset to 0 (with empty events) -> must still notify ComparisonsPage!
     await act(async () => {
       await vi.advanceTimersByTimeAsync(12_000);
     });
+    expect(resetEvents).toEqual([{ seq: 0 }]);
     expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(["comparisons"]);
     expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(studioKeys.profiles);
 
@@ -191,5 +199,7 @@ describe("useCrossDeviceSync", () => {
     expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(
       studioKeys.collection("col-rebound"),
     );
+
+    window.removeEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, onReset);
   });
 });
