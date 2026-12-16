@@ -214,13 +214,15 @@ export function usePushSubscription(
       setSubscribed(false);
       setRegisteredOnServer(false);
       setDeviceCount(0);
+      setNativeDevices([]);
       toast.success("Notifications disabled on all devices.");
+      void refreshStatus();
     } catch (disableAllError) {
       setError(disableAllError instanceof Error ? disableAllError.message : "Something went wrong.");
     } finally {
       setIsWorking(false);
     }
-  }, [userId]);
+  }, [refreshStatus, userId]);
 
   const sendTestNotification = useCallback(async () => {
     setIsWorking(true);

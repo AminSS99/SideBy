@@ -125,4 +125,71 @@ describe("useCrossDeviceSync", () => {
 
     window.removeEventListener(CROSS_DEVICE_SYNC_EVENT, listener);
   });
+
+  it("rebases when the server ring resets after expiry instead of stranding on an obsolete cursor", async () => {
+    const requestedUrls: string[] = [];
+    const responses = [
+      { seq: 100, serverTime: "2026-12-16T18:00:00.000Z", reset: false, events: [] },
+      { seq: 0, serverTime: "2026-12-17T18:00:12.000Z", reset: true, events: [] },
+      {
+        seq: 1,
+        serverTime: "2026-12-17T18:00:24.000Z",
+        reset: false,
+        events: [
+          {
+            seq: 1,
+            type: "collection.updated",
+            entityId: "col-rebound",
+            timestamp: "2026-12-17T18:00:20.000Z",
+            source: "ios",
+          },
+        ],
+      },
+    ];
+
+    apiFetchMock.mockImplementation(async (url: string) => {
+      requestedUrls.push(url);
+      const payload = responses.shift() ?? { seq: 1, serverTime: "2026-12-17T18:00:36.000Z", reset: false, events: [] };
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SyncHarness enabled />
+      </QueryClientProvider>,
+    );
+
+    // Baseline poll (seq=100)
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Ring expired / reset to 0
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_000);
+    });
+    expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(["comparisons"]);
+    expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(studioKeys.profiles);
+
+    // Next poll must use since=0 and receive seq=1!
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_000);
+    });
+
+    expect(requestedUrls).toEqual([
+      "/api/sync/events?since=0",
+      "/api/sync/events?since=100",
+      "/api/sync/events?since=0",
+    ]);
+    expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(
+      studioKeys.collection("col-rebound"),
+    );
+  });
 });

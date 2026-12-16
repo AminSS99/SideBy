@@ -142,18 +142,27 @@ export async function publishUserSyncEvent(
 
 /**
  * Return all buffered events strictly after `sinceSeq` plus the current cursor.
+ * Signals `reset: true` when the client's cursor exceeds the current ring
+ * sequence (e.g. after 24h TTL expiry) or precedes the oldest retained event,
+ * so clients rebase instead of getting stranded on an obsolete cursor.
  */
 export async function listUserSyncEvents(
   userId: string,
   sinceSeq = 0,
-): Promise<{ seq: number; serverTime: string; events: SyncEvent[] }> {
+): Promise<{ seq: number; serverTime: string; reset: boolean; events: SyncEvent[] }> {
   const safeSince = Number.isFinite(sinceSeq) && sinceSeq > 0 ? Math.floor(sinceSeq) : 0;
   const current = sanitizeRing(
     await redisStore.redisGet<SyncUserRing>(syncKeyForUser(userId)).catch(() => null),
   );
+  const expiredReset = safeSince > current.seq;
+  const ringGap = safeSince > 0 && current.events.length > 0 && current.events[0].seq > safeSince + 1;
+  const reset = expiredReset || ringGap;
   return {
     seq: current.seq,
     serverTime: new Date().toISOString(),
-    events: current.events.filter((event) => event.seq > safeSince),
+    reset,
+    events: expiredReset
+      ? current.events
+      : current.events.filter((event) => event.seq > safeSince),
   };
 }

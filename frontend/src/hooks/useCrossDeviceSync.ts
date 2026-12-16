@@ -24,6 +24,7 @@ export interface ClientSyncEvent {
 interface SyncEventsResponse {
   seq: number;
   serverTime: string;
+  reset?: boolean;
   events: ClientSyncEvent[];
 }
 
@@ -54,32 +55,37 @@ export function useCrossDeviceSync(enabled: boolean) {
       const data = (await response.json()) as SyncEventsResponse;
       const wasInitialized = initializedRef.current;
       initializedRef.current = true;
-      if (typeof data.seq === "number" && data.seq > cursorRef.current) {
+      const serverReset =
+        Boolean(data.reset) || (typeof data.seq === "number" && data.seq < cursorRef.current);
+      if (typeof data.seq === "number" && (serverReset || data.seq > cursorRef.current)) {
         cursorRef.current = data.seq;
       }
+      const hasEvents = Array.isArray(data.events) && data.events.length > 0;
       // Skip first baseline read so initial mount doesn't spam invalidations,
       // even when the initial baseline cursor is 0.
-      if (!wasInitialized || !Array.isArray(data.events) || data.events.length === 0) {
+      if (!wasInitialized || (!hasEvents && !serverReset)) {
         return;
       }
 
       const invalidatedComparisons = new Set<string>();
       const invalidatedCollections = new Set<string>();
-      let invalidateHistory = false;
-      let invalidateProfiles = false;
-      let invalidateCollections = false;
+      let invalidateHistory = serverReset;
+      let invalidateProfiles = serverReset;
+      let invalidateCollections = serverReset;
 
-      for (const evt of data.events) {
-        if (evt.type.startsWith("comparison.")) {
-          invalidatedComparisons.add(evt.entityId);
-          if (evt.type !== "comparison.progress") invalidateHistory = true;
-        } else if (evt.type === "priority_profile.updated") {
-          invalidateProfiles = true;
-        } else if (evt.type === "collection.updated") {
-          invalidateCollections = true;
-          if (evt.entityId) invalidatedCollections.add(evt.entityId);
-          if (evt.meta && typeof evt.meta.comparisonId === "string" && evt.meta.comparisonId) {
-            invalidatedComparisons.add(evt.meta.comparisonId);
+      if (hasEvents) {
+        for (const evt of data.events) {
+          if (evt.type.startsWith("comparison.")) {
+            invalidatedComparisons.add(evt.entityId);
+            if (evt.type !== "comparison.progress") invalidateHistory = true;
+          } else if (evt.type === "priority_profile.updated") {
+            invalidateProfiles = true;
+          } else if (evt.type === "collection.updated") {
+            invalidateCollections = true;
+            if (evt.entityId) invalidatedCollections.add(evt.entityId);
+            if (evt.meta && typeof evt.meta.comparisonId === "string" && evt.meta.comparisonId) {
+              invalidatedComparisons.add(evt.meta.comparisonId);
+            }
           }
         }
       }
@@ -103,7 +109,7 @@ export function useCrossDeviceSync(enabled: boolean) {
         }
       }
 
-      if (typeof window !== "undefined") {
+      if (hasEvents && typeof window !== "undefined") {
         window.dispatchEvent(
           new CustomEvent<ClientSyncEvent[]>(CROSS_DEVICE_SYNC_EVENT, {
             detail: data.events,

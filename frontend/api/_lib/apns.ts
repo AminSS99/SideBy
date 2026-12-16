@@ -262,6 +262,18 @@ export async function removeDeviceById(db: DbClient, userId: string, deviceId: s
     .where(and(eq(apnsDevices.clerkUserId, userId), eq(apnsDevices.id, deviceId)));
 }
 
+export async function removeAllAppleDevices(db: DbClient, userId: string): Promise<number> {
+  try {
+    const removed = await db
+      .delete(apnsDevices)
+      .where(eq(apnsDevices.clerkUserId, userId))
+      .returning({ id: apnsDevices.id });
+    return removed.length;
+  } catch {
+    return 0;
+  }
+}
+
 export async function upsertLiveActivity(
   db: DbClient,
   userId: string,
@@ -353,18 +365,49 @@ export const sendViaHttp2: ApnsSendFn = (request, config) =>
 export const isDeadToken = (response: ApnsResponse) =>
   response.status === 410 || response.reason === "BadDeviceToken" || response.reason === "Unregistered";
 
+export interface DeliverableAppleDevice {
+  token: string;
+  environment: string;
+  bundleId: string;
+  showContent: boolean;
+}
+
+export async function listDeliverableAppleDevices(
+  db: DbClient,
+  userId: string,
+): Promise<DeliverableAppleDevice[]> {
+  try {
+    return await db
+      .select({
+        token: apnsDevices.token,
+        environment: apnsDevices.environment,
+        bundleId: apnsDevices.bundleId,
+        showContent: apnsDevices.showContent,
+      })
+      .from(apnsDevices)
+      .where(eq(apnsDevices.clerkUserId, userId));
+  } catch {
+    return [];
+  }
+}
+
 export async function notifyAppleDevices(params: {
   db: DbClient;
   userId: string;
   payload: PushPayload;
   send?: ApnsSendFn;
   config?: ApnsConfig | null;
+  skipResultPrefCheck?: boolean;
+  preloadedDevices?: DeliverableAppleDevice[];
 }): Promise<{ sent: number; removed: number } | null> {
   const config = params.config === undefined ? readApnsConfig() : params.config;
   if (!config) return null;
   const send = params.send ?? sendViaHttp2;
 
-  if (["comparison.completed", "comparison.failed", "price.alert"].includes(params.payload.type)) {
+  if (
+    !params.skipResultPrefCheck &&
+    ["comparison.completed", "comparison.failed", "price.alert"].includes(params.payload.type)
+  ) {
     const prefs = await params.db
       .select({ allowResults: pushEngagementState.allowResults })
       .from(pushEngagementState)
@@ -375,10 +418,7 @@ export async function notifyAppleDevices(params: {
     if (prefs && !prefs.allowResults) return null;
   }
 
-  const devices = await params.db
-    .select({ token: apnsDevices.token, environment: apnsDevices.environment, bundleId: apnsDevices.bundleId, showContent: apnsDevices.showContent })
-    .from(apnsDevices)
-    .where(eq(apnsDevices.clerkUserId, params.userId));
+  const devices = params.preloadedDevices ?? (await listDeliverableAppleDevices(params.db, params.userId));
 
   let sent = 0;
   let removed = 0;

@@ -71,4 +71,14 @@ describe("Cross-device sync event bus", () => {
     expect(res.events).toHaveLength(5);
     expect(res.events.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5]);
   });
+
+  it("signals reset and returns fresh events when a client presents a stale post-expiry cursor", async () => {
+    await publishUserSyncEvent("user_expired", { type: "comparison.created", entityId: "cmp_new_1" });
+    await publishUserSyncEvent("user_expired", { type: "collection.updated", entityId: "col_new_1" });
+
+    const res = await listUserSyncEvents("user_expired", 100);
+    expect(res.reset).toBe(true);
+    expect(res.seq).toBe(2);
+    expect(res.events.map((e) => e.seq)).toEqual([1, 2]);
+  });
 });

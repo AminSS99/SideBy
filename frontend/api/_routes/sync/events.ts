@@ -90,8 +90,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
     request.on?.("close", () => controller.abort());
 
     const initial = await listUserSyncEvents(auth.userId, cursor);
-    cursor = Math.max(cursor, initial.seq);
-    response.write(`event: ready\ndata: ${JSON.stringify({ seq: cursor, serverTime: initial.serverTime })}\n\n`);
+    cursor = initial.reset ? initial.seq : Math.max(cursor, initial.seq);
+    response.write(
+      `event: ready\ndata: ${JSON.stringify({ seq: cursor, reset: initial.reset, serverTime: initial.serverTime })}\n\n`,
+    );
     for (const evt of initial.events) {
       writeSseEvent(response, evt);
       cursor = Math.max(cursor, evt.seq);
@@ -105,6 +107,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
       if (controller.signal.aborted) break;
 
       const delta = await listUserSyncEvents(auth.userId, cursor);
+      if (delta.reset) {
+        cursor = delta.seq;
+      }
       for (const evt of delta.events) {
         writeSseEvent(response, evt);
         cursor = Math.max(cursor, evt.seq);

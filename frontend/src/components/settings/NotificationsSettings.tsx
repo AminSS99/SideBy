@@ -161,13 +161,14 @@ export function NotificationsSettings() {
             />
           )}
 
-          {isEnabled && (
+          {(isEnabled || nativeDevices.length > 0) && (
             <>
-              {deviceCount > 1 && (
+              {deviceCount + nativeDevices.length > 1 && (
                 <button
                   type="button"
                   onClick={() => {
-                    if (window.confirm(`Disable push notifications on all ${deviceCount} devices?`)) {
+                    const total = deviceCount + nativeDevices.length;
+                    if (window.confirm(`Disable push notifications on all ${total} devices?`)) {
                       void disableAllDevices();
                     }
                   }}
@@ -178,16 +179,18 @@ export function NotificationsSettings() {
                   Disable Everywhere
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => void sendTestNotification()}
-                disabled={isWorking}
-                title="Sends one message labeled [SideBy Test]"
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-orange-500/25 bg-orange-500/[0.08] px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-orange-300 transition-colors hover:bg-orange-500/15 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Send Test Notification
-              </button>
+              {isEnabled && (
+                <button
+                  type="button"
+                  onClick={() => void sendTestNotification()}
+                  disabled={isWorking}
+                  title="Sends one message labeled [SideBy Test]"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border border-orange-500/25 bg-orange-500/[0.08] px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-orange-300 transition-colors hover:bg-orange-500/15 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send Test Notification
+                </button>
+              )}
             </>
           )}
         </div>

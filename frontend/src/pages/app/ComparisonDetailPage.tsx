@@ -122,6 +122,7 @@ const ComparisonDetailPage = () => {
   );
   const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
   const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
+  const [classicWeights, setClassicWeights] = useState<Record<string, number>>({});
   const [isDecisionBarDismissed, setIsDecisionBarDismissed] = useState(false);
   const [syncPulseAt, setSyncPulseAt] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -145,6 +146,7 @@ const ComparisonDetailPage = () => {
     if (prevActiveRecordKeyRef.current !== activeRecordKey) {
       prevActiveRecordKeyRef.current = activeRecordKey;
       setCanvasWeights({});
+      setClassicWeights({});
     }
   }, [activeRecordKey]);
 
@@ -153,7 +155,32 @@ const ComparisonDetailPage = () => {
     if (!id || !state?.handoffWeights || Object.keys(state.handoffWeights).length === 0) return;
     if (appliedHandoffKeyRef.current === `${id}:${JSON.stringify(state.handoffWeights)}`) return;
     appliedHandoffKeyRef.current = `${id}:${JSON.stringify(state.handoffWeights)}`;
-    setCanvasWeights(state.handoffWeights);
+
+    const incoming = state.handoffWeights;
+    const numericValues = Object.values(incoming).filter(
+      (v): v is number => typeof v === "number" && Number.isFinite(v),
+    );
+    const maxWeight = numericValues.length > 0 ? Math.max(...numericValues) : 1;
+
+    if (maxWeight > 2) {
+      const mappedClassic: Record<string, number> = {};
+      for (const [subject, val] of Object.entries(incoming)) {
+        if (typeof val === "number" && Number.isFinite(val)) {
+          mappedClassic[subject] = Math.min(2, Math.max(0, Number((val / 3).toFixed(1))));
+        }
+      }
+      setCanvasWeights(incoming);
+      setClassicWeights(mappedClassic);
+    } else {
+      const mappedCanvas: Record<string, number> = {};
+      for (const [subject, val] of Object.entries(incoming)) {
+        if (typeof val === "number" && Number.isFinite(val)) {
+          mappedCanvas[subject] = Math.min(5, Math.max(1, Math.round(val * 2 + 1)));
+        }
+      }
+      setClassicWeights(incoming);
+      setCanvasWeights(mappedCanvas);
+    }
     toast.info(t("handoff.weightsApplied"));
   }, [id, location.state, t]);
 
@@ -468,6 +495,12 @@ const ComparisonDetailPage = () => {
     { scope: containerRef, dependencies: [job?.status, result, activeTab, useAdaptiveCanvas] },
   );
 
+  const activeHandoffWeights = useAdaptiveCanvas
+    ? canvasWeights
+    : Object.keys(classicWeights).length > 0
+      ? classicWeights
+      : canvasWeights;
+
   const renderWorkbenchGrid = (resultData: ComparisonData, activityData?: ComparisonActivityStep[]) => {
     return (
       <div className="space-y-6 sm:space-y-8">
@@ -541,7 +574,7 @@ const ComparisonDetailPage = () => {
               publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
               publishClassification={job?.publishEligibility?.classification ?? undefined}
               allowMobileHandoff
-              handoffWeights={canvasWeights}
+              handoffWeights={activeHandoffWeights}
             >
               <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
             </ComparisonHeader>
@@ -552,6 +585,8 @@ const ComparisonDetailPage = () => {
               result={resultData}
               activity={activityData}
               comparisonId={job!.id}
+              weights={classicWeights}
+              onWeightsChange={setClassicWeights}
             />
             <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
             <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
@@ -632,7 +667,7 @@ const ComparisonDetailPage = () => {
                 publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
                 publishClassification={job?.publishEligibility?.classification ?? undefined}
                 allowMobileHandoff
-                handoffWeights={canvasWeights}
+                handoffWeights={activeHandoffWeights}
               >
                 <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
               </ComparisonHeader>
@@ -678,6 +713,8 @@ const ComparisonDetailPage = () => {
                 result={resultData}
                 activity={activityData}
                 comparisonId={job!.id}
+                weights={classicWeights}
+                onWeightsChange={setClassicWeights}
               />
               <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
               <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
