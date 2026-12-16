@@ -50,7 +50,11 @@ describe("Desktop <-> iPhone handoff protocol", () => {
     expect(created.webUrl).toContain("/handoff/");
     expect(created.nativeUrl).toContain("sideby://handoff/");
 
-    const pending = await getHandoffTicket(created.ticket.id, "user_alice");
+    const pending = await getHandoffTicket(
+      created.ticket.id,
+      "user_alice",
+      new Date("2026-12-16T08:00:30.000Z"),
+    );
     expect(pending?.status).toBe("pending");
 
     const claimed = await claimHandoffTicket({
@@ -65,7 +69,11 @@ describe("Desktop <-> iPhone handoff protocol", () => {
     expect(claimed.weights).toEqual({ Performance: 5, Pricing: 3 });
     expect(claimed.claimedDevice).toBe("Amin's iPhone");
 
-    const after = await getHandoffTicket(created.ticket.id, "user_alice");
+    const after = await getHandoffTicket(
+      created.ticket.id,
+      "user_alice",
+      new Date("2026-12-16T08:01:30.000Z"),
+    );
     expect(after?.status).toBe("claimed");
   });
 
@@ -89,6 +97,10 @@ describe("Desktop <-> iPhone handoff protocol", () => {
       { target: "library", sourceDevice: "web" },
       new Date("2026-12-16T08:00:00.000Z"),
     );
+
+    expect(
+      await getHandoffTicket(created.ticket.id, "user_alice", new Date("2026-12-16T08:20:00.000Z")),
+    ).toBeNull();
 
     await expect(
       claimHandoffTicket({
