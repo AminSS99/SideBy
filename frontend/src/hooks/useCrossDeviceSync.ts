@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
+import { studioKeys } from "@/lib/studioApi";
 
 export interface ClientSyncEvent {
   seq: number;
@@ -37,6 +38,7 @@ const POLL_INTERVAL_MS = 12_000;
 export function useCrossDeviceSync(enabled: boolean) {
   const queryClient = useQueryClient();
   const cursorRef = useRef<number>(0);
+  const initializedRef = useRef(false);
   const inFlightRef = useRef(false);
 
   const pollOnce = useCallback(async () => {
@@ -50,18 +52,19 @@ export function useCrossDeviceSync(enabled: boolean) {
       );
       if (!response.ok) return;
       const data = (await response.json()) as SyncEventsResponse;
+      const wasInitialized = initializedRef.current;
+      initializedRef.current = true;
       if (typeof data.seq === "number" && data.seq > cursorRef.current) {
-        // Skip first baseline read so initial mount doesn't spam invalidations.
-        const hadCursor = cursorRef.current > 0;
         cursorRef.current = data.seq;
-        if (!hadCursor || !Array.isArray(data.events) || data.events.length === 0) {
-          return;
-        }
-      } else if (!Array.isArray(data.events) || data.events.length === 0) {
+      }
+      // Skip first baseline read so initial mount doesn't spam invalidations,
+      // even when the initial baseline cursor is 0.
+      if (!wasInitialized || !Array.isArray(data.events) || data.events.length === 0) {
         return;
       }
 
       const invalidatedComparisons = new Set<string>();
+      const invalidatedCollections = new Set<string>();
       let invalidateHistory = false;
       let invalidateProfiles = false;
       let invalidateCollections = false;
@@ -74,20 +77,30 @@ export function useCrossDeviceSync(enabled: boolean) {
           invalidateProfiles = true;
         } else if (evt.type === "collection.updated") {
           invalidateCollections = true;
+          if (evt.entityId) invalidatedCollections.add(evt.entityId);
+          if (evt.meta && typeof evt.meta.comparisonId === "string" && evt.meta.comparisonId) {
+            invalidatedComparisons.add(evt.meta.comparisonId);
+          }
         }
       }
 
       for (const comparisonId of invalidatedComparisons) {
         void queryClient.invalidateQueries({ queryKey: ["app-comparison", comparisonId] });
+        void queryClient.invalidateQueries({ queryKey: ["comparison-latest-change", comparisonId] });
+        void queryClient.invalidateQueries({ queryKey: studioKeys.collections(comparisonId) });
       }
       if (invalidateHistory) {
         void queryClient.invalidateQueries({ queryKey: ["comparisons"] });
+        void queryClient.invalidateQueries({ queryKey: ["studio", "library"] });
       }
       if (invalidateProfiles) {
-        void queryClient.invalidateQueries({ queryKey: ["priority-profiles"] });
+        void queryClient.invalidateQueries({ queryKey: studioKeys.profiles });
       }
       if (invalidateCollections) {
-        void queryClient.invalidateQueries({ queryKey: ["collections"] });
+        void queryClient.invalidateQueries({ queryKey: ["studio", "collections"] });
+        for (const collectionId of invalidatedCollections) {
+          void queryClient.invalidateQueries({ queryKey: studioKeys.collection(collectionId) });
+        }
       }
 
       if (typeof window !== "undefined") {
@@ -107,6 +120,7 @@ export function useCrossDeviceSync(enabled: boolean) {
   useEffect(() => {
     if (!enabled) {
       cursorRef.current = 0;
+      initializedRef.current = false;
       return;
     }
 

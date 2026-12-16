@@ -5,7 +5,7 @@
  * or Postgres `sideby_runtime_kv` fallback). Never stores private query/result
  * text in event metadata — only opaque IDs, progress numbers, and event types.
  */
-import { redisGet, redisSet } from "./redis.js";
+import * as redisStore from "./redis.js";
 import { logger } from "./log.js";
 
 export type SyncEventType =
@@ -44,6 +44,7 @@ interface SyncUserRing {
 const SYNC_KEY_PREFIX = "sideby:sync:user:";
 const MAX_RING_EVENTS = 50;
 const SYNC_TTL_SECONDS = 24 * 60 * 60;
+const inProcessQueues = new Map<string, Promise<unknown>>();
 
 export const syncKeyForUser = (userId: string) => `${SYNC_KEY_PREFIX}${userId}`;
 
@@ -68,9 +69,22 @@ function sanitizeRing(raw: unknown): SyncUserRing {
   return { seq, events };
 }
 
+function enqueueForKey<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = inProcessQueues.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  const cleanup = next.finally(() => {
+    if (inProcessQueues.get(key) === cleanup) {
+      inProcessQueues.delete(key);
+    }
+  });
+  inProcessQueues.set(key, cleanup);
+  return next;
+}
+
 /**
  * Append a compact sync event to the user's cross-device cursor ring.
- * Best-effort and safe to fire-and-forget; never throws.
+ * Uses an atomic store script/upsert when available and serializes concurrent
+ * calls per user in-process so sequence numbers never collide or overwrite.
  */
 export async function publishUserSyncEvent(
   userId: string | null | undefined,
@@ -78,28 +92,52 @@ export async function publishUserSyncEvent(
   now: Date = new Date(),
 ): Promise<SyncEvent | null> {
   if (!userId) return null;
-  try {
-    const key = syncKeyForUser(userId);
-    const current = sanitizeRing(await redisGet<SyncUserRing>(key));
-    const nextSeq = current.seq + 1;
-    const event: SyncEvent = {
-      seq: nextSeq,
-      type: input.type,
-      entityId: input.entityId,
-      timestamp: now.toISOString(),
-      ...(input.source ? { source: input.source } : {}),
-      ...(input.meta ? { meta: input.meta } : {}),
-    };
-    const nextEvents = [...current.events, event].slice(-MAX_RING_EVENTS);
-    await redisSet<SyncUserRing>(key, { seq: nextSeq, events: nextEvents }, SYNC_TTL_SECONDS);
-    return event;
-  } catch (error) {
-    logger.warn("Failed to publish user sync event", {
-      type: input.type,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
+  const key = syncKeyForUser(userId);
+  return enqueueForKey(key, async () => {
+    try {
+      const baseEvent = {
+        type: input.type,
+        entityId: input.entityId,
+        timestamp: now.toISOString(),
+        ...(input.source ? { source: input.source } : {}),
+        ...(input.meta ? { meta: input.meta } : {}),
+      };
+
+      // Avoid direct property access when Vitest partially mocks `../redis.js`.
+      const appendRingAtomic = Object.keys(redisStore).includes("redisAppendRingEvent")
+        ? redisStore.redisAppendRingEvent
+        : undefined;
+
+      if (typeof appendRingAtomic === "function") {
+        const atomicSeq = await appendRingAtomic(
+          key,
+          baseEvent,
+          MAX_RING_EVENTS,
+          SYNC_TTL_SECONDS,
+        );
+        if (typeof atomicSeq === "number" && atomicSeq > 0) {
+          return { seq: atomicSeq, ...baseEvent };
+        }
+      }
+
+      const current = sanitizeRing(await redisStore.redisGet<SyncUserRing>(key));
+      const nextSeq = current.seq + 1;
+      const event: SyncEvent = { seq: nextSeq, ...baseEvent };
+      const nextEvents = [...current.events, event].slice(-MAX_RING_EVENTS);
+      await redisStore.redisSet<SyncUserRing>(
+        key,
+        { seq: nextSeq, events: nextEvents },
+        SYNC_TTL_SECONDS,
+      );
+      return event;
+    } catch (error) {
+      logger.warn("Failed to publish user sync event", {
+        type: input.type,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
+  });
 }
 
 /**
@@ -110,7 +148,9 @@ export async function listUserSyncEvents(
   sinceSeq = 0,
 ): Promise<{ seq: number; serverTime: string; events: SyncEvent[] }> {
   const safeSince = Number.isFinite(sinceSeq) && sinceSeq > 0 ? Math.floor(sinceSeq) : 0;
-  const current = sanitizeRing(await redisGet<SyncUserRing>(syncKeyForUser(userId)).catch(() => null));
+  const current = sanitizeRing(
+    await redisStore.redisGet<SyncUserRing>(syncKeyForUser(userId)).catch(() => null),
+  );
   return {
     seq: current.seq,
     serverTime: new Date().toISOString(),

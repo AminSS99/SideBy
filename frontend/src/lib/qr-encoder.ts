@@ -267,14 +267,17 @@ function setupFunctionModules(spec: VersionSpec): { modules: boolean[][]; isFunc
 function drawFormatInfo(modules: boolean[][], mask: number) {
   const size = modules.length;
   const bits = computeFormatBits(mask);
-  for (let i = 0; i <= 5; i += 1) modules[8][i] = ((bits >>> i) & 1) === 1;
-  modules[8][7] = ((bits >>> 6) & 1) === 1;
-  modules[8][8] = ((bits >>> 7) & 1) === 1;
-  modules[7][8] = ((bits >>> 8) & 1) === 1;
-  for (let i = 9; i < 15; i += 1) modules[14 - i][8] = ((bits >>> i) & 1) === 1;
 
-  for (let i = 0; i < 8; i += 1) modules[8][size - 1 - i] = ((bits >>> (14 - i)) & 1) === 1;
-  for (let i = 8; i < 15; i += 1) modules[size - 15 + i][8] = ((bits >>> (14 - i)) & 1) === 1;
+  // Copy 1: around top-left finder (column 8 top-down for bits 0..6, then row 8 right-to-left for bits 7..14)
+  for (let i = 0; i <= 5; i += 1) modules[i][8] = ((bits >>> i) & 1) === 1;
+  modules[7][8] = ((bits >>> 6) & 1) === 1;
+  modules[8][8] = ((bits >>> 7) & 1) === 1;
+  modules[8][7] = ((bits >>> 8) & 1) === 1;
+  for (let i = 9; i < 15; i += 1) modules[8][14 - i] = ((bits >>> i) & 1) === 1;
+
+  // Copy 2: top-right row 8 right-to-left for bits 0..7, bottom-left column 8 top-down for bits 8..14
+  for (let i = 0; i < 8; i += 1) modules[8][size - 1 - i] = ((bits >>> i) & 1) === 1;
+  for (let i = 8; i < 15; i += 1) modules[size - 15 + i][8] = ((bits >>> i) & 1) === 1;
 }
 
 function placeCodewords(modules: boolean[][], isFunction: boolean[][], codewords: Uint8Array) {
