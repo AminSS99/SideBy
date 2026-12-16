@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createDbClient, type DbClient } from "../../src/db/index.js";
 import { pushDeliveryLog, pushEngagementState, pushSubscriptions } from "../../src/db/schema.js";
 import { logger } from "./log.js";
+import { isApnsConfigured, notifyAppleDevices, sendSilentSyncPush, updateLiveActivities } from "./apns.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
 
@@ -342,10 +343,9 @@ export interface PushLogMeta {
 }
 
 /**
- * Sends one payload to every device of a user, logs it (so opens can be
- * attributed) and prunes dead endpoints. Result-type pushes honour the user's
- * "results" preference; all pushes are skipped when the user has no devices.
- * Never throws.
+ * Fans a terminal comparison event out to Web Push and native iOS (APNs).
+ * Each channel is independent and best-effort; the Web Push summary is
+ * returned for existing callers.
  */
 export async function notifyUserOfComparisonEvent(params: {
   userId: string;
@@ -354,6 +354,57 @@ export async function notifyUserOfComparisonEvent(params: {
   /** Reuse a caller's client (the engagement cycle sends many pushes per run). */
   db?: DbClient;
   /** Injected in tests. */
+  deliver?: PushDeliveryFn;
+}): Promise<DeliverySummary | null> {
+  const native = notifyNativeDevices(params).catch((error) => {
+    logger.warn("APNs notification failed", { error: error instanceof Error ? error.message : String(error) });
+  });
+  const [web] = await Promise.all([notifyWebPushSubscribers(params), native]);
+  return web;
+}
+
+/**
+ * Best-effort silent background sync push so connected iOS clients pull
+ * delta changes made on Web or another device without showing an alert.
+ */
+export async function notifySilentDeviceSync(
+  userId: string | null | undefined,
+  reason: string,
+  comparisonId?: string | null,
+  db?: DbClient,
+): Promise<void> {
+  if (!userId || !isApnsConfigured()) return;
+  try {
+    const client = db ?? createDbClient();
+    await sendSilentSyncPush({ db: client, userId, reason, comparisonId });
+  } catch (error) {
+    logger.warn("APNs silent sync failed", {
+      reason,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+async function notifyNativeDevices(params: { userId: string; payload: PushPayload; db?: DbClient }) {
+  if (!isApnsConfigured()) return;
+  const db = params.db ?? createDbClient();
+  const { comparisonId, type } = params.payload;
+  if (comparisonId && (type === "comparison.completed" || type === "comparison.failed")) {
+    await updateLiveActivities({
+      db,
+      comparisonId,
+      status: type === "comparison.completed" ? "completed" : "failed",
+      progress: type === "comparison.completed" ? 100 : 0,
+    });
+  }
+  await notifyAppleDevices({ db, userId: params.userId, payload: params.payload });
+}
+
+async function notifyWebPushSubscribers(params: {
+  userId: string;
+  payload: PushPayload;
+  log?: PushLogMeta;
+  db?: DbClient;
   deliver?: PushDeliveryFn;
 }): Promise<DeliverySummary | null> {
   if (!isPushConfigured() && !params.deliver) return null;

@@ -78,6 +78,12 @@ import pushStatus from "./_routes/push/status.js";
 import pushActivity from "./_routes/push/activity.js";
 import pushPreferences from "./_routes/push/preferences.js";
 import pushTestSend from "./_routes/push/test-send.js";
+import pushApnsDevices from "./_routes/push/apns/devices.js";
+import pushApnsLiveActivities from "./_routes/push/apns/live-activities.js";
+import appleAppSiteAssociation from "./_routes/apple-app-site-association.js";
+import assetlinksHandler from "./_routes/assetlinks.js";
+import handoffHandler from "./_routes/handoff.js";
+import syncEventsHandler from "./_routes/sync/events.js";
 import discoveriesCurrent from "./_routes/discoveries/current.js";
 import discoveriesEvent from "./_routes/discoveries/event.js";
 import searchHandler from "./_routes/search.js";
@@ -332,7 +338,31 @@ async function routeRequest(
   if (segment0 === "integrations" && segment1 === "slack") {
     return integrationsSlack(request, response);
   }
-  // Web Push
+  if (segment0 === "apple-app-site-association" && segment1 === undefined) {
+    return appleAppSiteAssociation(request, response);
+  }
+  if (segment0 === "assetlinks" && segment1 === undefined) {
+    return assetlinksHandler(request, response);
+  }
+  // Desktop <-> iOS Handoff
+  if (segment0 === "handoff") {
+    if (segment1 === "claim" && segment2 === undefined) {
+      request.query.sub = "claim";
+      return handoffHandler(request, response);
+    }
+    if (segment1 && segment2 === undefined) {
+      request.query.id = segment1;
+      return handoffHandler(request, response);
+    }
+    if (segment1 === undefined) {
+      return handoffHandler(request, response);
+    }
+  }
+  // Cross-device delta sync
+  if (segment0 === "sync" && segment1 === "events" && segment2 === undefined) {
+    return syncEventsHandler(request, response);
+  }
+  // Web Push & Native APNs
   if (segment0 === "push") {
     if (segment1 === "subscribe" && segment2 === undefined) {
       return pushSubscribe(request, response);
@@ -351,6 +381,12 @@ async function routeRequest(
     }
     if (segment1 === "preferences" && segment2 === undefined) {
       return pushPreferences(request, response);
+    }
+    if (segment1 === "apns" && segment2 === "devices" && segment3 === undefined) {
+      return pushApnsDevices(request, response);
+    }
+    if (segment1 === "apns" && segment2 === "live-activities" && segment3 === undefined) {
+      return pushApnsLiveActivities(request, response);
     }
   }
   // Proactive discoveries

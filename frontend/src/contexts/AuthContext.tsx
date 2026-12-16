@@ -234,6 +234,17 @@ const ClerkAuthProvider = ({ children }: { children: React.ReactNode }) => {
       localStorage.removeItem("sideby.preferences");
       localStorage.removeItem("sideby.workspaceDraft");
       localStorage.removeItem("sideby.workspace.cache");
+      localStorage.removeItem("sideby:decision-board:v1");
+      const boardKeys: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("sideby:decision-board:")) {
+          boardKeys.push(key);
+        }
+      }
+      for (const key of boardKeys) {
+        localStorage.removeItem(key);
+      }
     } catch {
       // Ignore storage errors
     }
@@ -274,6 +285,8 @@ const ClerkAuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
+
+export const useOptionalAuth = () => useContext(AuthContext);
 
 export const useAuth = () => {
   const context = useContext(AuthContext);

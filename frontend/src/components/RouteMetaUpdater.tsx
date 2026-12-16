@@ -100,6 +100,17 @@ export function RouteMetaUpdater() {
       document.head.appendChild(canonical);
     }
     canonical.href = canonicalUrl;
+
+    const appStoreId = import.meta.env.VITE_APPLE_APP_STORE_ID?.trim();
+    if (appStoreId && /^\d+$/.test(appStoreId)) {
+      const argumentUrl = `${canonicalOrigin}${canonicalPath}`;
+      setMeta(
+        'meta[name="apple-itunes-app"]',
+        "name",
+        "apple-itunes-app",
+        `app-id=${appStoreId}, app-argument=${argumentUrl}`,
+      );
+    }
   }, [pathname]);
 
   return null;

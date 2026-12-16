@@ -1287,3 +1287,48 @@ export const notifications = pgTable(
   },
   (table) => [index("notifications_user_idx").on(table.userId, table.createdAt)],
 );
+
+// ─── Native iOS push (neon/migrations/024) ──────────────────────────────────
+
+export const apnsDevices = pgTable(
+  "apns_devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    token: text("token").notNull(),
+    environment: text("environment").notNull(),
+    bundleId: text("bundle_id").notNull(),
+    locale: text("locale"),
+    timezone: text("timezone"),
+    showContent: boolean("show_content").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("apns_devices_token_unique_idx").on(table.token),
+    index("apns_devices_user_idx").on(table.clerkUserId),
+  ],
+);
+
+export const apnsLiveActivities = pgTable(
+  "apns_live_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clerkUserId: text("clerk_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    comparisonId: uuid("comparison_id").notNull(),
+    pushToken: text("push_token").notNull(),
+    environment: text("environment").notNull(),
+    lastProgress: integer("last_progress"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("apns_live_activities_token_unique_idx").on(table.pushToken),
+    index("apns_live_activities_comparison_idx").on(table.comparisonId),
+  ],
+);

@@ -5,16 +5,21 @@ import { useGSAP } from "@gsap/react";
 import { toast } from "sonner";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { MarketingFooter } from "@/components/brand/MarketingFooter";
+import { MobileHandoffModal } from "@/components/mobile/MobileHandoffModal";
+import { useOptionalAuth } from "@/contexts/AuthContext";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { captureEvent } from "@/lib/posthog";
+import { animateCountUp, DURATION, EASE, ensureScrollTrigger, runGsapMotion } from "@/lib/motion";
 import { useT, type MessageKey } from "@/i18n";
 import {
   ArrowRight,
   Bell,
   CheckCircle2,
   Download,
+  Link2,
   Share,
   ShieldCheck,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Zap,
@@ -78,6 +83,17 @@ const MILESTONES: { icon: typeof Zap; title: MessageKey; description: MessageKey
   },
 ];
 
+const CONTINUITY_PILLARS: readonly {
+  icon: typeof Zap;
+  title: MessageKey;
+  body: MessageKey;
+}[] = [
+  { icon: Share, title: "mkt.ios.cont.c1.title", body: "mkt.ios.cont.c1.body" },
+  { icon: Bell, title: "mkt.ios.cont.c2.title", body: "mkt.ios.cont.c2.body" },
+  { icon: Link2, title: "mkt.ios.cont.c3.title", body: "mkt.ios.cont.c3.body" },
+  { icon: SlidersHorizontal, title: "mkt.ios.cont.c4.title", body: "mkt.ios.cont.c4.body" },
+];
+
 /** Swap `{name}` tokens in a translated sentence for styled nodes, keeping the word order of each language. */
 const withParts = (template: string, parts: Record<string, ReactNode>) =>
   template.split(/(\{\w+\})/).map((piece, index) => {
@@ -88,49 +104,88 @@ const withParts = (template: string, parts: Record<string, ReactNode>) =>
 export default function IosApp() {
   const t = useT();
   usePageTitle(t("mkt.ios.pageTitle"));
+  const auth = useOptionalAuth();
   const containerRef = useRef<HTMLDivElement>(null);
+  const confidenceRef = useRef<HTMLSpanElement>(null);
   const [activePreview, setActivePreview] = useState(0);
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
 
   const preview = PREVIEW_COMPARISONS[activePreview];
 
   useGSAP(
-    () => {
-      if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        return;
-      }
+    () =>
+      runGsapMotion(() => {
+        ensureScrollTrigger();
+        const tl = gsap.timeline({
+          defaults: { ease: "power3.out", duration: 0.7, clearProps: "transform,opacity" },
+        });
 
-      const tl = gsap.timeline({
-        defaults: { ease: "power3.out", duration: 0.7, clearProps: "transform,opacity" },
-      });
+        tl.from(".ios-hero-stagger", {
+          y: 22,
+          opacity: 0,
+          stagger: 0.08,
+        })
+          .from(
+            ".ios-phone-frame",
+            {
+              y: 28,
+              scale: 0.96,
+              opacity: 0,
+              duration: 0.8,
+            },
+            "-=0.45",
+          )
+          .from(
+            ".ios-milestone-card",
+            {
+              y: 18,
+              opacity: 0,
+              stagger: 0.1,
+            },
+            "-=0.4",
+          );
 
-      tl.from(".ios-hero-stagger", {
-        y: 22,
-        opacity: 0,
-        stagger: 0.08,
-      })
-        .from(
-          ".ios-phone-frame",
-          {
-            y: 28,
-            scale: 0.96,
-            opacity: 0,
-            duration: 0.8,
+        gsap.from(".ios-continuity-card", {
+          y: 20,
+          opacity: 0,
+          duration: DURATION.medium,
+          stagger: 0.08,
+          ease: EASE.out,
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: ".ios-continuity-grid",
+            start: "top 86%",
+            once: true,
           },
-          "-=0.45",
-        )
-        .from(
-          ".ios-milestone-card",
-          {
-            y: 18,
-            opacity: 0,
-            stagger: 0.1,
-          },
-          "-=0.4",
-        );
-    },
+        });
+      }),
     { scope: containerRef },
+  );
+
+  useGSAP(
+    () =>
+      runGsapMotion(() => {
+        gsap.fromTo(
+          ".ios-preview-bar",
+          { scaleX: 0, transformOrigin: "left center" },
+          { scaleX: 1, duration: DURATION.medium, stagger: 0.08, ease: EASE.settle, clearProps: "transform" },
+        );
+        gsap.fromTo(
+          ".ios-preview-card",
+          { y: 8, opacity: 0.7 },
+          { y: 0, opacity: 1, duration: DURATION.short, ease: EASE.out, clearProps: "transform,opacity" },
+        );
+        animateCountUp(
+          confidenceRef.current,
+          Math.max(60, preview.confidence - 14),
+          preview.confidence,
+          (v) => t("mkt.ios.confidence", { value: Math.round(v) }),
+          DURATION.medium,
+        );
+      }),
+    { scope: containerRef, dependencies: [activePreview] },
   );
 
   const handleWaitlistSubmit = (event: React.FormEvent) => {
@@ -277,12 +332,15 @@ export default function IosApp() {
                   </div>
 
                   {/* Verdict card */}
-                  <div className="mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
+                  <div className="ios-preview-card mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] uppercase tracking-wider text-white/50">
                         {t("mkt.ios.topPick")}
                       </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span
+                        ref={confidenceRef}
+                        className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 tabular-nums"
+                      >
                         {t("mkt.ios.confidence", { value: preview.confidence })}
                       </span>
                     </div>
@@ -302,7 +360,7 @@ export default function IosApp() {
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400 transition-[width] duration-300"
+                            className="ios-preview-bar h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400"
                             style={{ width: `${row.a}%` }}
                           />
                         </div>
@@ -341,6 +399,51 @@ export default function IosApp() {
             })}
           </div>
 
+          {/* Web <-> iPhone Continuity */}
+          <div className="mt-16 sm:mt-24">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-orange-300">
+                  {t("mkt.ios.cont.eyebrow")}
+                </p>
+                <h2 className="mt-2 font-serif text-3xl text-[#fffaf1] sm:text-4xl">
+                  {t("mkt.ios.cont.title")}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/65">
+                  {t("mkt.ios.cont.subtitle")}
+                </p>
+              </div>
+              {auth?.user && (
+                <button
+                  type="button"
+                  onClick={() => setHandoffOpen(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-orange-300/35 bg-orange-500/15 px-5 text-sm font-semibold text-orange-100 transition-colors hover:bg-orange-500/25"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  <span>{t("mkt.ios.cont.pairCta")}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="ios-continuity-grid mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {CONTINUITY_PILLARS.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <article
+                    key={card.title}
+                    className="ios-continuity-card rounded-2xl border border-white/[0.08] bg-white/[0.025] p-5 transition-colors hover:border-orange-300/25"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-xl border border-orange-400/20 bg-orange-500/10 text-orange-300">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <h3 className="mt-4 font-serif text-lg text-[#fffaf1]">{t(card.title)}</h3>
+                    <p className="mt-1.5 text-xs leading-5 text-white/65">{t(card.body)}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Use SideBy on iPhone right now (PWA) */}
           <div className="mt-12 rounded-3xl border border-white/[0.09] bg-gradient-to-br from-white/[0.04] to-transparent p-6 sm:p-8">
             <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
@@ -372,6 +475,9 @@ export default function IosApp() {
       </main>
 
       <MarketingFooter />
+      {auth?.user && (
+        <MobileHandoffModal open={handoffOpen} onClose={() => setHandoffOpen(false)} target="library" />
+      )}
     </div>
   );
 }

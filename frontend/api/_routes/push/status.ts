@@ -7,6 +7,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../../_lib/auth.js";
 import { sendJson } from "../../_lib/sideby.js";
 import { getPublicVapidKey, isPushConfigured, listUserSubscriptions } from "../../_lib/push.js";
+import { isApnsConfigured, listUserAppleDevices } from "../../_lib/apns.js";
 import { getPreferences } from "../../_lib/engagement-engine.js";
 import { createDbClient } from "../../../src/db/index.js";
 
@@ -26,30 +27,27 @@ export default async function handler(
   try {
     const auth = await requireAuth(request);
 
-    if (!isPushConfigured()) {
-      return sendJson(response, {
-        configured: false,
-        publicVapidKey: null,
-        devices: [],
-        preferences: null,
-      });
-    }
-
+    const webConfigured = isPushConfigured();
+    const apnsConfigured = isApnsConfigured();
     const db = createDbClient();
-    const [subscriptions, preferences] = await Promise.all([
-      listUserSubscriptions(db, auth.userId),
+    const [subscriptions, nativeDevices, preferences] = await Promise.all([
+      webConfigured ? listUserSubscriptions(db, auth.userId) : Promise.resolve([]),
+      listUserAppleDevices(db, auth.userId),
       getPreferences(db, auth.userId).catch(() => null),
     ]);
 
     return sendJson(response, {
-      configured: true,
+      configured: webConfigured,
+      apnsConfigured,
       preferences,
-      publicVapidKey: getPublicVapidKey(),
+      publicVapidKey: webConfigured ? getPublicVapidKey() : null,
       devices: subscriptions.map((subscription) => ({
         endpoint: subscription.endpoint,
         // Never return raw keys to the client.
         maskedEndpoint: subscription.endpoint.slice(0, 60),
       })),
+      nativeDevices,
+      totalDeviceCount: subscriptions.length + nativeDevices.length,
     });
   } catch (error) {
     const status =

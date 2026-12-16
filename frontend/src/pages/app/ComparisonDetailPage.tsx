@@ -1,10 +1,12 @@
 import { isMissingEvidenceStatement } from "@/lib/evidenceUtils";
 import React, { useMemo, useState, useRef, useEffect } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
+import { createScrollProgressRail, EASE, runGsapMotion } from "@/lib/motion";
+import { CROSS_DEVICE_SYNC_EVENT, type ClientSyncEvent } from "@/hooks/useCrossDeviceSync";
 import {
   ArrowLeft,
   Globe2,
@@ -103,6 +105,7 @@ const ComparisonDetailPage = () => {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -120,7 +123,11 @@ const ComparisonDetailPage = () => {
   const [useAdaptiveCanvas, setUseAdaptiveCanvas] = useState(() => isAdaptiveCanvasEnabled());
   const [canvasWeights, setCanvasWeights] = useState<Record<string, number>>({});
   const [isDecisionBarDismissed, setIsDecisionBarDismissed] = useState(false);
+  const [syncPulseAt, setSyncPulseAt] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const readingRailRef = useRef<HTMLDivElement>(null);
+  const syncPillRef = useRef<HTMLSpanElement>(null);
+  const appliedHandoffKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -140,6 +147,47 @@ const ComparisonDetailPage = () => {
       setCanvasWeights({});
     }
   }, [activeRecordKey]);
+
+  useEffect(() => {
+    const state = location.state as { handoffWeights?: Record<string, number> } | null;
+    if (!id || !state?.handoffWeights || Object.keys(state.handoffWeights).length === 0) return;
+    if (appliedHandoffKeyRef.current === `${id}:${JSON.stringify(state.handoffWeights)}`) return;
+    appliedHandoffKeyRef.current = `${id}:${JSON.stringify(state.handoffWeights)}`;
+    setCanvasWeights(state.handoffWeights);
+    toast.info(t("handoff.weightsApplied"));
+  }, [id, location.state, t]);
+
+  useEffect(() => {
+    if (!id || typeof window === "undefined") return;
+    let hideTimer: number | undefined;
+    const onSync = (event: Event) => {
+      const detail = (event as CustomEvent<ClientSyncEvent[]>).detail;
+      if (!Array.isArray(detail)) return;
+      if (detail.some((item) => item.entityId === id)) {
+        setSyncPulseAt(Date.now());
+        if (hideTimer) window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => setSyncPulseAt(null), 5000);
+      }
+    };
+    window.addEventListener(CROSS_DEVICE_SYNC_EVENT, onSync);
+    return () => {
+      window.removeEventListener(CROSS_DEVICE_SYNC_EVENT, onSync);
+      if (hideTimer) window.clearTimeout(hideTimer);
+    };
+  }, [id]);
+
+  useGSAP(
+    () =>
+      runGsapMotion(() => {
+        if (!syncPulseAt || !syncPillRef.current) return;
+        gsap.fromTo(
+          syncPillRef.current,
+          { scale: 0.85, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 0.4, ease: EASE.pop, clearProps: "transform" },
+        );
+      }),
+    { scope: containerRef, dependencies: [syncPulseAt] },
+  );
 
   const handleCanvasWeightChange = (subject: string, weight: number) => {
     setCanvasWeights((prev) => ({ ...prev, [subject]: weight }));
@@ -411,6 +459,15 @@ const ComparisonDetailPage = () => {
     return () => mm.revert();
   }, { scope: containerRef, dependencies: [comparisonQuery.isLoading, result] });
 
+  useGSAP(
+    () =>
+      runGsapMotion(() => {
+        if (job?.status !== "completed" || !result || !readingRailRef.current || !containerRef.current) return;
+        createScrollProgressRail(readingRailRef.current, containerRef.current);
+      }),
+    { scope: containerRef, dependencies: [job?.status, result, activeTab, useAdaptiveCanvas] },
+  );
+
   const renderWorkbenchGrid = (resultData: ComparisonData, activityData?: ComparisonActivityStep[]) => {
     return (
       <div className="space-y-6 sm:space-y-8">
@@ -483,6 +540,8 @@ const ComparisonDetailPage = () => {
               isPublic={job?.visibility === "public"}
               publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
               publishClassification={job?.publishEligibility?.classification ?? undefined}
+              allowMobileHandoff
+              handoffWeights={canvasWeights}
             >
               <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
             </ComparisonHeader>
@@ -572,6 +631,8 @@ const ComparisonDetailPage = () => {
                 isPublic={job?.visibility === "public"}
                 publishReasons={job?.publishEligibility && !job.publishEligibility.eligible ? job.publishEligibility.reasons : undefined}
                 publishClassification={job?.publishEligibility?.classification ?? undefined}
+                allowMobileHandoff
+                handoffWeights={canvasWeights}
               >
                 <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
               </ComparisonHeader>
@@ -661,16 +722,39 @@ const ComparisonDetailPage = () => {
   };
 
   return (
-    <div ref={containerRef} className="space-y-6 sm:space-y-8">
+    <div ref={containerRef} className="relative space-y-6 sm:space-y-8">
+      {job?.status === "completed" && result && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed left-0 right-0 top-0 z-[55] h-[2px] bg-white/[0.04]"
+        >
+          <div
+            ref={readingRailRef}
+            className="h-full w-full origin-left scale-x-0 bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-300"
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div className="wb-header">
-          <Link
-            to="/app/comparisons"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg text-[11px] font-semibold text-white/70 transition-colors hover:text-white"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {t("det.back")}
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/app/comparisons"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg text-[11px] font-semibold text-white/70 transition-colors hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {t("det.back")}
+            </Link>
+            {syncPulseAt && (
+              <span
+                ref={syncPillRef}
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-300"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                {t("handoff.syncBadge")}
+              </span>
+            )}
+          </div>
           <h1 className="mt-2 font-serif text-3xl tracking-tight text-[#fffaf1] sm:text-4xl">
             {t("det.title")}
           </h1>

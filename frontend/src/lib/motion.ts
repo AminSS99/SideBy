@@ -62,3 +62,51 @@ export function runGsapMotion(setup: () => void | (() => void)): () => void {
   mm.add(MOTION_ALLOWED_QUERY, setup);
   return () => mm.revert();
 }
+
+/** Draw an editorial accent bar vertically (`scaleY: 0 -> 1`). */
+export function animateAccentReveal(target: gsap.TweenTarget, delay = 0) {
+  return gsap.fromTo(
+    target,
+    { scaleY: 0, transformOrigin: "top center" },
+    { scaleY: 1, duration: DURATION.medium, delay, ease: EASE.settle, clearProps: "transform" },
+  );
+}
+
+/** Smoothly tween a numeric text counter from `from` to `to`. */
+export function animateCountUp(
+  element: HTMLElement | null,
+  from: number,
+  to: number,
+  format: (value: number) => string = (v) => String(Math.round(v)),
+  duration = DURATION.medium,
+) {
+  if (!element) return;
+  const counter = { value: from };
+  return gsap.to(counter, {
+    value: to,
+    duration,
+    ease: EASE.out,
+    onUpdate: () => {
+      element.textContent = format(counter.value);
+    },
+    onComplete: () => {
+      element.textContent = format(to);
+    },
+  });
+}
+
+/** Scrub a fixed top progress rail from `scaleX: 0 -> 1` across document scroll. */
+export function createScrollProgressRail(railEl: HTMLElement | null, triggerEl?: HTMLElement | null) {
+  if (!railEl || !ensureScrollTrigger()) return;
+  gsap.set(railEl, { scaleX: 0, transformOrigin: "left center" });
+  gsap.to(railEl, {
+    scaleX: 1,
+    ease: "none",
+    scrollTrigger: {
+      trigger: triggerEl ?? document.documentElement,
+      start: "top top",
+      end: "bottom bottom",
+      scrub: 0.25,
+    },
+  });
+}

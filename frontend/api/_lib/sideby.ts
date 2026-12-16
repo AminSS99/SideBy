@@ -97,6 +97,8 @@ import {
 import { normalizeComparisonResultData } from "../../src/lib/evidenceUtils.js";
 import { validateComparisonQuery } from "./comparison-validator.js";
 import { asciiSlug } from "../../src/lib/text.js";
+import { publishUserSyncEvent } from "./sync-bus.js";
+import { notifySilentDeviceSync } from "./push.js";
 
 export type EntityKey = "a" | "b";
 
@@ -463,9 +465,23 @@ const findReusableComparison = async (
         eq(queryAnalytics.canonicalSlug, normalized.canonicalSlug),
         sql`${comparisons.result} IS NOT NULL`,
         or(
-          eq(comparisons.clerkUserId, input.userId),
+          and(
+            eq(comparisons.clerkUserId, input.userId),
+            input.workspaceId
+              ? eq(comparisons.workspaceId, input.workspaceId)
+              : isNull(comparisons.workspaceId),
+            input.projectId
+              ? eq(comparisons.projectId, input.projectId)
+              : isNull(comparisons.projectId),
+          ),
           input.orgId
-            ? and(eq(comparisons.clerkOrgId, input.orgId), eq(comparisons.visibility, "team"))
+            ? and(
+                eq(comparisons.clerkOrgId, input.orgId),
+                eq(comparisons.visibility, "team"),
+                input.workspaceId
+                  ? eq(comparisons.workspaceId, input.workspaceId)
+                  : isNull(comparisons.workspaceId),
+              )
             : sql`false`,
           eq(comparisons.visibility, "public"),
         ),
@@ -706,7 +722,9 @@ export const createComparisonJob = async (
     // then the public-only bucket. Private results of other tenants are never
     // placed in the public bucket.
     const memoryHit =
-      comparisonCache.get<ComparisonResult>(userComparisonCacheKey(input.userId, normalized.canonicalSlug)) ??
+      comparisonCache.get<ComparisonResult>(
+        userComparisonCacheKey(input.userId, normalized.canonicalSlug, input.workspaceId, input.projectId),
+      ) ??
       comparisonCache.get<ComparisonResult>(publicComparisonCacheKey(normalized.canonicalSlug));
     if (memoryHit) {
       logger.info("Memory cache hit", { canonicalSlug: normalized.canonicalSlug });
@@ -938,7 +956,7 @@ export const createComparisonJob = async (
       // so private or team-only records are never served to unrelated tenants.
       const cacheKey = reusedSource.visibility === "public"
         ? publicComparisonCacheKey(normalized.canonicalSlug)
-        : userComparisonCacheKey(input.userId, normalized.canonicalSlug);
+        : userComparisonCacheKey(input.userId, normalized.canonicalSlug, input.workspaceId, input.projectId);
       comparisonCache.set(cacheKey, cachedResult, 10 * 60 * 1000);
 
       // Track cache hit for analytics
@@ -950,6 +968,14 @@ export const createComparisonJob = async (
         category: normalized.category,
         freshnessClass,
       });
+
+      const publishPromise = publishUserSyncEvent(input.userId, {
+        type: "comparison.completed",
+        entityId: id,
+        source: "server",
+        meta: { progress: 100 },
+      });
+      if (scheduleResearch) scheduleResearch(publishPromise.then(() => undefined));
 
       return {
         id,
@@ -1035,6 +1061,17 @@ export const createComparisonJob = async (
         research.catch(() => {});
       }
     }
+
+    const syncCreation = Promise.all([
+      publishUserSyncEvent(input.userId, {
+        type: "comparison.created",
+        entityId: id,
+        source: "server",
+        meta: { progress: 0 },
+      }),
+      notifySilentDeviceSync(input.userId, "comparison.created", id, db),
+    ]).then(() => undefined);
+    if (scheduleResearch) scheduleResearch(syncCreation);
 
     return {
       id,
@@ -1566,6 +1603,7 @@ export const listComparisonHistory = async (
   clerkUserId: string | null = null,
   limit = 12,
   workspaceId: string | null = null,
+  since: Date | null = null,
 ): Promise<ComparisonHistoryItem[]> => {
   if (!clerkUserId) {
     return [];
@@ -1574,9 +1612,14 @@ export const listComparisonHistory = async (
   const safeLimit = Math.max(1, Math.min(limit, 50));
   const db = createDbClient();
 
-  const whereCondition = workspaceId
-    ? and(eq(comparisons.clerkUserId, clerkUserId), eq(comparisons.workspaceId, workspaceId))
-    : eq(comparisons.clerkUserId, clerkUserId);
+  const conditions = [eq(comparisons.clerkUserId, clerkUserId)];
+  if (workspaceId) {
+    conditions.push(eq(comparisons.workspaceId, workspaceId));
+  }
+  if (since && Number.isFinite(since.getTime())) {
+    conditions.push(gt(comparisons.updatedAt, since));
+  }
+  const whereCondition = conditions.length === 1 ? conditions[0] : and(...conditions);
 
   const rows = await db
     .select({
@@ -1591,7 +1634,9 @@ export const listComparisonHistory = async (
       sourceCount: comparisons.sourceCount,
       progress: comparisons.progress,
       updatedAt: comparisons.updatedAt,
-      result: comparisons.result,
+      summary: sql<string | null>`${comparisons.result}->'verdict'->>'summary'`,
+      entityA: sql<string | null>`${comparisons.result}->'entities'->'a'->>'name'`,
+      entityB: sql<string | null>`${comparisons.result}->'entities'->'b'->>'name'`,
       queryCategory: queryAnalytics.queryCategory,
       taxonomyStatus: queryAnalytics.taxonomyStatus,
       safetyLevel: queryAnalytics.safetyLevel,
@@ -1605,33 +1650,30 @@ export const listComparisonHistory = async (
     .orderBy(desc(comparisons.updatedAt))
     .limit(safeLimit);
 
-  return rows.map((row) => {
-    const result = row.result as ComparisonResult | null;
-    return {
-      id: row.id,
-      query: row.query,
-      slug: row.slug,
-      status: row.status === "queued" || row.status === "running" ? "running" : row.status,
-      visibility: row.visibility,
-      isFavorited: row.isFavorited,
-      folder: row.folder,
-      tags: Array.isArray(row.tags)
-        ? row.tags.filter((tag): tag is string => typeof tag === "string")
-        : [],
-      sourceCount: row.sourceCount,
-      progress: row.progress,
-      updatedAt: row.updatedAt?.toISOString() || new Date().toISOString(),
-      summary: result?.verdict?.summary || null,
-      entityA: result?.entities?.a?.name || null,
-      entityB: result?.entities?.b?.name || null,
-      queryCategory: row.queryCategory,
-      taxonomyStatus: row.taxonomyStatus,
-      safetyLevel: row.safetyLevel,
-      canonicalSlug: row.canonicalSlug,
-      isVague: row.isVague ?? false,
-      reusedFromId: row.reusedFromId,
-    };
-  });
+  return rows.map((row) => ({
+    id: row.id,
+    query: row.query,
+    slug: row.slug,
+    status: row.status === "queued" || row.status === "running" ? "running" : row.status,
+    visibility: row.visibility,
+    isFavorited: row.isFavorited,
+    folder: row.folder,
+    tags: Array.isArray(row.tags)
+      ? row.tags.filter((tag): tag is string => typeof tag === "string")
+      : [],
+    sourceCount: row.sourceCount,
+    progress: row.progress,
+    updatedAt: row.updatedAt?.toISOString() || new Date().toISOString(),
+    summary: row.summary || null,
+    entityA: row.entityA || null,
+    entityB: row.entityB || null,
+    queryCategory: row.queryCategory,
+    taxonomyStatus: row.taxonomyStatus,
+    safetyLevel: row.safetyLevel,
+    canonicalSlug: row.canonicalSlug,
+    isVague: row.isVague ?? false,
+    reusedFromId: row.reusedFromId,
+  }));
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────

@@ -22,6 +22,8 @@ import { eq } from "drizzle-orm";
 import { runComparisonJob } from "../../../_lib/job-engine.js";
 import { captureServerEvent } from "../../../_lib/analytics.js";
 import { canMutateComparison } from "../../../_lib/db-auth.js";
+import { publishUserSyncEvent } from "../../../_lib/sync-bus.js";
+import { notifySilentDeviceSync } from "../../../_lib/push.js";
 import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -103,6 +105,16 @@ export default async function handler(
         has_folder: Boolean(comparison?.folder),
         tag_count: comparison?.tags.length ?? 0,
       });
+      waitUntil(
+        Promise.all([
+          publishUserSyncEvent(auth.userId, {
+            type: "comparison.updated",
+            entityId: id,
+            meta: { isFavorited: comparison?.isFavorited ?? null },
+          }),
+          notifySilentDeviceSync(auth.userId, "comparison.updated", id, db),
+        ]).catch(() => undefined),
+      );
       return sendJson(response, { success: true, comparison });
     }
 
@@ -160,6 +172,13 @@ export default async function handler(
         }
 
         captureServerEvent(auth.userId, "comparison_retried", { comparison_id: id });
+        waitUntil(
+          publishUserSyncEvent(auth.userId, {
+            type: "comparison.progress",
+            entityId: id,
+            meta: { progress: 0, activeStep: 0 },
+          }).catch(() => undefined),
+        );
         return sendJson(response, { success: true, message: "Comparison research restarted." });
       });
     }
@@ -168,6 +187,12 @@ export default async function handler(
     return await withRateLimit(request, response, "refresh", async () => {
       const result = await queueComparisonRefresh(id, auth.userId);
       captureServerEvent(auth.userId, "comparison_refreshed", { comparison_id: id });
+      waitUntil(
+        publishUserSyncEvent(auth.userId, {
+          type: "comparison.updated",
+          entityId: id,
+        }).catch(() => undefined),
+      );
       return sendJson(response, result, 202);
     });
   } catch (error) {

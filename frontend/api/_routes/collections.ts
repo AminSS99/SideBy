@@ -16,6 +16,8 @@ import { requireAuth } from "../_lib/auth.js";
 import { canAccessComparisonAsMember } from "../_lib/db-auth.js";
 import { sendJson } from "../_lib/sideby.js";
 import { captureServerEvent } from "../_lib/analytics.js";
+import { publishUserSyncEvent } from "../_lib/sync-bus.js";
+import { notifySilentDeviceSync } from "../_lib/push.js";
 import {
   COLLECTION_COLORS,
   MAX_COLLECTIONS_PER_USER,
@@ -95,6 +97,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
           .values({ ownerUserId: auth.userId, name: body.name, description: body.description || null, color: body.color ?? "amber" })
           .returning();
         captureServerEvent(auth.userId, "collection_created", { collection_id: row.id });
+        await Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "collection.updated", entityId: row.id }),
+          notifySilentDeviceSync(auth.userId, "collection.updated", null, db),
+        ]).catch(() => undefined);
         return sendJson(response, { collection: serialize(row, { itemCount: 0 }) }, 201);
       }
       return methodNotAllowed(response, ["GET", "POST"]);
@@ -124,6 +130,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
           .returning({ comparisonId: collectionItems.comparisonId });
         await db.update(collections).set({ updatedAt: new Date() }).where(eq(collections.id, collectionId));
         if (inserted.length) captureServerEvent(auth.userId, "collection_item_added", { collection_id: collectionId });
+        await Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "collection.updated", entityId: collectionId }),
+          notifySilentDeviceSync(auth.userId, "collection.updated", body.comparisonId, db),
+        ]).catch(() => undefined);
         return sendJson(response, { added: inserted.length > 0 }, inserted.length ? 201 : 200);
       }
       if (request.method === "DELETE") {
@@ -133,6 +143,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
           .delete(collectionItems)
           .where(and(eq(collectionItems.collectionId, collectionId), eq(collectionItems.comparisonId, comparisonId)));
         await db.update(collections).set({ updatedAt: new Date() }).where(eq(collections.id, collectionId));
+        await Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "collection.updated", entityId: collectionId }),
+          notifySilentDeviceSync(auth.userId, "collection.updated", comparisonId, db),
+        ]).catch(() => undefined);
         return sendJson(response, { removed: true });
       }
       return methodNotAllowed(response, ["POST", "DELETE"]);
@@ -157,10 +171,18 @@ export default async function handler(request: VercelRequest, response: VercelRe
       }
       const [row] = await db.update(collections).set(patch).where(eq(collections.id, collectionId)).returning();
       if (body.isPublic !== undefined) captureServerEvent(auth.userId, body.isPublic ? "collection_shared" : "collection_unshared", { collection_id: collectionId });
+      await Promise.all([
+        publishUserSyncEvent(auth.userId, { type: "collection.updated", entityId: collectionId }),
+        notifySilentDeviceSync(auth.userId, "collection.updated", null, db),
+      ]).catch(() => undefined);
       return sendJson(response, { collection: serialize(row) });
     }
     if (request.method === "DELETE") {
       await db.delete(collections).where(eq(collections.id, collectionId));
+      await Promise.all([
+        publishUserSyncEvent(auth.userId, { type: "collection.updated", entityId: collectionId }),
+        notifySilentDeviceSync(auth.userId, "collection.updated", null, db),
+      ]).catch(() => undefined);
       return sendJson(response, { deleted: true });
     }
     return methodNotAllowed(response, ["GET", "PATCH", "DELETE"]);

@@ -1,9 +1,11 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Download, Info, RefreshCw, ShieldCheck } from "@/components/icons";
+import { Download, Info, RefreshCw, ShieldCheck, Smartphone } from "@/components/icons";
 import { ParticleButton } from "@/components/kokonutui/particle-button";
 import { ShareButton } from "@/components/ShareModal";
+import { MobileHandoffModal } from "@/components/mobile/MobileHandoffModal";
+import { animateAccentReveal, DURATION, EASE, runGsapMotion } from "@/lib/motion";
 import { ExportModal } from "./ExportModal";
 import { ComparisonEntityCards } from "./EntityCard";
 import { OrizonteTrackerCta } from "./OrizonteTrackerCta";
@@ -17,6 +19,8 @@ interface ComparisonHeaderProps {
   isPublic?: boolean;
   publishReasons?: string[];
   publishClassification?: string | null;
+  allowMobileHandoff?: boolean;
+  handoffWeights?: Record<string, number>;
   /** Rendered between the executive verdict and the option cards. */
   children?: React.ReactNode;
 }
@@ -44,28 +48,37 @@ export const ComparisonHeader = ({
   isPublic = false,
   publishReasons,
   publishClassification,
+  allowMobileHandoff = false,
+  handoffWeights,
   children,
 }: ComparisonHeaderProps) => {
   const { t, lang } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [handoffOpen, setHandoffOpen] = useState(false);
   const shareSlug = result.slug || fallbackSlug(result.entities.a.name, result.entities.b.name);
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
-
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
-      // Keep names and evidence readable while the report becomes interactive.
-      gsap.from(".ch-top-item, .ch-card", {
-        y: 6,
-        duration: 0.22,
-        ease: "power2.out",
-        clearProps: "transform",
-      });
-    });
-
-    return () => mm.revert();
-  }, { scope: container });
+  useGSAP(
+    () =>
+      runGsapMotion(() => {
+        // Keep text readable immediately while adding physical GSAP weight to accent & badges.
+        gsap.from(".ch-top-item, .ch-card", {
+          y: 6,
+          duration: 0.24,
+          stagger: 0.03,
+          ease: EASE.out,
+          clearProps: "transform",
+        });
+        gsap.from(".ch-vs", {
+          scale: 0.8,
+          duration: DURATION.short,
+          ease: EASE.pop,
+          clearProps: "transform",
+        });
+        animateAccentReveal(".ch-verdict-line", 0.08);
+      }),
+    { scope: container, dependencies: [result.slug] },
+  );
 
   return (
     <div ref={container} className="relative break-inside-avoid">
@@ -107,6 +120,18 @@ export const ComparisonHeader = ({
             <Download className="h-3 w-3" />
             <span className="hidden sm:inline">{t("res.export")}</span>
           </button>
+          {allowMobileHandoff && comparisonId && (
+            <button
+              type="button"
+              onClick={() => setHandoffOpen(true)}
+              aria-label={t("handoff.button")}
+              title={t("handoff.button")}
+              className="ch-top-item flex min-h-11 items-center gap-2 rounded-xl border border-orange-300/20 bg-orange-500/[0.08] px-3.5 text-[10px] font-bold uppercase tracking-wider text-orange-200 transition-colors hover:border-orange-300/40 hover:bg-orange-500/15"
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t("handoff.buttonShort")}</span>
+            </button>
+          )}
           <div className="ch-top-item">
             <ShareButton
               entityA={result.entities.a.name}
@@ -180,6 +205,19 @@ export const ComparisonHeader = ({
         onClose={() => setExportOpen(false)} 
         result={result} 
       />
+
+      {allowMobileHandoff && comparisonId && (
+        <MobileHandoffModal
+          open={handoffOpen}
+          onClose={() => setHandoffOpen(false)}
+          target="comparison"
+          comparisonId={comparisonId}
+          slug={result.slug}
+          query={result.query}
+          weights={handoffWeights}
+          title={`${result.entities.a.name} vs ${result.entities.b.name}`}
+        />
+      )}
     </div>
   );
 };

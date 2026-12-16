@@ -6,6 +6,7 @@ import { usePushSubscription } from "@/hooks/usePushSubscription";
 import { GlowCard } from "@/components/GlowCard";
 import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
 import { NotificationPreview } from "@/components/pwa/NotificationPreview";
+import { ConnectedDevicesCard } from "@/components/settings/ConnectedDevicesCard";
 import { DiscoveriesSettingCard, NotificationPreferences } from "@/components/settings/NotificationPreferences";
 import { getPushAvailability, isIosDevice } from "@/lib/pwa/push-sync";
 import { useState } from "react";
@@ -25,6 +26,7 @@ export function NotificationsSettings() {
     subscribed,
     registeredOnServer,
     deviceCount,
+    nativeDevices,
     configured,
     isLoading,
     isWorking,
@@ -33,6 +35,7 @@ export function NotificationsSettings() {
     disableThisDevice,
     disableAllDevices,
     sendTestNotification,
+    unlinkNativeDevice,
   } = usePushSubscription(!!user, user?.id ?? null);
 
   if (!user || isLoading) {
@@ -198,6 +201,12 @@ export function NotificationsSettings() {
       </GlowCard>
 
       {isEnabled ? <NotificationPreferences enabled={isEnabled} /> : <DiscoveriesSettingCard />}
+
+      <ConnectedDevicesCard
+        webDeviceCount={deviceCount}
+        nativeDevices={nativeDevices}
+        onUnlinkNativeDevice={unlinkNativeDevice}
+      />
 
       <GlowCard className="p-6 sm:p-8">
         <div className="mb-6 flex items-center gap-3 border-b border-[#2a2a2a] pb-5">
