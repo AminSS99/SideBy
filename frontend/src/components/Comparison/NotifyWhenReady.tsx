@@ -47,7 +47,7 @@ export function NotifyWhenReady({ userId }: { userId: string }) {
           {t("exp.run.notify")}
         </button>
       )}
-      <p className="max-w-md text-[11px] leading-4 text-white/45">
+      <p className="max-w-md text-[11px] leading-4 text-white/60">
         {problem ??
           (availability === "ios-needs-install"
             ? t("exp.run.notifyInstall")

@@ -31,8 +31,8 @@ test.describe("SideBy Comparison Composer E2E", () => {
     await page.goto("/");
 
     // Enter entities A and B
-    const inputA = page.getByRole("textbox", { name: "First option", exact: true });
-    const inputB = page.getByRole("textbox", { name: "Second option", exact: true });
+    const inputA = page.getByRole("combobox", { name: "First option", exact: true });
+    const inputB = page.getByRole("combobox", { name: "Second option", exact: true });
     await inputA.fill("React");
     await inputB.fill("Vue");
 
@@ -67,8 +67,8 @@ test.describe("SideBy Comparison Composer E2E", () => {
     await suggestionChip.click();
 
     // Verify inputs populated automatically
-    const inputA = page.getByRole("textbox", { name: "First option", exact: true });
-    const inputB = page.getByRole("textbox", { name: "Second option", exact: true });
+    const inputA = page.getByRole("combobox", { name: "First option", exact: true });
+    const inputB = page.getByRole("combobox", { name: "Second option", exact: true });
     await expect(inputA).toHaveValue("React");
     await expect(inputB).toHaveValue("Vue");
 
@@ -87,8 +87,8 @@ test.describe("SideBy Comparison Composer E2E", () => {
 
     await page.goto("/");
 
-    const inputA = page.getByRole("textbox", { name: "First option", exact: true });
-    const inputB = page.getByRole("textbox", { name: "Second option", exact: true });
+    const inputA = page.getByRole("combobox", { name: "First option", exact: true });
+    const inputB = page.getByRole("combobox", { name: "Second option", exact: true });
     await inputA.fill("Donald Trump");
     await inputB.fill("Joe Biden");
 
@@ -103,7 +103,7 @@ test.describe("SideBy Comparison Composer E2E", () => {
   test("should guide incomplete pairs without treating them as blocked", async ({ page }) => {
     await page.goto("/");
 
-    const inputA = page.getByRole("textbox", { name: "First option", exact: true });
+    const inputA = page.getByRole("combobox", { name: "First option", exact: true });
     await inputA.fill("React");
 
     await expect(page.getByText("One more option")).toBeVisible();
@@ -122,8 +122,8 @@ test.describe("SideBy Comparison Composer E2E", () => {
 
     await page.goto("/");
 
-    const inputA = page.getByRole("textbox", { name: "First option", exact: true });
-    const inputB = page.getByRole("textbox", { name: "Second option", exact: true });
+    const inputA = page.getByRole("combobox", { name: "First option", exact: true });
+    const inputB = page.getByRole("combobox", { name: "Second option", exact: true });
     await inputA.fill("React");
     await inputB.fill("Vue");
 
@@ -239,6 +239,6 @@ test.describe("SideBy Accessibility Prefers Reduced Motion E2E", () => {
     const heading = page.locator("h1").first();
     await expect(heading).toBeVisible();
     // Verify landing page does not crash and displays content correctly
-    await expect(page.getByRole("textbox", { name: "First option", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox", { name: "First option", exact: true })).toBeVisible();
   });
 });

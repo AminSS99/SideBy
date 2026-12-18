@@ -48,7 +48,7 @@ export function RecentPairs({ items, onPick }: { items: PreviousComparison[]; on
   if (pairs.length === 0) return null;
   return (
     <div className="flex items-center gap-2">
-      <p className="shrink-0 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45">{t("exp.recent")}</p>
+      <p className="shrink-0 text-[9px] font-bold uppercase tracking-[0.18em] text-white/60">{t("exp.recent")}</p>
       <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 py-1 no-scrollbar">
         {pairs.map(([a, b]) => (
           <button key={`${a}|${b}`} type="button" onClick={() => onPick(a, b)} className={cn(chip, chipIdle, "inline-flex items-center gap-1.5 pl-1.5")}>
@@ -93,7 +93,7 @@ export function PriorityChips({ category, value, onChange }: { category?: string
 
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45">{t("exp.priority.title")}</legend>
+      <legend className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white/60">{t("exp.priority.title")}</legend>
       <div className={chipRow}>
         {(PRIORITIES[category ?? ""] ?? PRIORITIES.default).map((key) => {
           const on = selected.includes(VALUES[key]);
@@ -126,7 +126,7 @@ export function DepthSelector({ value, onChange }: { value: ResearchDepth; onCha
 
   return (
     <fieldset>
-      <legend className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45">{t("exp.depth")}</legend>
+      <legend className="mb-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-white/60">{t("exp.depth")}</legend>
       <div className="relative grid grid-cols-2 rounded-xl border border-white/[0.09] bg-black/40 p-1">
         <span
           aria-hidden="true"
@@ -144,7 +144,7 @@ export function DepthSelector({ value, onChange }: { value: ResearchDepth; onCha
           </label>
         ))}
       </div>
-      <p className="mt-1.5 px-1 text-[11px] leading-4 text-white/45">{describe(value)}</p>
+      <p className="mt-1.5 px-1 text-[11px] leading-4 text-white/60">{describe(value)}</p>
     </fieldset>
   );
 }
@@ -176,7 +176,7 @@ export function ExampleIdeas({ onPick }: { onPick: (query: string) => void }) {
               onClick={() => setGroup(key)}
               className={cn(
                 "min-h-9 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
-                group === key ? "bg-white/[0.09] text-white" : "text-white/45 hover:text-white/80",
+                group === key ? "bg-white/[0.09] text-white" : "text-white/60 hover:text-white/80",
               )}
             >
               {t(`exp.ideas.${key}` as MessageKey)}

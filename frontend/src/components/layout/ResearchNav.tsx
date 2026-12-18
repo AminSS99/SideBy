@@ -58,7 +58,7 @@ export function ResearchNav({ expanded }: { expanded: boolean }) {
   const section = (label: string, list: ResearchItem[]) =>
     list.length === 0 ? null : (
       <div className="shrink-0">
-        <p className={cn("flex h-7 items-end whitespace-nowrap px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/45 transition-opacity", !expanded && "opacity-0")}>
+        <p className={cn("flex h-7 items-end whitespace-nowrap px-3.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-white/60 transition-opacity", !expanded && "opacity-0")}>
           {label}
         </p>
         <ul>
@@ -74,20 +74,20 @@ export function ResearchNav({ expanded }: { expanded: boolean }) {
       {expanded && items.length > RECENT && (
         <label className="relative mt-2 block">
           <span className="sr-only">{t("exp.nav.filter")}</span>
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/40" />
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/60" />
           <input
             type="search"
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder={t("exp.nav.filter")}
-            className="h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-2 text-base text-white outline-none placeholder:text-white/40 focus:border-orange-400/50 sm:text-xs"
+            className="h-10 w-full rounded-lg border border-white/10 bg-black/30 pl-9 pr-2 text-base text-white outline-none placeholder:text-white/60 focus:border-orange-400/50 sm:text-xs"
           />
         </label>
       )}
       {section(t("exp.nav.ongoing"), groups.running)}
       {section(t("exp.nav.pinned"), groups.pinned)}
       {section(filter && expanded ? t("exp.nav.matches") : t("exp.nav.recent"), groups.recent)}
-      {filter && expanded && groups.recent.length === 0 && <p className="px-3.5 py-2 text-xs text-white/45">{t("exp.nav.noMatch")}</p>}
+      {filter && expanded && groups.recent.length === 0 && <p className="px-3.5 py-2 text-xs text-white/60">{t("exp.nav.noMatch")}</p>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ function Entry({ item, expanded }: { item: ResearchItem; expanded: boolean }) {
           {!running && item.status === "failed" && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />}
         </span>
         <span className={cn("min-w-0 flex-1 truncate transition-opacity", !expanded && "opacity-0")}>{title}</span>
-        {note && expanded && <span className="shrink-0 text-[10px] tabular-nums text-white/40">{note}</span>}
+        {note && expanded && <span className="shrink-0 text-[10px] tabular-nums text-white/60">{note}</span>}
       </NavLink>
       {expanded && !running && (
         <button
@@ -134,7 +134,7 @@ function Entry({ item, expanded }: { item: ResearchItem; expanded: boolean }) {
           aria-label={t(item.isFavorited ? "exp.nav.unpin" : "exp.nav.pin", { title })}
           className={cn(
             "absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
-            item.isFavorited ? "text-amber-300" : "text-white/40 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
+            item.isFavorited ? "text-amber-300" : "text-white/60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100",
           )}
         >
           <Star weight={item.isFavorited ? "fill" : "regular"} className="h-3.5 w-3.5" />

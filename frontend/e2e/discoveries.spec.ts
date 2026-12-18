@@ -154,8 +154,12 @@ for (const lang of LANGS) {
     const copy = discoveryFor(lang);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.clock.install();
+    const loaded = page.waitForResponse("**/api/discoveries/current**");
     await page.goto(`/app/settings?lang=${lang}`);
     await expect(page.locator("main")).toBeVisible({ timeout: 15_000 });
+    // The idle timer starts once the discovery is in; skipping ahead earlier misses it.
+    await loaded;
+    await page.waitForTimeout(500);
     await page.clock.fastForward(50_000);
     const toast = page.locator("[data-sonner-toast]").filter({ hasText: copy.title });
     await expect(toast).toBeVisible({ timeout: 10_000 });

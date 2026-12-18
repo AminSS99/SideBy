@@ -123,7 +123,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
           spellCheck={false}
           enterKeyHint={enterKeyHint}
           className={cn(
-            "h-14 rounded-xl border-white/[0.09] bg-black/50 pr-11 text-base font-medium text-white shadow-inner placeholder:text-white/25 focus-visible:border-orange-400/40 focus-visible:ring-orange-500/25",
+            "h-14 rounded-xl border-white/[0.09] bg-black/50 pr-11 text-base font-medium text-white shadow-inner placeholder:text-white/45 focus-visible:border-orange-400/40 focus-visible:ring-orange-500/25",
             value.trim() && findEntity(value) ? "pl-12" : "pl-4",
           )}
         />
@@ -132,7 +132,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
             type="button"
             onClick={() => onChange("")}
             aria-label={clearLabel}
-            className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-white/40 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -145,7 +145,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
           expanded ? "animate-in fade-in slide-in-from-top-1 duration-150" : "hidden",
         )}
       >
-        <p className="border-b border-white/[0.06] px-3 py-2 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45" aria-hidden="true">
+        <p className="border-b border-white/[0.06] px-3 py-2 text-[9px] font-bold uppercase tracking-[0.18em] text-white/60" aria-hidden="true">
           {heading}
         </p>
         <ul id={listId} role="listbox" aria-label={heading} className="max-h-[min(17rem,38dvh)] overflow-y-auto overscroll-contain p-1">
@@ -166,7 +166,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
             >
               <EntityMark name={option.name} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{option.name}</span>
-              <span className="shrink-0 text-[10px] text-white/40">{option.hint}</span>
+              <span className="shrink-0 text-[10px] text-white/60">{option.hint}</span>
             </li>
           ))}
         </ul>

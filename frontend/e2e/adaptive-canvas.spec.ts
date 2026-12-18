@@ -219,7 +219,8 @@ test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", ()
     expect(href).toMatch(/^https?:\/\//);
 
     // Verify human-formatted date is displayed (e.g. "Retrieved Jun 1, 2025" instead of raw ISO timestamp)
-    const humanDateText = page.locator("text=Retrieved Jun 1, 2025");
+    // The source list behind the dialog shows the same formatted date.
+    const humanDateText = page.getByLabel("Evidence Attribution").getByText("Retrieved Jun 1, 2025");
     await expect(humanDateText).toBeVisible();
 
     // Screenshot modal

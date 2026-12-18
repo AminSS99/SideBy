@@ -52,7 +52,7 @@ export function ResearchReceipt({ stats, sources }: { stats?: ResearchStats; sou
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="research-receipt-title" className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">{t("exp.stats.title")}</h2>
         {stats && (
-          <p className="text-[11px] text-white/45">
+          <p className="text-[11px] text-white/60">
             {t("exp.stats.duration", { seconds: Math.max(1, Math.round(stats.durationMs / 1000)) })}
             {stats.depth === "deep" && ` · ${t("exp.depth.deep")}`}
           </p>
@@ -74,14 +74,14 @@ export function ResearchReceipt({ stats, sources }: { stats?: ResearchStats; sou
 
       {domains.length > 0 && (
         <div className="mt-5">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">{t("exp.stats.where")}</p>
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">{t("exp.stats.where")}</p>
           <ul className="space-y-1">
             {shown.map((group) => (
               <li key={group.domain}>
                 <button type="button" aria-expanded={selected === group.domain} onClick={() => setSelected(selected === group.domain ? null : group.domain)} className="relative flex min-h-10 w-full items-center justify-between gap-3 overflow-hidden rounded-lg px-2.5 text-left text-xs text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
                   <span aria-hidden="true" className={cn("absolute inset-y-1 left-0 rounded-md transition-[width,background-color] duration-500", selected === group.domain ? "bg-orange-400/20" : "bg-white/[0.05]")} style={{ width: `${(group.sources.length / most) * 100}%` }} />
                   <span className="relative min-w-0 truncate">{group.domain}</span>
-                  <span className="relative shrink-0 tabular-nums text-white/45">{group.sources.length}</span>
+                  <span className="relative shrink-0 tabular-nums text-white/60">{group.sources.length}</span>
                 </button>
                 {active?.domain === group.domain && (
                   <ul className="space-y-1.5 py-1.5 pl-2.5 animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none">
@@ -91,7 +91,7 @@ export function ResearchReceipt({ stats, sources }: { stats?: ResearchStats; sou
                           <span className="min-w-0 break-words">{source.title || source.url}</span>
                           <ExternalLink className="mt-0.5 h-3 w-3 shrink-0" />
                         </a>
-                        {source.summary && <p className="mt-1 line-clamp-3 text-[11px] leading-4 text-white/45">{source.summary}</p>}
+                        {source.summary && <p className="mt-1 line-clamp-3 text-[11px] leading-4 text-white/60">{source.summary}</p>}
                       </li>
                     ))}
                   </ul>
