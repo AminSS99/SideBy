@@ -228,14 +228,16 @@ export async function searchTavily(params: SearchParams): Promise<SearchResult[]
   }
 
   const failures: string[] = [];
-  for (const provider of PROVIDERS) {
-    if ((providerCooldownUntil.get(provider.name) || 0) > Date.now()) continue;
+  let transient: (typeof PROVIDERS)[number] | null = null;
+
+  const attempt = async (provider: (typeof PROVIDERS)[number]): Promise<SearchResult[] | null> => {
     try {
       const results = (await provider.run(params)).filter((r) => /^https?:\/\//i.test(r.url));
       if (results.length === 0) {
         failures.push(`${provider.name}: no results`);
-        continue;
+        return null;
       }
+      providerCooldownUntil.delete(provider.name);
       await redisSet(cache, results, 3600);
       if (failures.length > 0) {
         logger.warn("Search served by fallback provider", { provider: provider.name, failures });
@@ -248,11 +250,36 @@ export async function searchTavily(params: SearchParams): Promise<SearchResult[]
       failures.push(`${provider.name}: ${message}`);
       if (!/not configured/.test(message)) {
         providerCooldownUntil.set(provider.name, Date.now() + PROVIDER_COOLDOWN_MS);
+        if (isTransientSearchError(error)) transient ??= provider;
       }
+      return null;
     }
+  };
+
+  // Cooling providers go last instead of being skipped, so a single configured
+  // provider is still tried after one bad response.
+  const cooling = (name: string) => Number((providerCooldownUntil.get(name) || 0) > Date.now());
+  for (const provider of [...PROVIDERS].sort((a, b) => cooling(a.name) - cooling(b.name))) {
+    const results = await attempt(provider);
+    if (results) return results;
+  }
+
+  if (transient) {
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_RETRY_DELAY_MS));
+    const results = await attempt(transient);
+    if (results) return results;
   }
 
   throw new Error(`All search providers failed. ${failures.join(" | ").slice(0, 300)}`);
+}
+
+const SEARCH_RETRY_DELAY_MS = 600;
+
+/** Timeouts, dropped connections, throttling and 5xx are worth one more try. */
+function isTransientSearchError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError" || error.name === "AbortError") return true;
+  return /\b(429|5\d\d)\b|fetch failed|ECONNRESET|ETIMEDOUT|socket hang up/i.test(error.message);
 }
 
 export async function searchEntitySources(
@@ -267,23 +294,26 @@ export async function searchEntitySources(
   const allResults: SearchResult[] = [];
   const seenUrls = new Set<string>();
 
-  await Promise.all(queries.map(async (q) => {
+  const batches = await Promise.all(queries.map(async (q) => {
     try {
-      const batch = await searchTavily({ query: q, maxResults: 3, searchDepth: "basic", beforeRequest });
-      for (const r of batch) {
-        if (!seenUrls.has(r.url)) {
-          seenUrls.add(r.url);
-          allResults.push(r);
-        }
-      }
+      return await searchTavily({ query: q, maxResults: 3, searchDepth: "basic", beforeRequest });
     } catch (e) {
       if (e instanceof JobBudgetExceededError) throw e;
       logger.warn("Search query failed", {
         query: q,
         error: e instanceof Error ? e.message : "unknown",
       });
+      return [];
     }
   }));
+  // Merge in query order, not completion order: the same research then builds
+  // the same prompt, which lets a retry resume where it stopped.
+  for (const r of batches.flat()) {
+    if (!seenUrls.has(r.url)) {
+      seenUrls.add(r.url);
+      allResults.push(r);
+    }
+  }
 
   // Brand-new websites are often not indexed yet: still read the homepage.
   if (domain && !allResults.some((result) => hostMatches(result.url, domain))) {

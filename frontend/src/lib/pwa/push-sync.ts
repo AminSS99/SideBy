@@ -238,9 +238,13 @@ async function registerOnServer(subscription: PushSubscription): Promise<void> {
 }
 
 async function resolveVapidKey(status?: PushServerStatus | null): Promise<string | null> {
-  if (envConfig.vapidPublicKey) return envConfig.vapidPublicKey;
+  // The server signs every message, so its key is the one that matters. A
+  // build-time key that drifted from it would subscribe this device to
+  // notifications the push service then rejects. It is only the fallback.
   const resolved = status === undefined ? await fetchPushStatus() : status;
-  return resolved?.configured ? resolved.publicVapidKey : null;
+  if (resolved?.configured && resolved.publicVapidKey) return resolved.publicVapidKey;
+  if (resolved && !resolved.configured) return null;
+  return envConfig.vapidPublicKey || null;
 }
 
 export type EnablePushFailure =

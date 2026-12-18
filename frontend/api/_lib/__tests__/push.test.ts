@@ -164,6 +164,33 @@ describe("deliverToSubscription", () => {
     delete process.env.VAPID_PRIVATE_KEY;
   });
 
+  it("asks for urgent delivery of results and retries a push-service error once", async () => {
+    const { default: webpush } = await import("web-push");
+    const vapidKeys = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = vapidKeys.publicKey;
+    process.env.VAPID_PRIVATE_KEY = vapidKeys.privateKey;
+    vi.resetModules();
+    const pushModule = await import("../push.js");
+    const sendNotification = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error("busy"), { statusCode: 503 }))
+      .mockResolvedValue({ statusCode: 201 });
+
+    const result = await pushModule.deliverToSubscription(
+      makeSubscription(),
+      pushModule.buildComparisonCompletedPayload({ comparisonId: "c1", query: "a vs b", locale: "ru" }),
+      sendNotification,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sendNotification).toHaveBeenCalledTimes(2);
+    expect(sendNotification.mock.calls[0][2]).toMatchObject({ urgency: "high" });
+    expect(JSON.parse(sendNotification.mock.calls[0][1])).toMatchObject({ title: "Исследование готово" });
+
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+  });
+
   it("marks unconfigured environments as non-delivery without expiring anything", async () => {
     // Without VAPID env vars set in the test runner, delivery cannot proceed;
     // a config problem must never be misreported as an expired subscription.

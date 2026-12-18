@@ -65,34 +65,37 @@ export async function extractPage(url: string): Promise<ExtractedPage | null> {
     return cached;
   }
 
-  const response = await fetch(FIRECRAWL_API_URL, {
-    method: "POST",
-    signal: AbortSignal.timeout(30_000),
-    headers: {
-      Authorization: `Bearer ${FIRECRAWL_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      url,
-      formats: ["markdown"],
-      onlyMainContent: true,
-      removeBase64Images: true,
-      timeout: 25000,
-    }),
-  });
+  // One slow or broken page must not end the research: callers fall back to
+  // the search snippet when this returns null.
+  let data: { data?: { markdown?: string; metadata?: ExtractedPage["metadata"] } };
+  try {
+    const response = await fetch(FIRECRAWL_API_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        Authorization: `Bearer ${FIRECRAWL_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        url,
+        formats: ["markdown"],
+        onlyMainContent: true,
+        removeBase64Images: true,
+        timeout: 25000,
+      }),
+    });
 
-  if (!response.ok) {
-    const text = await response.text().catch(() => "");
-    logger.warn("Firecrawl extraction failed", { url, status: response.status, text: text.slice(0, 200) });
+    if (!response.ok) {
+      const text = await response.text().catch(() => "");
+      logger.warn("Firecrawl extraction failed", { url, status: response.status, text: text.slice(0, 200) });
+      return null;
+    }
+
+    data = (await response.json()) as typeof data;
+  } catch (error) {
+    logger.warn("Firecrawl request failed", { url, error: error instanceof Error ? error.message : String(error) });
     return null;
   }
-
-  const data = (await response.json()) as {
-    data?: {
-      markdown?: string;
-      metadata?: ExtractedPage["metadata"];
-    };
-  };
 
   const md = (data?.data?.markdown || "").slice(0, 12000);
   const title = data?.data?.metadata?.title || "";

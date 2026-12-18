@@ -4,7 +4,7 @@
  * clearly-typed notifications when a comparison completes or fails — never on
  * progress updates.
  */
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
 import { createDbClient, type DbClient } from "../../src/db/index.js";
@@ -84,37 +84,54 @@ export interface PushPayload {
 const truncate = (value: string, max: number) =>
   value.length <= max ? value : `${value.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
 
+type OutcomeCopy = { title: string; body: (query: string) => string };
+
+/** Lock-screen copy for a finished research run, in the languages the app ships. */
+const COMPLETED_COPY: Record<string, OutcomeCopy> = {
+  en: { title: "Research complete", body: (q) => `Your comparison "${truncate(q, 120)}" is ready to review.` },
+  az: { title: "Araşdırma tamamlandı", body: (q) => `"${truncate(q, 120)}" müqayisəniz hazırdır.` },
+  ru: { title: "Исследование готово", body: (q) => `Сравнение «${truncate(q, 120)}» готово к просмотру.` },
+};
+
+const FAILED_COPY: Record<string, OutcomeCopy> = {
+  en: { title: "Research needs attention", body: (q) => `"${truncate(q, 105)}" needs attention. Open it to retry.` },
+  az: { title: "Araşdırma diqqət tələb edir", body: (q) => `"${truncate(q, 105)}" tamamlanmadı. Yenidən cəhd etmək üçün açın.` },
+  ru: { title: "Исследование требует внимания", body: (q) => `Не удалось завершить «${truncate(q, 105)}». Откройте, чтобы повторить.` },
+};
+
+interface OutcomeParams {
+  comparisonId: string;
+  query: string;
+  locale?: string;
+}
+
+function outcomePayload(
+  type: "comparison.completed" | "comparison.failed",
+  table: Record<string, OutcomeCopy>,
+  { comparisonId, query, locale }: OutcomeParams,
+): PushPayload {
+  const copy = table[(locale || "en").slice(0, 2).toLowerCase()] ?? table.en;
+  return {
+    type,
+    title: copy.title,
+    body: copy.body(query),
+    url: `/app/comparisons/${comparisonId}`,
+    tag: `comparison:${comparisonId}`,
+    comparisonId,
+  };
+}
+
 /**
  * Pure builders so payloads are deterministic and unit-testable.
  * `url` is a path — the service worker resolves it against its own origin,
  * which also guarantees same-origin navigation targets.
  */
-export function buildComparisonCompletedPayload(params: {
-  comparisonId: string;
-  query: string;
-}): PushPayload {
-  return {
-    type: "comparison.completed",
-    title: "Research complete",
-    body: `Your comparison "${truncate(params.query, 120)}" is ready to review.`,
-    url: `/app/comparisons/${params.comparisonId}`,
-    tag: `comparison:${params.comparisonId}`,
-    comparisonId: params.comparisonId,
-  };
+export function buildComparisonCompletedPayload(params: OutcomeParams): PushPayload {
+  return outcomePayload("comparison.completed", COMPLETED_COPY, params);
 }
 
-export function buildComparisonFailedPayload(params: {
-  comparisonId: string;
-  query: string;
-}): PushPayload {
-  return {
-    type: "comparison.failed",
-    title: "Research needs attention",
-    body: `"${truncate(params.query, 105)}" needs attention. Open it to retry.`,
-    url: `/app/comparisons/${params.comparisonId}`,
-    tag: `comparison:${params.comparisonId}`,
-    comparisonId: params.comparisonId,
-  };
+export function buildComparisonFailedPayload(params: OutcomeParams): PushPayload {
+  return outcomePayload("comparison.failed", FAILED_COPY, params);
 }
 
 /** Clearly labeled test notification — never used for production messaging. */
@@ -193,10 +210,12 @@ async function pruneExcessSubscriptions(db: DbClient, clerkUserId: string): Prom
   const rows = await db
     .select({ id: pushSubscriptions.id })
     .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.clerkUserId, clerkUserId));
+    .where(eq(pushSubscriptions.clerkUserId, clerkUserId))
+    .orderBy(desc(pushSubscriptions.updatedAt));
 
-  // Newest rows were just upserted; drop the oldest beyond the device cap.
-  const excessIds = rows.slice(0, Math.max(0, rows.length - MAX_SUBSCRIPTIONS_PER_USER));
+  // Keep the most recently seen devices; without the ordering this could
+  // delete the subscription that was just registered.
+  const excessIds = rows.slice(MAX_SUBSCRIPTIONS_PER_USER);
   for (const row of excessIds) {
     await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, row.id));
   }
@@ -262,6 +281,9 @@ export type PushDeliveryFn = (
 
 export type PushSender = typeof webpush.sendNotification;
 
+const PUSH_ATTEMPTS = 2;
+const PUSH_RETRY_DELAY_MS = 750;
+
 /** Default delivery via web-push; maps 404/410 to "expired subscription". */
 export const deliverToSubscription = async (
   subscription: StoredPushSubscription,
@@ -272,31 +294,47 @@ export const deliverToSubscription = async (
     return { ok: false, expired: false, error: "push-not-configured" };
   }
 
-  try {
-    await sendNotification(
+  const send = () =>
+    sendNotification(
       {
         endpoint: subscription.endpoint,
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       },
       JSON.stringify(payload),
-      { TTL: 60 * 60 * 24 }, // 24h — notifications older than a day are noise
+      {
+        TTL: 60 * 60 * 24, // 24h — notifications older than a day are noise
+        // Results the user is waiting for should wake an idle phone.
+        urgency: RESULT_TYPES.has(payload.type) ? "high" : "normal",
+      },
     );
-    return { ok: true, expired: false };
-  } catch (error) {
-    const statusCode =
-      typeof error === "object" && error !== null && "statusCode" in error
-        ? Number((error as { statusCode: unknown }).statusCode)
-        : undefined;
 
-    if (statusCode === 404 || statusCode === 410) {
-      return { ok: false, expired: true, error: `subscription-${statusCode}` };
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await send();
+      return { ok: true, expired: false };
+    } catch (error) {
+      const statusCode =
+        typeof error === "object" && error !== null && "statusCode" in error
+          ? Number((error as { statusCode: unknown }).statusCode)
+          : undefined;
+
+      if (statusCode === 404 || statusCode === 410) {
+        return { ok: false, expired: true, error: `subscription-${statusCode}` };
+      }
+
+      // Throttling and push-service errors clear quickly: try once more.
+      const transient = statusCode === 429 || (statusCode !== undefined && statusCode >= 500);
+      if (transient && attempt < PUSH_ATTEMPTS) {
+        await new Promise((resolve) => setTimeout(resolve, PUSH_RETRY_DELAY_MS));
+        continue;
+      }
+
+      return {
+        ok: false,
+        expired: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
-
-    return {
-      ok: false,
-      expired: false,
-      error: error instanceof Error ? error.message : String(error),
-    };
   }
 };
 

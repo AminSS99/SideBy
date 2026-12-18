@@ -47,6 +47,30 @@ describe("search provider fallback", () => {
     const { searchTavily } = await import("../search.js");
     await expect(searchTavily({ query: "e vs f" })).rejects.toThrow(/All search providers failed/);
   });
+
+  it("retries a transient failure when only one provider is configured", async () => {
+    delete process.env.EXA_API_KEY;
+    delete process.env.TINYFISH_API_KEY;
+    const fetchMock = vi.fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValue(ok({ results: [{ title: "T", url: "https://x.dev/", content: "c", score: 0.9 }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { searchTavily } = await import("../search.js");
+    await expect(searchTavily({ query: "g vs h" })).resolves.toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("still tries the only provider while it is cooling down", async () => {
+    delete process.env.EXA_API_KEY;
+    delete process.env.TINYFISH_API_KEY;
+    const fetchMock = vi.fn<() => Promise<Response>>()
+      .mockResolvedValueOnce(new Response("quota", { status: 432 }))
+      .mockResolvedValue(ok({ results: [{ title: "T", url: "https://x.dev/", content: "c", score: 0.9 }] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { searchTavily } = await import("../search.js");
+    await expect(searchTavily({ query: "i vs j" })).rejects.toThrow(/All search providers failed/);
+    await expect(searchTavily({ query: "k vs l" })).resolves.toHaveLength(1);
+  });
 });
 
 it("reserves each real provider attempt and stops fallback when the job budget is exhausted", async () => {

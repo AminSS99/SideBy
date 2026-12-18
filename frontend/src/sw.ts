@@ -382,11 +382,23 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// When the push subscription is refreshed by the browser (silent rotation),
-// tell open clients so they can re-register the subscription server-side.
+// When the push service drops or rotates a subscription, create the
+// replacement right away (no prompt is shown: permission is already granted),
+// then tell open clients to register it. With no client open, the next launch
+// does that from `syncPushSubscription`.
 self.addEventListener("pushsubscriptionchange", (event) => {
-  (event as ExtendableEvent).waitUntil(
+  const change = event as ExtendableEvent & {
+    oldSubscription?: PushSubscription | null;
+    newSubscription?: PushSubscription | null;
+  };
+  change.waitUntil(
     (async () => {
+      const options = change.oldSubscription?.options;
+      if (!change.newSubscription && options?.applicationServerKey) {
+        await self.registration.pushManager
+          .subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey })
+          .catch(() => undefined);
+      }
       const windowClients = await self.clients.matchAll({ type: "window" });
       await Promise.all(
         windowClients.map((client) =>

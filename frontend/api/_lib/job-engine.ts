@@ -57,12 +57,9 @@ import {
 } from "../../src/lib/evidenceUtils.js";
 import { triggerWebhooks } from "./webhook-notifier.js";
 import { queueSnapSolveEvent } from "./snapsolve-core.js";
-import {
-  buildComparisonCompletedPayload,
-  buildComparisonFailedPayload,
-  notifySilentDeviceSync,
-  notifyUserOfComparisonEvent,
-} from "./push.js";
+import { notifySilentDeviceSync } from "./push.js";
+import { announceComparisonOutcome } from "./comparison-outcome.js";
+import { createAICheckpoint } from "./ai-checkpoint.js";
 import { isApnsConfigured, updateLiveActivities } from "./apns.js";
 import { publishUserSyncEvent } from "./sync-bus.js";
 import { waitUntil as vercelWaitUntil } from "@vercel/functions";
@@ -555,6 +552,11 @@ export async function runComparisonJob(
           updatedAt: new Date(),
         })
         .where(eq(comparisons.id, comparisonId));
+      if (comp.status !== "failed") {
+        safeWaitUntil(
+          announceComparisonOutcome({ db, userId, comparisonId, query, outcome: "failed", runStamp: Date.now() }),
+        );
+      }
       return;
     }
 
@@ -575,7 +577,7 @@ export async function runComparisonJob(
       return;
     }
 
-    const provider = getPrimaryProvider();
+    const checkpoint = await createAICheckpoint(comparisonId, getPrimaryProvider());
     const taxonomy = analyzeComparisonQuery(query);
     if (!taxonomy.canStart) {
       throw new Error(taxonomy.message);
@@ -585,6 +587,9 @@ export async function runComparisonJob(
     const retrying = (comp?.retryCount ?? 0) > 0;
     const guardrails = {
       ...restoreJobBudget(retrying ? await redisGet(budgetKey) : null, retrying),
+      // Spend and call counts carry over between attempts; the clock does not.
+      // Otherwise a job recovered after a timeout starts already out of time.
+      startTime: Date.now(),
       totalTimeMs: 0,
     };
     checkGuardrails(guardrails);
@@ -595,7 +600,7 @@ export async function runComparisonJob(
       query,
       guardrails,
       checkpointBudget: createBudgetCheckpoint(guardrails, snapshot => redisSet(budgetKey, snapshot, 86400)),
-      provider,
+      provider: checkpoint.provider,
       db,
       taxonomy,
     };
@@ -611,6 +616,7 @@ export async function runComparisonJob(
 
     // Step 1: Parse query
     const parsed = await runParseStep(ctx);
+    await checkpoint.commit();
     await updateComparisonProgress(ctx, 15, 1);
 
     // Step 2: Search for sources
@@ -652,18 +658,22 @@ export async function runComparisonJob(
 
     // Step 4: Generate dimensions
     const dimensions = await runDimensionStep(ctx, parsed);
+    await checkpoint.commit();
     await updateComparisonProgress(ctx, 60, 4, { dimensionsCount: dimensions.length });
 
     // Step 5: Extract facts
     const facts = await runFactStep(ctx, parsed, extracted, dimensions);
+    await checkpoint.commit();
     await updateComparisonProgress(ctx, 75, 4, { factsCount: facts.length });
 
     // Step 6: Score
     const scores = await runScoreStep(ctx, parsed, facts, dimensions);
+    await checkpoint.commit();
     await updateComparisonProgress(ctx, 85, 5);
 
     // Step 7: Verdict
     const verdict = await runVerdictStep(ctx, parsed, scores, facts);
+    await checkpoint.commit();
     await updateComparisonProgress(ctx, 95, 5);
 
     // Step 8: Build result JSON and finalize
@@ -754,6 +764,9 @@ export async function runComparisonJob(
       })
       .where(eq(comparisons.id, comparisonId));
 
+    // The result is stored; a later refresh must research again.
+    await checkpoint.clear();
+
     // Scope freshly completed private jobs to their owner and workspace/project
     // so private research never leaks into another tenant's hot-cache lookup.
     comparisonCache.set(
@@ -779,14 +792,13 @@ export async function runComparisonJob(
     // Notify the requesting user's devices that research finished. Only fired
     // on terminal states — never on progress updates.
     safeWaitUntil(
-      notifyUserOfComparisonEvent({
+      announceComparisonOutcome({
+        db,
         userId,
-        payload: buildComparisonCompletedPayload({ comparisonId, query }),
-      }).catch((error) => {
-        logger.warn("Completion push notification failed", {
-          comparisonId,
-          error: error instanceof Error ? error.message : String(error),
-        });
+        comparisonId,
+        query,
+        outcome: "completed",
+        runStamp: ctx.guardrails.startTime,
       }),
     );
 
@@ -1049,15 +1061,7 @@ export async function runComparisonJob(
         }),
       );
       safeWaitUntil(
-        notifyUserOfComparisonEvent({
-          userId,
-          payload: buildComparisonFailedPayload({ comparisonId, query }),
-        }).catch((notifyError) => {
-          logger.warn("Failure push notification failed", {
-            comparisonId,
-            error: notifyError instanceof Error ? notifyError.message : String(notifyError),
-          });
-        }),
+        announceComparisonOutcome({ db, userId, comparisonId, query, outcome: "failed", runStamp: Date.now() }),
       );
 
       // Phase 3: Trigger outgoing webhooks on failure
@@ -1179,6 +1183,18 @@ export async function drainQueuedComparisonJobs(
         updatedAt: new Date(),
       })
       .where(inArray(comparisons.id, toFailIds));
+    // Nothing else reports these: the process that owned them is gone.
+    for (const row of rows.filter((candidate) => toFailIds.includes(candidate.id))) {
+      if (!row.clerkUserId) continue;
+      await announceComparisonOutcome({
+        db,
+        userId: row.clerkUserId,
+        comparisonId: row.id,
+        query: row.query,
+        outcome: "failed",
+        runStamp: row.updatedAt.getTime(),
+      });
+    }
   }
 
   const maxActive = configuredQuota("MAX_GLOBAL_ACTIVE_COMPARISONS", 25);
@@ -1335,30 +1351,21 @@ async function runSearchStep(
   const runId = await createAiRun(ctx, "search");
   const stepId = await startStep(ctx, runId, "search", { entities });
 
-  const allSources: Array<{
-    title: string;
-    url: string;
-    content: string;
-    score: number;
-    entityName: string;
-  }> = [];
-
   try {
-    await Promise.all(
+    const perEntity = await Promise.all(
       entities.map(async (entity) => {
         checkGuardrails(ctx.guardrails);
         const results = await searchEntitySources(entity.name, context, ctx.taxonomy.category, () => reserveAndCheckpoint(ctx, "search"));
-        for (const r of results) {
-          allSources.push({
-            title: r.title,
-            url: r.url,
-            content: r.content,
-            score: r.score,
-            entityName: entity.name,
-          });
-        }
+        return results.map((r) => ({
+          title: r.title,
+          url: r.url,
+          content: r.content,
+          score: r.score,
+          entityName: entity.name,
+        }));
       }),
     );
+    const allSources = perEntity.flat();
 
     // Deduplicate by URL
     const seenUrls = new Set<string>();
@@ -1446,12 +1453,19 @@ async function runExtractionStep(
     const topUrls = selectedSources.map((s) => s.url);
     const sourcesByUrl = new Map(sources.map((s) => [s.url, s]));
 
-    await Promise.all(
-      topUrls.map(async (url) => {
+    const pages = await Promise.all(
+      topUrls.map((url) => {
         checkGuardrails(ctx.guardrails);
-        const page = await extractPage(url);
+        return extractPage(url);
+      }),
+    );
+
+    await Promise.all(
+      topUrls.map(async (url, index) => {
+        const page = pages[index];
         const source = sourcesByUrl.get(url);
         if (page) {
+          // Pushed before the first await below, so order follows topUrls.
           extracted.push({
             url: page.url,
             title: page.title || source?.title || "",
