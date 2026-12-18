@@ -117,7 +117,7 @@ export const translationCacheKey = (
     .update(JSON.stringify(slots.map((slot) => slot.value)))
     .digest("hex")
     .slice(0, 24);
-  return `translation:v1:${comparisonId}:${language}:${digest}`;
+  return `translation:v2:${comparisonId}:${language}:${digest}`;
 };
 
 /** Split strings into model-sized batches, preserving order. */
@@ -168,9 +168,14 @@ const translateChunk = async (chunk: string[], language: TranslationLanguage): P
   return out.map((text, index) => sanitizeLlmText(text, MAX_STRING_LENGTH) || chunk[index]);
 };
 
-/** Translate every string with bounded concurrency; retries a chunk once, then falls back to English. */
+/**
+ * Translate every string with bounded concurrency; retries a chunk once, then
+ * falls back to English. Each distinct string is translated once, so a category
+ * name and the score label that refers to it can never drift apart.
+ */
 export const translateStrings = async (values: string[], language: TranslationLanguage): Promise<string[]> => {
-  const chunks = chunkStrings(values);
+  const unique = [...new Set(values)];
+  const chunks = chunkStrings(unique);
   const translated: string[][] = new Array(chunks.length);
   let nextIndex = 0;
 
@@ -196,7 +201,9 @@ export const translateStrings = async (values: string[], language: TranslationLa
     () => runWorker(),
   );
   await Promise.all(workers);
-  return translated.flat();
+  const flat = translated.flat();
+  const bySource = new Map(unique.map((value, index) => [value, flat[index]]));
+  return values.map((value) => bySource.get(value) ?? value);
 };
 
 export const isTranslationLanguage = (value: unknown): value is TranslationLanguage =>
