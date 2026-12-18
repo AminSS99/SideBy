@@ -9,7 +9,7 @@ import {
   ClerkProvider,
 } from "@clerk/clerk-react";
 import { BrowserRouter } from "react-router-dom";
-import { I18nProvider, useI18n } from "@/i18n";
+import { detectLang, I18nProvider, loadLanguage, useI18n } from "@/i18n";
 import { clerkAz } from "@/i18n/clerk-az";
 import { envConfig } from "@/config/env";
 import { initServiceWorker } from "@/lib/pwa/register";
@@ -73,26 +73,29 @@ const ClerkWithLanguage = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-createRoot(document.getElementById("root")!).render(
-  <I18nProvider>
-    <BrowserRouter>
-      {envConfig.hasClerkConfig ? (
-        <ClerkWithLanguage>
-          <ClerkLoading>
-            {authLoadingScreen}
-          </ClerkLoading>
-          <ClerkFailed>
-            {/* Keep public pages usable and let auth screens show their existing
-                configuration warning while Clerk is temporarily unavailable. */}
-            <App clerkUnavailable />
-          </ClerkFailed>
-          <ClerkLoaded>
-            <App />
-          </ClerkLoaded>
-        </ClerkWithLanguage>
-      ) : (
-        <App />
-      )}
-    </BrowserRouter>
-  </I18nProvider>,
-);
+// Azerbaijani and Russian readers get their strings before the first paint.
+void loadLanguage(detectLang()).finally(() => {
+  createRoot(document.getElementById("root")!).render(
+    <I18nProvider>
+      <BrowserRouter>
+        {envConfig.hasClerkConfig ? (
+          <ClerkWithLanguage>
+            <ClerkLoading>
+              {authLoadingScreen}
+            </ClerkLoading>
+            <ClerkFailed>
+              {/* Keep public pages usable and let auth screens show their existing
+                  configuration warning while Clerk is temporarily unavailable. */}
+              <App clerkUnavailable />
+            </ClerkFailed>
+            <ClerkLoaded>
+              <App />
+            </ClerkLoaded>
+          </ClerkWithLanguage>
+        ) : (
+          <App />
+        )}
+      </BrowserRouter>
+    </I18nProvider>,
+  );
+});

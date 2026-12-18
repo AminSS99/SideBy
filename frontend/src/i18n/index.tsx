@@ -1,8 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { en, type MessageKey } from "./locales/en";
-import { az } from "./locales/az";
-import { ru } from "./locales/ru";
 
 export type Lang = "en" | "az" | "ru";
 export const LANGS: readonly { code: Lang; label: string; short: string; htmlLang: string }[] = [
@@ -12,7 +10,23 @@ export const LANGS: readonly { code: Lang; label: string; short: string; htmlLan
 ] as const;
 
 const STORAGE_KEY = "sideby.lang";
-const dictionaries: Record<Lang, Partial<Record<MessageKey, string>>> = { en, az, ru };
+type Dictionary = Partial<Record<MessageKey, string>>;
+// English ships with the app; the other languages arrive when first needed.
+const dictionaries: Partial<Record<Lang, Dictionary>> = { en };
+const loaders: Record<Exclude<Lang, "en">, () => Promise<Dictionary>> = {
+  az: () => import("./locales/az").then((module) => module.az),
+  ru: () => import("./locales/ru").then((module) => module.ru),
+};
+
+/** Resolves once `lang` can be displayed. A failed download leaves English. */
+export const loadLanguage = async (lang: Lang): Promise<void> => {
+  if (lang === "en" || dictionaries[lang]) return;
+  try {
+    dictionaries[lang] = await loaders[lang]();
+  } catch {
+    // Offline before this language was ever cached: keys fall back to English.
+  }
+};
 
 export const isLang = (value: unknown): value is Lang => value === "en" || value === "az" || value === "ru";
 
@@ -59,7 +73,7 @@ interface I18nValue {
 const intlLocale: Record<Lang, string> = { en: "en-US", az: "az-AZ", ru: "ru-RU" };
 
 const translate = (lang: Lang, key: MessageKey, vars?: Record<string, string | number>): string => {
-  const template = dictionaries[lang][key] ?? en[key] ?? key;
+  const template = dictionaries[lang]?.[key] ?? en[key] ?? key;
   if (!vars) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
 };
@@ -73,6 +87,19 @@ const I18nContext = createContext<I18nValue>({
 
 export const I18nProvider = ({ children }: { children: ReactNode }) => {
   const [lang, setLangState] = useState<Lang>(() => detectLang());
+  // Counts finished downloads so text re-renders when its language arrives.
+  const [loaded, setLoaded] = useState(0);
+
+  useEffect(() => {
+    if (lang === "en" || dictionaries[lang]) return;
+    let active = true;
+    void loadLanguage(lang).then(() => {
+      if (active) setLoaded((count) => count + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang]);
 
   // A shared ?lang=az link should stick, so navigating on keeps the language.
   useEffect(() => {
@@ -89,7 +116,8 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   }, [lang]);
 
   const setLang = useCallback((next: Lang) => {
-    setLangState(next);
+    // Switch once the strings are here, so the page never flashes English.
+    void loadLanguage(next).then(() => setLangState(next));
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -104,7 +132,7 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
       locale: intlLocale[lang],
       t: (key, vars) => translate(lang, key, vars),
     }),
-    [lang, setLang],
+    [lang, setLang, loaded],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

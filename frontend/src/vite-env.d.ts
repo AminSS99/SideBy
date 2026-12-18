@@ -20,3 +20,11 @@ interface BeforeInstallPromptEvent extends Event {
   readonly userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
   prompt(): Promise<void>;
 }
+
+// Per-language imports of the translation modules (see i18n/locales/extra).
+declare module "*?az" {
+  export const az: Record<string, string>;
+}
+declare module "*?ru" {
+  export const ru: Record<string, string>;
+}
