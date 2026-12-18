@@ -132,6 +132,8 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
       locale: intlLocale[lang],
       t: (key, vars) => translate(lang, key, vars),
     }),
+    // `loaded` is not read here; it forces a fresh `t` once a language arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [lang, setLang, loaded],
   );
 

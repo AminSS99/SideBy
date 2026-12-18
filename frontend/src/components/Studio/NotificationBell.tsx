@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Popover from "@radix-ui/react-popover";
 import { useNavigate } from "react-router-dom";
@@ -6,6 +6,7 @@ import { Bell, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/i18n";
 import { apiJson, studioKeys, type AppNotification } from "@/lib/studioApi";
+import { useResearchFeed } from "@/lib/research-feed";
 
 type Inbox = { unread: number; notifications: AppNotification[] };
 
@@ -24,6 +25,16 @@ export function NotificationBell() {
     queryFn: ({ signal }) => apiJson<Inbox>("/api/notifications?limit=20", { signal }),
   });
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: studioKeys.notifications });
+
+  // A finished run writes to the inbox, so look as soon as one stops running.
+  const feed = useResearchFeed();
+  const running = useRef(new Set<string>());
+  useEffect(() => {
+    if (!feed) return;
+    const finished = feed.some((item) => item.status !== "running" && running.current.has(item.id));
+    running.current = new Set(feed.filter((item) => item.status === "running").map((item) => item.id));
+    if (finished) void queryClient.invalidateQueries({ queryKey: studioKeys.notifications });
+  }, [feed, queryClient]);
   const markRead = useMutation({ mutationFn: (id: string) => apiJson(`/api/notifications/${id}`, { method: "PATCH" }), onSuccess: invalidate });
   const dismiss = useMutation({ mutationFn: (id: string) => apiJson(`/api/notifications/${id}`, { method: "DELETE" }), onSuccess: invalidate });
   const readAll = useMutation({ mutationFn: () => apiJson("/api/notifications/read-all", { method: "POST" }), onSuccess: invalidate });
