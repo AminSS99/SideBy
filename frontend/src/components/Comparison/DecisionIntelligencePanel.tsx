@@ -135,14 +135,6 @@ const allFacts = (result: ComparisonData): FactWithCategory[] => {
   return all;
 };
 
-const categoryScore = (category: Category, entity: EntityKey) => {
-  const status = getCategoryEvidenceStatus(category.facts);
-  if (!status.isSufficient) return 68;
-  if (category.winner === "tie") return 68;
-  if (category.winner === entity) return 82;
-  return 54;
-};
-
 const metricsCache = new WeakMap<ComparisonData, DecisionMetric[]>();
 
 const buildMetrics = (result: ComparisonData): DecisionMetric[] => {
@@ -150,21 +142,13 @@ const buildMetrics = (result: ComparisonData): DecisionMetric[] => {
     return metricsCache.get(result)!;
   }
 
-  let metrics: DecisionMetric[];
-  if (result.dimensions?.length) {
-    metrics = result.dimensions.map((dimension) => ({
-      subject: dimension.subject,
-      a: dimension.a,
-      b: dimension.b,
-    }));
-  } else {
-    metrics = result.categories.map((category) => ({
-      subject: category.name,
-      a: categoryScore(category, "a"),
-      b: categoryScore(category, "b"),
-    }));
-  }
-
+  // Only scores the research produced. Older results without them get no chart
+  // rather than placeholder numbers.
+  const metrics: DecisionMetric[] = (result.dimensions ?? []).map((dimension) => ({
+    subject: dimension.subject,
+    a: dimension.a,
+    b: dimension.b,
+  }));
   metricsCache.set(result, metrics);
   return metrics;
 };

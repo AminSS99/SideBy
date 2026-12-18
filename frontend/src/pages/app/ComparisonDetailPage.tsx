@@ -73,6 +73,8 @@ import {
   classicMapToCanonical,
 } from "@/lib/handoff-weights";
 import type { ResearchDepth } from "@/lib/research";
+import { CompareBoard } from "@/components/Comparison/compare/CompareBoard";
+import { ResearchReceipt } from "@/components/Comparison/compare/ResearchReceipt";
 
 type ComparisonJob = {
   id: string;
@@ -590,6 +592,12 @@ const ComparisonDetailPage = () => {
             >
               <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
             </ComparisonHeader>
+            <SafePanel panelName="Head to head" resetKey={activeRecordKey}>
+              <CompareBoard key={job!.id} result={resultData} comparisonId={job!.id} weights={classicWeights} onWeightsChange={setClassicWeights} />
+            </SafePanel>
+            <SafePanel panelName="Research receipt" resetKey={activeRecordKey}>
+              <ResearchReceipt stats={resultData.stats} sources={resultData.sources} />
+            </SafePanel>
             <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
               <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
             </SafePanel>
@@ -683,7 +691,13 @@ const ComparisonDetailPage = () => {
               >
                 <VerdictReveal result={resultData} cinematic={watchedRunFinish} />
               </ComparisonHeader>
+              <SafePanel panelName="Head to head" resetKey={activeRecordKey}>
+                <CompareBoard key={job!.id} result={resultData} comparisonId={job!.id} weights={classicWeights} onWeightsChange={setClassicWeights} />
+              </SafePanel>
               <VerdictPanel result={resultData} />
+              <SafePanel panelName="Research receipt" resetKey={activeRecordKey}>
+                <ResearchReceipt stats={resultData.stats} sources={resultData.sources} />
+              </SafePanel>
               <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
                 <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
               </SafePanel>

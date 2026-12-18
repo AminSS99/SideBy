@@ -83,6 +83,8 @@ export type FollowUpEvidence = {
 export type ComparisonData = {
   benchmarks?: import("@/lib/ai-benchmarks").ComparisonBenchmarks;
   provenance?: "researched" | "illustrative";
+  /** Counts measured while the research ran (absent on older comparisons). */
+  stats?: import("@/lib/research").ResearchStats;
   slug: string;
   query: string;
   context: string;
