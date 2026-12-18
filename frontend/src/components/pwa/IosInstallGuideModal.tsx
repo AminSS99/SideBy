@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Share, PlusSquare, X, Smartphone, Sparkles } from "@/components/icons";
+import { useT } from "@/i18n";
 
 interface IosInstallGuideModalProps {
   open: boolean;
@@ -7,6 +8,7 @@ interface IosInstallGuideModalProps {
 }
 
 export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProps) {
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -44,14 +46,14 @@ export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProp
             </div>
             <div>
               <h2 id="ios-install-title" className="font-serif text-lg font-bold text-white">
-                Install SideBy on iPhone
+                {t("exp.x.ios.title")}
               </h2>
-              <p className="text-xs text-white/50">Full-screen PWA with instant launch.</p>
+              <p className="text-xs text-white/50">{t("exp.x.ios.lede")}</p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Close installation guide"
+            aria-label={t("exp.x.ios.close")}
             onClick={onClose}
             className="rounded-lg p-2 text-white/40 transition hover:bg-white/5 hover:text-white"
           >
@@ -66,10 +68,10 @@ export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProp
             </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white flex items-center gap-2">
-                Tap the Share button <Share className="h-4 w-4 text-orange-400 shrink-0" />
+                {t("exp.x.ios.step1")} <Share className="h-4 w-4 text-orange-400 shrink-0" />
               </p>
               <p className="mt-0.5 text-xs text-white/55">
-                In Safari, tap the Share icon at the bottom of the screen.
+                {t("exp.x.ios.step1Body")}
               </p>
             </div>
           </div>
@@ -80,10 +82,10 @@ export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProp
             </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white flex items-center gap-2">
-                Choose Add to Home Screen <PlusSquare className="h-4 w-4 text-orange-400 shrink-0" />
+                {t("exp.x.ios.step2")} <PlusSquare className="h-4 w-4 text-orange-400 shrink-0" />
               </p>
               <p className="mt-0.5 text-xs text-white/55">
-                Scroll through the share menu and select &ldquo;Add to Home Screen&rdquo;.
+                {t("exp.x.ios.step2Body")}
               </p>
             </div>
           </div>
@@ -94,10 +96,10 @@ export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProp
             </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white flex items-center gap-2">
-                Tap Add in the top right <Sparkles className="h-4 w-4 text-orange-400 shrink-0" />
+                {t("exp.x.ios.step3")} <Sparkles className="h-4 w-4 text-orange-400 shrink-0" />
               </p>
               <p className="mt-0.5 text-xs text-white/55">
-                SideBy will appear as a standalone app on your home screen.
+                {t("exp.x.ios.step3Body")}
               </p>
             </div>
           </div>
@@ -108,7 +110,7 @@ export function IosInstallGuideModal({ open, onClose }: IosInstallGuideModalProp
           onClick={onClose}
           className="mt-6 flex min-h-12 w-full items-center justify-center rounded-xl bg-white/10 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-white/15"
         >
-          Got it
+          {t("exp.x.ios.done")}
         </button>
       </div>
     </div>

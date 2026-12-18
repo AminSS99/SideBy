@@ -530,13 +530,12 @@ const DecisionWeightsPanel = ({
           </p>
           <p className="mt-3 font-serif text-4xl text-[#fdfbf7]">{winnerName}</p>
           <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/60">
-            The overall verdict (<strong className="text-[#fdfbf7]/85">{result.verdict.bestOverall || "Balanced"}</strong>) reflects trade-offs across different scenarios. Under your current priority weights,{" "}
+            {t("exp.x.verdictNote", { verdict: result.verdict.bestOverall || t("exp.x.balanced") })}{" "}
             <strong className="text-[#fdfbf7]/85">
               {weighted.winner === "tie"
-                ? `${result.entities.a.name} and ${result.entities.b.name} are tied`
-                : `${winnerName} leads (${weighted.a.toFixed(1)} vs ${weighted.b.toFixed(1)})`}
+                ? t("exp.x.tied", { a: result.entities.a.name, b: result.entities.b.name })
+                : t("exp.x.leads", { name: winnerName, a: weighted.a.toFixed(1), b: weighted.b.toFixed(1) })}
             </strong>
-            .
           </p>
           <div className="mt-6 space-y-4">
             <ScoreBar label={result.entities.a.name} score={weighted.a} color={result.entities.a.hex} />

@@ -201,7 +201,7 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/80 sticky left-6 z-30">{cat.category}</span>
                   {!cat.isSufficient ? (
                     <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-amber-300 border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 rounded-sm">
-                      Insufficient evidence
+                      {t("exp.x.evidence.insufficient")}
                     </span>
                   ) : cat.winner !== 'tie' ? (
                     <span className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-widest text-orange-400 border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 rounded-sm">
@@ -271,7 +271,7 @@ export const FeatureMatrixPanel = ({ result }: { result: ComparisonData }) => {
                   <span className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/80">{cat.category}</span>
                   {!cat.isSufficient ? (
                     <span className="flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-amber-300">
-                      Insufficient evidence
+                      {t("exp.x.evidence.insufficient")}
                     </span>
                   ) : cat.winner !== 'tie' ? (
                     <span className="flex items-center gap-1 rounded-full border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-orange-300">

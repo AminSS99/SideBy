@@ -1,3 +1,4 @@
+import { useT } from "@/i18n";
 import React from "react";
 import { AlertTriangle, RotateCcw } from "@/components/icons";
 
@@ -44,11 +45,12 @@ export class SafePanelBoundary extends React.Component<
   render() {
     if (!this.state.failed) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
-    return <SafePanelFallback panelName={this.props.panelName} onRetry={this.reset} />;
+    return <SafePanelFallback onRetry={this.reset} />;
   }
 }
 
-function SafePanelFallback({ panelName, onRetry }: { panelName: string; onRetry: () => void }) {
+function SafePanelFallback({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div
       role="alert"
@@ -56,10 +58,10 @@ function SafePanelFallback({ panelName, onRetry }: { panelName: string; onRetry:
     >
       <div className="flex items-center gap-2 text-amber-300">
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        <p className="text-sm font-semibold">{panelName} couldn't be displayed</p>
+        <p className="text-sm font-semibold">{t("exp.x.panel.failed")}</p>
       </div>
       <p className="text-xs leading-relaxed text-[#fdfbf7]/55">
-        The rest of this comparison is unaffected. You can retry this panel without reloading the page.
+        {t("exp.x.panel.failedBody")}
       </p>
       <button
         type="button"
@@ -67,7 +69,7 @@ function SafePanelFallback({ panelName, onRetry }: { panelName: string; onRetry:
         className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3.5 text-xs font-semibold text-[#fdfbf7]/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
       >
         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-        Retry panel
+        {t("exp.x.panel.retry")}
       </button>
     </div>
   );

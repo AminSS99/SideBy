@@ -16,6 +16,9 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
+// The component is called as a plain function, so context hooks are stubbed.
+vi.mock("@/i18n", () => ({ useT: () => (key: string) => key }));
+
 vi.mock("@gsap/react", () => ({
   useGSAP: () => {},
 }));

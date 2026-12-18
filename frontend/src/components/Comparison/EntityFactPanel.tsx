@@ -1,3 +1,4 @@
+import { useT } from "@/i18n";
 import React, { useRef, useMemo } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -9,6 +10,7 @@ interface EntityFactPanelProps {
 }
 
 export const EntityFactPanel = ({ result, facts }: EntityFactPanelProps) => {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
 
   const entityFactSummary = useMemo(() => {
@@ -55,7 +57,7 @@ export const EntityFactPanel = ({ result, facts }: EntityFactPanelProps) => {
       ref={containerRef}
       className="border border-[#2a2a2a] bg-[#0c0b0a] p-8 rounded-sm"
     >
-      <h3 className="mb-6 font-serif text-2xl text-[#fdfbf7] tracking-tight">Fact Coverage</h3>
+      <h3 className="mb-6 font-serif text-2xl text-[#fdfbf7] tracking-tight">{t("exp.x.coverage")}</h3>
       <div className="space-y-4">
         {entityFactSummary.map(({ key, entity, totalCount, categories }) => (
           <div key={key} className="efp-item border border-[#2a2a2a] bg-[#111] p-5 rounded-sm">

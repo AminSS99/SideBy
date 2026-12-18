@@ -6,7 +6,7 @@ import { useGSAP } from "@gsap/react";
 import { panelClass } from "./constants";
 import type { ComparisonSource } from "./types";
 import { safeHref } from "@/lib/safe-url";
-import { useT, type MessageKey } from "@/i18n";
+import { formatDate, useI18n, type MessageKey } from "@/i18n";
 
 const reliabilityConfig: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; label: string; labelKey: MessageKey }> = {
   official: { icon: Shield, color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20", label: "Official", labelKey: "src.official" },
@@ -53,7 +53,7 @@ export function getParsedSourceMeta(source: ComparisonSource): ParsedSourceMeta 
 }
 
 export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
-  const t = useT();
+  const { t, lang } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
@@ -118,7 +118,7 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
                   )}
                   {source.fetchedAt && Number.isFinite(new Date(source.fetchedAt).getTime()) && (
                     <span className="text-[9px] text-[#fdfbf7]/60 uppercase tracking-widest">
-                      Retrieved {new Date(source.fetchedAt).toLocaleDateString()}
+                      {t("exp.x.retrieved", { date: formatDate(source.fetchedAt, lang) })}
                     </span>
                   )}
                 </div>

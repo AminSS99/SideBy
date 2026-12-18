@@ -161,7 +161,7 @@ export function ScoreDetailDrawer({
           {isInsufficient ? (
             <div className="flex items-center gap-2 rounded-sm border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-300">
               <AlertCircle className="h-3.5 w-3.5" />
-              Insufficient evidence
+              {t("exp.x.evidence.insufficient")}
             </div>
           ) : category.winner !== "tie" && winnerEntity ? (
             <div className="flex items-center gap-2 rounded-sm border border-orange-500/20 bg-orange-500/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-orange-400">

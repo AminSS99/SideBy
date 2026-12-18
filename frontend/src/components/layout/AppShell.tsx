@@ -250,7 +250,7 @@ const AppShell = () => {
                     {brand.productName}
                   </span>
                   <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.24em] text-white/65">
-                    Operated by {brand.companyName}
+                    {t("exp.x.operatedBy", { name: brand.companyName })}
                   </p>
                 </div>
               </Link>

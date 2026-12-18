@@ -60,7 +60,7 @@ export const CategorySection = ({ category, entities, index }: CategorySectionPr
         {isInsufficient ? (
           <div className="cat-header-item flex items-center gap-2 rounded-sm border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-amber-300">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            Insufficient evidence
+            {t("exp.x.evidence.insufficient")}
           </div>
         ) : winnerEntity ? (
           <div className="cat-header-item flex items-center gap-2 rounded-sm border border-orange-500/30 bg-[#1a110a] px-5 py-2 text-sm font-bold uppercase tracking-widest text-orange-500">
@@ -97,10 +97,10 @@ export const CategorySection = ({ category, entities, index }: CategorySectionPr
                     {entity.name}
                   </p>
                   <p className="mt-2 font-serif text-base text-[#fdfbf7]/80">
-                    Insufficient evidence for {category.name}
+                    {t("exp.x.evidence.insufficientFor", { name: category.name })}
                   </p>
                   <p className="mt-2 text-xs leading-relaxed text-[#fdfbf7]/45">
-                    No source-backed claims were extracted for {entity.name} on this criterion. Missing evidence is not counted as a weakness or used to award a category win.
+                    {t("exp.x.evidence.noneBody", { name: entity.name })}
                   </p>
                 </div>
               </div>

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n";
 import { Download, Smartphone } from "@/components/icons";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { IosInstallGuideModal } from "@/components/pwa/IosInstallGuideModal";
@@ -10,6 +11,7 @@ import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
  * - Hides automatically when already running in standalone PWA mode.
  */
 export function InstallAppButton() {
+  const t = useT();
   const {
     canInstall,
     canInstallManual,
@@ -28,7 +30,7 @@ export function InstallAppButton() {
         tint="sideby"
         loading={isPrompting}
         onClick={() => void promptInstall()}
-        aria-label="Install SideBy application"
+        aria-label={t("exp.x.install.button")}
         icon={
           canInstallManual ? (
             <Smartphone className="h-4 w-4" />
@@ -38,7 +40,7 @@ export function InstallAppButton() {
         }
         className="text-xs font-bold uppercase tracking-widest"
       >
-        Install SideBy
+        {t("exp.x.install.button")}
       </LiquidMetalButton>
 
       <IosInstallGuideModal

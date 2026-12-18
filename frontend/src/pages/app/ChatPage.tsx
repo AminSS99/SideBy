@@ -397,7 +397,7 @@ const ChatPage = () => {
               value={selectedModelId}
               onChange={(e) => setSelectedModelId(e.target.value)}
               disabled={isLoading || isStreaming}
-              aria-label="AI Model"
+              aria-label={t("exp.x.aiModel")}
               className="min-h-10 max-w-full rounded-sm border border-[#2a2a2a] bg-[#0c0b0a] px-3 py-1.5 text-xs text-[#fdfbf7] focus:border-orange-500 focus:outline-none sm:w-56"
             >
               {modelOptions.map((opt) => (

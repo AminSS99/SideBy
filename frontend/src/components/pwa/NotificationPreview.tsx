@@ -2,6 +2,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { DURATION, EASE, runGsapMotion } from "@/lib/motion";
+import { useT } from "@/i18n";
 
 interface PreviewCard {
   title: string;
@@ -9,10 +10,10 @@ interface PreviewCard {
   when: string;
 }
 
-const DEFAULT_CARDS: PreviewCard[] = [
-  { title: "Research complete", body: "Your comparison “React vs Vue for a SaaS dashboard” is ready to review.", when: "now" },
-  { title: "Next up: Notion vs Obsidian", body: "Based on what you’ve been researching — worth a side-by-side.", when: "2h ago" },
-  { title: "Your comparison is waiting", body: "“Postgres vs MySQL” finished earlier. Open it to see the verdict.", when: "yesterday" },
+const defaultCards = (t: ReturnType<typeof useT>): PreviewCard[] => [
+  { title: t("exp.x.preview.doneTitle"), body: t("exp.x.preview.doneBody"), when: t("exp.x.preview.now") },
+  { title: t("exp.x.preview.nextTitle"), body: t("exp.x.preview.nextBody"), when: t("exp.x.preview.hours") },
+  { title: t("exp.x.preview.waitTitle"), body: t("exp.x.preview.waitBody"), when: t("exp.x.preview.yesterday") },
 ];
 
 /**
@@ -21,7 +22,9 @@ const DEFAULT_CARDS: PreviewCard[] = [
  * reminder. Cards rise in one by one, hold, then drift out and loop. With
  * reduced motion the cards simply sit stacked and static.
  */
-export function NotificationPreview({ cards = DEFAULT_CARDS }: { cards?: PreviewCard[] }) {
+export function NotificationPreview({ cards: provided }: { cards?: PreviewCard[] }) {
+  const t = useT();
+  const cards = provided ?? defaultCards(t);
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -63,7 +66,7 @@ export function NotificationPreview({ cards = DEFAULT_CARDS }: { cards?: Preview
     <div
       ref={root}
       role="img"
-      aria-label="Preview of SideBy notifications on a phone lock screen"
+      aria-label={t("exp.x.preview.label")}
       className="relative mx-auto w-full max-w-[19rem] overflow-hidden rounded-[2rem] border border-[#2a2a2a] bg-gradient-to-b from-[#1a1a19] via-[#0f0f0e] to-black px-3 pb-4 pt-5 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.9)]"
     >
       <div
@@ -72,7 +75,7 @@ export function NotificationPreview({ cards = DEFAULT_CARDS }: { cards?: Preview
         className="pointer-events-none absolute -top-16 left-1/2 h-40 w-40 -translate-x-1/2 rounded-full bg-yellow-400/25 blur-3xl"
       />
       <div data-preview-clock className="relative mb-4 text-center">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#fdfbf7]/45">Lock screen</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#fdfbf7]/45">{t("exp.x.preview.lock")}</p>
         <p className="mt-0.5 font-serif text-4xl text-[#fdfbf7]">9:41</p>
       </div>
       <ul className="relative space-y-2">

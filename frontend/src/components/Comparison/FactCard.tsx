@@ -129,8 +129,8 @@ export const FactCard = ({ fact, entity, index, className = "" }: FactCardProps)
           <button
             type="button"
             onClick={() => void handleCopy()}
-            title="Copy Fact"
-            aria-label={`Copy ${fact.label} fact for ${entity.name}`}
+            title={t("exp.x.copyFact")}
+            aria-label={t("exp.x.copyFactFor", { label: fact.label, name: entity.name })}
             className="p-1.5 rounded-sm bg-[#1a1a1a] border border-[#333] text-[#fdfbf7]/50 opacity-70 group-hover:opacity-100 transition-opacity hover:text-[#fdfbf7] shrink-0"
           >
             {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
