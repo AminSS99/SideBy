@@ -3,6 +3,7 @@ import { BorderBeam } from "@/components/ui/border-beam";
 import { Fragment, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { buildPricingSchema, PRICING_FAQ_COUNT, PRICING_TIERS } from "@/lib/marketing-schema";
 import {
   ArrowRight,
   Check,
@@ -23,79 +24,21 @@ import { ParticleButton } from "@/components/kokonutui/particle-button";
 import { ShimmerText } from "@/components/kokonutui/shimmer-text";
 import { useT, type MessageKey } from "@/i18n";
 
-type TierDef = {
-  id: "flow" | "pulse" | "core" | "orbit";
-  price: string;
-  suffix?: boolean;
-  featured?: boolean;
-  featureCount: number;
-  hasTerms: boolean;
-  href: string;
-  external: boolean;
-  icon: typeof Zap;
-};
-
-const TIERS: readonly TierDef[] = [
-  { id: "flow", price: "free", featureCount: 5, hasTerms: false, href: "/auth/sign-up", external: false, icon: Zap },
-  { id: "pulse", price: "$9", suffix: true, featured: true, featureCount: 6, hasTerms: true, href: brand.billingUrl, external: true, icon: Sparkles },
-  { id: "core", price: "$19", suffix: true, featureCount: 7, hasTerms: true, href: brand.billingUrl, external: true, icon: ShieldCheck },
-  { id: "orbit", price: "$39", suffix: true, featureCount: 7, hasTerms: true, href: "/contact", external: false, icon: Orbit },
-];
-
-const FAQ_COUNT = 5;
+const TIER_ICONS = { flow: Zap, pulse: Sparkles, core: ShieldCheck, orbit: Orbit };
+const TIERS = PRICING_TIERS.map((tier) => ({ ...tier, icon: TIER_ICONS[tier.id] }));
 
 const Pricing = () => {
   const t = useT();
   usePageTitle(t("pricing.pageTitle"));
   const key = (tier: string, suffix: string) => `pricing.${tier}.${suffix}` as MessageKey;
-  const faqItems = Array.from({ length: FAQ_COUNT }, (_, index) => ({
+  const faqItems = Array.from({ length: PRICING_FAQ_COUNT }, (_, index) => ({
     question: t(`pricing.faq.q${index + 1}` as MessageKey),
     answer: t(`pricing.faq.a${index + 1}` as MessageKey),
     topic: t(`pricing.faq.t${index + 1}` as MessageKey),
   }));
   const pageRef = useRef<HTMLDivElement>(null);
 
-  const pricingSchema = useMemo(
-    () => ({
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "SoftwareApplication",
-          name: `${brand.productName} — SnapSolve Ecosystem`,
-          applicationCategory: "BusinessApplication",
-          operatingSystem: "Web, iOS",
-          url: `${brand.url}/pricing`,
-          offers: TIERS.map((tier) => ({
-            "@type": "Offer",
-            name: tier.id.charAt(0).toUpperCase() + tier.id.slice(1),
-            description: t(key(tier.id, "desc")),
-            price: tier.price === "free" ? "0" : tier.price.replace(/[^0-9.]/g, ""),
-            priceCurrency: "USD",
-            url: tier.external ? tier.href : `${brand.url}${tier.href}`,
-          })),
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: `${brand.url}/` },
-            { "@type": "ListItem", position: 2, name: "Pricing", item: `${brand.url}/pricing` },
-          ],
-        },
-        {
-          "@type": "FAQPage",
-          mainEntity: faqItems.map((item) => ({
-            "@type": "Question",
-            name: item.question,
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: item.answer,
-            },
-          })),
-        },
-      ],
-    }),
-    [faqItems, t],
-  );
+  const pricingSchema = useMemo(() => buildPricingSchema(t), [t]);
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;

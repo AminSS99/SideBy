@@ -1,16 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { canonicalOrigin, publicPageIntros, publicPages } from "../src/lib/public-page-seo.js";
+import { escapeHtml, publicPageContent } from "./public-page-content.js";
 
 const read = (name: string) => readFile(name, "utf8");
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[char]!);
 const { headers, rewrites } = JSON.parse(await read("vercel.json")) as {
   rewrites: { source: string; destination: string }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
@@ -37,7 +30,7 @@ for (const [, loc] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
   }
 }
 
-for (const [path, { heading, answer }] of Object.entries(publicPageIntros)) {
+for (const [path, { heading, answer, jsonLd }] of Object.entries(publicPageContent)) {
   const routed = rewrites.slice(0, shellIndex).some(({ source, destination }) => {
     if (!destination.startsWith("/public-pages/")) return false;
     const match = new RegExp(`^${source.replace(":page", "").replace(":category", "([^/]+)")}$`).exec(path);
@@ -55,7 +48,14 @@ for (const [path, { heading, answer }] of Object.entries(publicPageIntros)) {
   assert.ok(html.includes(`<h1>${escapeHtml(heading)}</h1>`), `${path}: missing heading`);
   assert.ok(html.includes(`<p>${escapeHtml(answer)}</p>`), `${path}: missing answer`);
   assert.doesNotMatch(html, /name="robots"[^>]*noindex/);
+  if (jsonLd) assert.ok(html.includes(`id="${jsonLd.id}"`), `${path}: missing structured data`);
 }
+
+const compare = rewrites.find(({ destination }) => destination.startsWith("/api/seo/page?"));
+assert.ok(compare && !("has" in compare), "public comparisons must be server-rendered for every visitor");
+
+const home = await read("dist/index.html");
+assert.doesNotMatch(home, /clip:rect/, "homepage text must stay visible");
 
 const shell = await read("dist/spa-shell.html");
 assert.doesNotMatch(shell, /rel="canonical"/);

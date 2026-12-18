@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -16,6 +16,8 @@ import {
 } from "@/components/icons";
 import { MarketingFooter } from "@/components/brand/MarketingFooter";
 import { MarketingNav } from "@/components/brand/MarketingNav";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { buildAboutSchema } from "@/lib/marketing-schema";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useT } from "@/i18n";
 import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
@@ -167,6 +169,7 @@ const ResearchLoopDemo = () => {
 const About = () => {
   const t = useT();
   usePageTitle(t("mkt.about.pageTitle"));
+  const aboutSchema = useMemo(() => buildAboutSchema(t), [t]);
   const pageRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -186,6 +189,7 @@ const About = () => {
   return (
     <div ref={pageRef} className="min-h-screen overflow-hidden bg-[#060504] text-[#fdfbf7] selection:bg-orange-500/30">
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_15%_5%,rgba(250,204,21,0.16),transparent_34%),radial-gradient(circle_at_90%_45%,rgba(56,189,248,0.08),transparent_30%),linear-gradient(rgba(255,255,255,0.022)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.022)_1px,transparent_1px)] bg-[size:auto,auto,52px_52px,52px_52px]" />
+      <JsonLd id="jsonld-about" data={aboutSchema} />
       <MarketingNav />
 
       <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-24 pt-10 sm:px-6 sm:pt-16 lg:px-8">

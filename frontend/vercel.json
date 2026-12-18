@@ -2,6 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "pnpm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/**/*.ts": { "includeFiles": "dist/spa-shell.html" }
+  },
   "crons": [
     {
       "path": "/api/jobs/drain",
@@ -227,13 +230,6 @@
     },
     {
       "source": "/((?:compare|collections)/.*)",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(Googlebot|bingbot|Applebot|DuckDuckBot|YandexBot|Slurp|OAI-SearchBot|ChatGPT-User|GPTBot|ClaudeBot|anthropic-ai|PerplexityBot|Google-Extended|Bytespider|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot).*"
-        }
-      ],
       "destination": "/api/seo/page?pagePath=/$1"
     },
     {

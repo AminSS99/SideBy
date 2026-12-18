@@ -23,6 +23,7 @@ import { serializeJsonLd } from "../../../src/lib/jsonld.js";
 import { assessPublishEligibility } from "../../_lib/public-eligibility.js";
 import { loadPublishEvidence } from "../../_lib/sideby.js";
 import { logger } from "../../_lib/log.js";
+import { loadSpaShell, renderIntoShell, type ShellPage } from "../../_lib/spa-shell.js";
 
 const BASE_URL = "https://sideby.ink";
 
@@ -159,6 +160,47 @@ function renderHtmlPage(options: {
 </html>`;
 }
 
+/** Comparisons and collections are read by people too, so they boot the app. */
+async function sendAppPage(response: VercelResponse, status: number, page: ShellPage) {
+  const origin =
+    process.env.VERCEL_ENV !== "production" && process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : BASE_URL;
+  const shell = await loadSpaShell(origin);
+  if (shell) return response.status(status).send(renderIntoShell(shell, page));
+  logger.warn("SPA shell unavailable for SEO page", { status });
+  return response.status(status).send(
+    renderHtmlPage({
+      title: page.title,
+      description: page.description,
+      canonicalUrl: page.canonicalUrl ?? `${BASE_URL}/explore`,
+      ogType: page.ogType,
+      robots: page.robots,
+      jsonLd: page.jsonLd?.data,
+      bodyHtml: page.bodyHtml ?? `<p><a href="${BASE_URL}/explore">Explore comparison categories</a>.</p>`,
+    }),
+  );
+}
+
+/** Missing or not publicly eligible: no public text, but owners still get the app. */
+function sendUnlisted(response: VercelResponse, path: string, title: string) {
+  return sendAppPage(response, 404, {
+    title,
+    description: "Explore public comparisons on SideBy.",
+    robots: "noindex,nofollow",
+    noindexPath: path,
+  });
+}
+
+/** A database outage must not publish another page's text under this URL. */
+function sendTemporaryFailure(response: VercelResponse) {
+  response.setHeader("Retry-After", "120");
+  return sendAppPage(response, 503, {
+    title: "SideBy",
+    description: "Source-backed comparisons on SideBy.",
+  });
+}
+
 export default async function handler(request: VercelRequest, response: VercelResponse) {
   if (request.method !== "GET") {
     response.setHeader("Allow", "GET");
@@ -270,15 +312,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
       const row = publicRows[0];
       if (!row || !row.result) {
-        return response.status(404).send(
-          renderHtmlPage({
-            title: "Comparison Not Found | SideBy",
-            description: "Explore public comparisons on SideBy.",
-            canonicalUrl: `${BASE_URL}/explore`,
-            robots: "noindex,nofollow",
-            bodyHtml: `<h1>Comparison not found</h1><p><a href="${BASE_URL}/explore">Explore comparison categories</a>.</p>`,
-          }),
-        );
+        return sendUnlisted(response, cleanPath, "Comparison Not Found | SideBy");
       }
 
       const rawResult = row.result as Record<string, unknown>;
@@ -287,15 +321,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         await loadPublishEvidence(db, row.id),
       );
       if (!eligibility.eligible) {
-        return response.status(404).send(
-          renderHtmlPage({
-            title: "Comparison Not Found | SideBy",
-            description: "Explore public comparisons on SideBy.",
-            canonicalUrl: `${BASE_URL}/explore`,
-            robots: "noindex,nofollow",
-            bodyHtml: `<h1>Comparison not publicly indexed</h1><p><a href="${BASE_URL}/explore">Explore comparison categories</a>.</p>`,
-          }),
-        );
+        return sendUnlisted(response, cleanPath, "Comparison Not Found | SideBy");
       }
 
       const projected = projectPublicResult({
@@ -304,15 +330,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         query: row.query,
       });
       if (!projected) {
-        return response.status(404).send(
-          renderHtmlPage({
-            title: "Comparison Not Found | SideBy",
-            description: "Explore public comparisons on SideBy.",
-            canonicalUrl: `${BASE_URL}/explore`,
-            robots: "noindex,nofollow",
-            bodyHtml: `<h1>Comparison not available</h1>`,
-          }),
-        );
+        return sendUnlisted(response, cleanPath, "Comparison Not Found | SideBy");
       }
 
       const taxonomy =
@@ -367,6 +385,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
       const bodyHtml = [
         `<h1>${escapeHtml(projected.entities.a.name)} vs ${escapeHtml(projected.entities.b.name)}</h1>`,
+        rawResult.provenance === "illustrative" ? "<p><strong>Illustrative sample comparison.</strong></p>" : "",
         `<p>Category: ${escapeHtml(taxonomy.label)}</p>`,
         projected.verdict.bestOverall
           ? `<p><strong>Overall pick:</strong> ${escapeHtml(projected.verdict.bestOverall)}</p>`
@@ -382,21 +401,20 @@ export default async function handler(request: VercelRequest, response: VercelRe
       ].join("");
 
       response.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
-      return response.status(200).send(
-        renderHtmlPage({
-          title,
-          description,
-          canonicalUrl,
-          ogType: "article",
-          jsonLd,
-          bodyHtml,
-        }),
-      );
+      return sendAppPage(response, 200, {
+        title,
+        description,
+        canonicalUrl,
+        ogType: "article",
+        jsonLd: { id: "jsonld-comparison", data: jsonLd },
+        bodyHtml,
+      });
     } catch (error) {
       logger.warn("SEO page renderer fallback on /compare", {
         slug,
         error: error instanceof Error ? error.message : String(error),
       });
+      return sendTemporaryFailure(response);
     }
   }
 
@@ -418,15 +436,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
       const col = cols[0];
       if (!col) {
-        return response.status(404).send(
-          renderHtmlPage({
-            title: "Collection Not Found | SideBy",
-            description: "Explore public comparisons on SideBy.",
-            canonicalUrl: `${BASE_URL}/explore`,
-            robots: "noindex,nofollow",
-            bodyHtml: "<h1>Collection not found</h1>",
-          }),
-        );
+        return sendUnlisted(response, cleanPath, "Collection Not Found | SideBy");
       }
 
       const linkedItems = await db
@@ -470,20 +480,19 @@ export default async function handler(request: VercelRequest, response: VercelRe
       ].join("");
 
       response.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
-      return response.status(200).send(
-        renderHtmlPage({
-          title: `${col.name} | SideBy`,
-          description,
-          canonicalUrl,
-          jsonLd,
-          bodyHtml,
-        }),
-      );
+      return sendAppPage(response, 200, {
+        title: `${col.name} | SideBy`,
+        description,
+        canonicalUrl,
+        jsonLd: { id: "jsonld-collection", data: jsonLd },
+        bodyHtml,
+      });
     } catch (error) {
       logger.warn("SEO page renderer fallback on /collections", {
         shareSlug,
         error: error instanceof Error ? error.message : String(error),
       });
+      return sendTemporaryFailure(response);
     }
   }
 

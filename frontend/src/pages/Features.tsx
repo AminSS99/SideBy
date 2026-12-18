@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import InkOrbitFeatures from "@/components/ui/ink-orbit-features";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { buildFeaturesSchema } from "@/lib/marketing-schema";
 import { brand } from "@/config/brand";
 import { Link } from "react-router-dom";
 import {
@@ -46,40 +47,7 @@ const Features = () => {
   usePageTitle(t("mkt.features.pageTitle"));
   const pageRef = useRef<HTMLDivElement>(null);
 
-  const featuresSchema = useMemo(
-    () => ({
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "WebPage",
-          "@id": `${brand.url}/features`,
-          url: `${brand.url}/features`,
-          name: t("mkt.features.pageTitle"),
-          description: t("mkt.features.body"),
-          isPartOf: { "@id": `${brand.url}/#website` },
-        },
-        {
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Home", item: `${brand.url}/` },
-            { "@type": "ListItem", position: 2, name: "Features", item: `${brand.url}/features` },
-          ],
-        },
-        {
-          "@type": "ItemList",
-          name: t("mkt.features.sectionTitle"),
-          numberOfItems: FEATURES.length,
-          itemListElement: FEATURES.map((feature, idx) => ({
-            "@type": "ListItem",
-            position: idx + 1,
-            name: t(feature.title),
-            description: t(feature.description),
-          })),
-        },
-      ],
-    }),
-    [t],
-  );
+  const featuresSchema = useMemo(() => buildFeaturesSchema(t), [t]);
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
