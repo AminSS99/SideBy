@@ -32,6 +32,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { GlowCard } from "@/components/GlowCard";
 import { DiscoveryCard } from "@/components/discoveries/DiscoveryCard";
 import { ComparisonComposer } from "@/components/ComparisonComposer";
+import type { ResearchDepth } from "@/lib/research";
 import { MultiOptionBracketComposer, type BracketRun } from "@/components/MultiOptionBracketComposer";
 import {
   CROSS_DEVICE_SYNC_EVENT,
@@ -429,7 +430,7 @@ const ComparisonsPage = () => {
     }
   };
 
-  const startComparison = async (clean: string) => {
+  const startComparison = async (clean: string, options?: { depth: ResearchDepth }) => {
     try {
       setIsCreating(true);
       const res = await apiFetch(buildApiUrl("/api/comparisons"), {
@@ -439,6 +440,7 @@ const ComparisonsPage = () => {
           query: clean,
           workspaceId: activeWorkspace?.id,
           projectId: activeProject?.id,
+          depth: options?.depth,
         }),
       });
       const contentType = res.headers.get("content-type");
@@ -486,6 +488,12 @@ const ComparisonsPage = () => {
           description: creationError instanceof Error ? creationError.message : t("cmp.toast.tryAgain"),
         });
       }
+      // The composer keeps the entry and offers a retry beside this reason.
+      return {
+        error: creationError instanceof Error
+          ? localizeServerMessage(t, creationError.message) || creationError.message
+          : t("cmp.toast.tryAgain"),
+      };
     } finally {
       setIsCreating(false);
     }
@@ -578,7 +586,8 @@ const ComparisonsPage = () => {
           <h1 className="mt-2 font-serif text-3xl tracking-tight text-[#fffaf1] sm:text-4xl">
             {t("cmp.title")}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-[#fdfbf7]/60">
+          {/* On phones the composer comes first; this explanation can wait. */}
+          <p className="mt-3 hidden max-w-2xl text-sm leading-6 text-[#fdfbf7]/60 sm:block">
             {t("cmp.lede")}
           </p>
         </div>
@@ -589,6 +598,10 @@ const ComparisonsPage = () => {
             initialQuery={composerQuery}
             onStart={startComparison}
             isCreating={isCreating}
+            recent={items}
+            onOpenExisting={(id) => navigate(`/app/comparisons/${id}`)}
+            onStartMany={startMultiOptionBracket}
+            showDepth
             className="w-full"
           />
         </div>

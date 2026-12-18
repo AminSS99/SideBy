@@ -1,9 +1,8 @@
 import { Sparkles } from "@/components/icons";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   ArrowLeftRight,
   ArrowRight,
-  CheckCircle2,
   Link2,
   Loader2,
   Plus,
@@ -23,26 +22,37 @@ import { LiquidMetalButton } from "@/components/ui/liquid-metal-button";
 import { pwaUpdates } from "@/lib/pwa/register";
 import { useDraftScope } from "@/hooks/useDraftScope";
 import { KeyboardSpacer } from "@/components/KeyboardSpacer";
-import { useI18n, type MessageKey, type TFunction } from "@/i18n";
+import { useI18n, formatDate, type MessageKey, type TFunction } from "@/i18n";
+import { EntityCombobox } from "@/components/composer/EntityCombobox";
+import { DepthSelector, ExampleIdeas, PriorityChips, RecentPairs, findPrevious, type PreviousComparison } from "@/components/composer/ComposerExtras";
+import { suggestCorrection } from "@/lib/entities/catalog";
+import { parseRequest } from "@/lib/entities/naturalQuery";
+import { toResearchDepth, type ResearchDepth } from "@/lib/research";
 
 interface ComparisonComposerProps {
-  onStart: (query: string) => void | Promise<void>;
+  /** Resolve with `{ error }` to show the failure next to a retry button. */
+  onStart: (query: string, options?: { depth: ResearchDepth }) => void | Promise<void | { error?: string }>;
   isCreating?: boolean;
   initialQuery?: string;
   className?: string;
+  /** Earlier comparisons, for recents, names and "already researched". */
+  recent?: PreviousComparison[];
+  onOpenExisting?: (id: string) => void;
+  /** Compares three or four options pairwise. */
+  onStartMany?: (options: string[], context: string) => void | Promise<unknown>;
+  /** Offer deep research (needs a signed-in account). */
+  showDepth?: boolean;
 }
 
-// Everyday breadth: tech, sports, food, media, places, and websites.
-const SUGGESTIONS = [
-  "iPhone 16 vs Google Pixel 9 for photography",
-  "Real Madrid vs Barcelona",
-  "Oatmeal vs eggs for breakfast",
-  "React vs Vue for SaaS products",
-  "Dune vs Foundation",
-  "Portugal vs Spain for remote work",
-  "Golden Retriever vs Labrador for families",
-  "notion.so vs coda.io",
-];
+const DEPTH_KEY = "sideby.research.depth";
+
+function readDepth(): ResearchDepth {
+  try {
+    return toResearchDepth(window.localStorage.getItem(DEPTH_KEY));
+  } catch {
+    return "standard";
+  }
+}
 
 // `context` is sent to the research engine, so it stays English; only the chip label is translated.
 const COMPARISON_TEMPLATES: { label: MessageKey; context: string }[] = [
@@ -205,6 +215,10 @@ export function ComparisonComposer({
   isCreating = false,
   initialQuery = "",
   className = "",
+  recent = [],
+  onOpenExisting,
+  onStartMany,
+  showDepth = false,
 }: ComparisonComposerProps) {
   const { t, lang } = useI18n();
   const {
@@ -319,6 +333,94 @@ export function ComparisonComposer({
     }
   }, [isDraftScopeReady, draftScope, setEntityA, setEntityB, setContext, t]);
 
+  const [depth, setDepthState] = useState<ResearchDepth>(readDepth);
+  const setDepth = (next: ResearchDepth) => {
+    setDepthState(next);
+    try {
+      window.localStorage.setItem(DEPTH_KEY, next);
+    } catch {
+      // Storage blocked: the choice just isn't remembered.
+    }
+  };
+  const [startError, setStartError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const firstInputRef = useRef<HTMLInputElement>(null);
+  const secondInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine !== false);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  // A failure belongs to the entry that caused it.
+  useEffect(() => setStartError(null), [serializedQuery]);
+
+  const recentNames = useMemo(
+    () => [...new Set(recent.flatMap((item) => [item.entityA, item.entityB]).filter((name): name is string => Boolean(name)))],
+    [recent],
+  );
+  const previous = useMemo(() => findPrevious(recent, entityA, entityB), [recent, entityA, entityB]);
+  const parsedRequest = useMemo(() => (entityB.trim() ? null : parseRequest(entityA)), [entityA, entityB]);
+  const corrections = [
+    { value: entityA, apply: setEntityA },
+    { value: entityB, apply: setEntityB },
+  ].flatMap(({ value, apply }) => {
+    const match = parsedRequest ? null : suggestCorrection(value);
+    return match ? [{ name: match.name, apply }] : [];
+  });
+  const hasBoth = Boolean(entityA.trim() && entityB.trim());
+
+  const applyParsedRequest = () => {
+    if (!parsedRequest) return;
+    const [first, second] = parsedRequest.options;
+    setEntityA(first);
+    setEntityB(second);
+    if (parsedRequest.context) {
+      setContext(parsedRequest.context);
+      setShowContextInput(true);
+    }
+    secondInputRef.current?.focus();
+  };
+
+  const clearAll = () => {
+    setEntityA("");
+    setEntityB("");
+    setContext("");
+    setPriorities("");
+    setNonNegotiables("");
+    setShowContextInput(false);
+    firstInputRef.current?.focus();
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target?.closest("input, textarea, select, [contenteditable='true']");
+      if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        firstInputRef.current?.focus();
+        return;
+      }
+      if (!formRef.current?.contains(target)) return;
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        formRef.current.requestSubmit();
+      } else if (event.altKey && event.code === "KeyS") {
+        event.preventDefault();
+        swapRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+  const swapRef = useRef<() => void>(() => undefined);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -326,6 +428,7 @@ export function ComparisonComposer({
       isBlocked ||
       isValidating ||
       isCreating ||
+      !isOnline ||
       localSubmitting ||
       isSubmittingRef.current
     ) {
@@ -344,7 +447,9 @@ export function ComparisonComposer({
       const finalQuery = constraints
         ? `${serializedQuery}${serializedQuery.includes(" for ") ? "; " : " for "}${constraints}`
         : serializedQuery;
-      await onStart(finalQuery);
+      setStartError(null);
+      const outcome = await onStart(finalQuery, { depth: showDepth ? depth : "standard" });
+      if (outcome && outcome.error) setStartError(outcome.error);
     } finally {
       // Coalesce rapid double taps before releasing the lock
       setTimeout(() => {
@@ -368,20 +473,25 @@ export function ComparisonComposer({
     setEntityB(previousEntityA);
   };
 
+  swapRef.current = swapEntities;
+
   const canSubmit =
     serializedQuery.trim().length > 0 &&
     !isBlocked &&
     !isValidating &&
     entityA.trim().length > 0 &&
     entityB.trim().length > 0 &&
+    isOnline &&
     !isCreating &&
     !localSubmitting;
 
   return (
-    <div className={cn("relative w-full max-w-3xl overflow-hidden rounded-[1.75rem] border border-white/[0.12] bg-[#0d0b0a]/92 p-4 shadow-[0_30px_100px_rgba(0,0,0,.55),0_0_80px_rgba(250,204,21,.08)] backdrop-blur-2xl sm:p-6", className)}>
+    <div className={cn("relative w-full min-w-0 max-w-3xl rounded-[1.75rem] border border-white/[0.12] bg-[#0d0b0a]/92 p-4 shadow-[0_30px_100px_rgba(0,0,0,.55),0_0_80px_rgba(250,204,21,.08)] backdrop-blur-2xl sm:p-6", className)}>
       <SvgBorderBeam size={150} duration={12} colorFrom="#facc15" colorTo="#f59e0b" />
-      <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-orange-500/[0.12] blur-[90px]" />
-{/* single warm accent only */}
+      {/* single warm accent only */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-orange-500/[0.12] blur-[90px]" />
+      </div>
       <div className="relative mb-5 flex items-center justify-between gap-4 px-1">
         <div className="min-w-0 text-left">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">{t("composer.title")}</p>
@@ -392,36 +502,30 @@ export function ComparisonComposer({
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="relative space-y-4">
+      <form ref={formRef} onSubmit={handleSubmit} className="relative space-y-4">
+        <RecentPairs
+          items={recent}
+          onPick={(a, b) => {
+            setEntityA(a);
+            setEntityB(b);
+          }}
+        />
+
         {/* Entity Inputs Row: on mobile, two full-width balanced inputs with a centered swap divider; on desktop, 3 columns */}
         <div className="space-y-3 sm:space-y-0 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-x-2">
-          <div className="relative w-full">
-            <label htmlFor="hero-comparison-input" className="mb-2 block px-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white/65">
-              {t("composer.first")}
-            </label>
-            <div className="relative">
-              <Input
-                id="hero-comparison-input"
-                aria-label={t("composer.firstAria")}
-                type="text"
-                value={entityA}
-                onChange={(e) => setEntityA(e.target.value)}
-                placeholder={t("composer.firstPlaceholder")}
-                autoComplete="off"
-                className="h-14 rounded-xl border-white/[0.09] bg-black/50 pl-4 pr-11 text-base font-medium text-white shadow-inner placeholder:text-white/25 focus-visible:border-orange-400/40 focus-visible:ring-orange-500/25"
-              />
-              {entityA.trim().length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setEntityA("")}
-                  aria-label={t("composer.clearFirst")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-lg text-white/40 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+          <EntityCombobox
+            ref={firstInputRef}
+            id="hero-comparison-input"
+            label={t("composer.first")}
+            ariaLabel={t("composer.firstAria")}
+            clearLabel={t("composer.clearFirst")}
+            placeholder={t("composer.firstPlaceholder")}
+            value={entityA}
+            onChange={setEntityA}
+            other={entityB}
+            recentNames={recentNames}
+            enterKeyHint="next"
+          />
 
           {/* Mobile centered swap divider */}
           <div className="relative -my-1 flex items-center justify-center sm:hidden">
@@ -466,34 +570,68 @@ export function ComparisonComposer({
             </motion.span>
           </motion.button>
 
-          <div className="relative w-full">
-            <label htmlFor="hero-comparison-input-b" className="mb-2 block px-1 text-[9px] font-bold uppercase tracking-[0.18em] text-white/65">
-              {t("composer.second")}
-            </label>
-            <div className="relative">
-              <Input
-                id="hero-comparison-input-b"
-                type="text"
-                aria-label={t("composer.secondAria")}
-                value={entityB}
-                onChange={(e) => setEntityB(e.target.value)}
-                placeholder={t("composer.secondPlaceholder")}
-                autoComplete="off"
-                className="h-14 rounded-xl border-white/[0.09] bg-black/50 pl-4 pr-11 text-base font-medium text-white shadow-inner placeholder:text-white/25 focus-visible:border-orange-400/40 focus-visible:ring-orange-500/25"
-              />
-              {entityB.trim().length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setEntityB("")}
-                  aria-label={t("composer.clearSecond")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-lg text-white/40 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                >
-                  <X className="h-3.5 w-3.5" />
+          <EntityCombobox
+            ref={secondInputRef}
+            id="hero-comparison-input-b"
+            label={t("composer.second")}
+            ariaLabel={t("composer.secondAria")}
+            clearLabel={t("composer.clearSecond")}
+            placeholder={t("composer.secondPlaceholder")}
+            value={entityB}
+            onChange={setEntityB}
+            other={entityA}
+            recentNames={recentNames}
+            enterKeyHint="go"
+          />
+        </div>
+
+        {parsedRequest && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-sky-400/20 bg-sky-400/[0.05] p-3.5 animate-in fade-in slide-in-from-top-1 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 text-left">
+              <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-sky-300">{t("exp.split.title")}</p>
+              <p className="mt-1 truncate text-sm font-medium text-white">{parsedRequest.options.join("  ·  ")}</p>
+              {parsedRequest.context && <p className="truncate text-xs text-white/55">{t("exp.split.context", { context: parsedRequest.context })}</p>}
+              {parsedRequest.options.length > 2 && onStartMany && (
+                <p className="mt-1 text-[11px] text-white/45">{t("exp.split.bracketNote", { count: (parsedRequest.options.length * (parsedRequest.options.length - 1)) / 2 })}</p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button type="button" onClick={applyParsedRequest} className="min-h-10 rounded-xl border border-sky-300/30 px-3.5 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-400/10">
+                {t("exp.split.apply")}
+              </button>
+              {parsedRequest.options.length > 2 && onStartMany && (
+                <button type="button" disabled={isCreating || !isOnline} onClick={() => void onStartMany(parsedRequest.options, parsedRequest.context)} className="min-h-10 rounded-xl bg-sky-300 px-3.5 text-xs font-semibold text-black transition-opacity disabled:opacity-40">
+                  {t("exp.split.bracket", { count: parsedRequest.options.length })}
                 </button>
               )}
             </div>
           </div>
-        </div>
+        )}
+
+        {corrections.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {corrections.map((correction) => (
+              <button key={correction.name} type="button" onClick={() => correction.apply(correction.name)} className="min-h-9 rounded-full border border-amber-300/25 bg-amber-400/[0.07] px-3 text-xs font-medium text-amber-200 animate-in fade-in zoom-in-95">
+                {t("exp.didYouMean", { name: correction.name })}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {previous && onOpenExisting && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3.5 py-2.5 text-left animate-in fade-in">
+            <p className="text-xs text-emerald-100/85">{t("exp.existing", { date: formatDate(previous.updatedAt, lang) })}</p>
+            <button type="button" onClick={() => onOpenExisting(previous.id)} className="min-h-9 shrink-0 rounded-lg border border-emerald-300/30 px-3 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-400/10">
+              {t("exp.existing.open")}
+            </button>
+          </div>
+        )}
+
+        {hasBoth && !isBlocked && (
+          <div className="animate-in fade-in slide-in-from-top-1">
+            <PriorityChips category={queryIntent.category} value={priorities} onChange={setPriorities} />
+          </div>
+        )}
 
         {/* Toggleable Context Field */}
         {showContextInput ? (
@@ -623,6 +761,42 @@ export function ComparisonComposer({
           </div>
         )}
 
+        {showDepth && hasBoth && !isBlocked && <DepthSelector value={depth} onChange={setDepth} />}
+
+        {hasBoth && !isBlocked && (
+          <div className="flex items-start justify-between gap-3 px-1 text-left">
+            <p className="min-w-0 text-xs leading-5 text-white/55">
+              <span className="text-white/35">{t("exp.preview")}</span>{" "}
+              <strong className="font-semibold text-white">{entityA.trim()}</strong> {t("exp.preview.versus")}{" "}
+              <strong className="font-semibold text-white">{entityB.trim()}</strong>
+              {[context.trim(), priorities.trim()].filter(Boolean).length > 0 && (
+                <> {t("exp.preview.for")} {[context.trim(), priorities.trim()].filter(Boolean).join(" · ")}</>
+              )}
+            </p>
+            <button type="button" onClick={clearAll} className="min-h-8 shrink-0 text-[11px] font-semibold text-white/45 underline-offset-4 hover:text-white hover:underline">
+              {t("exp.clearAll")}
+            </button>
+          </div>
+        )}
+
+        {!isOnline && (
+          <p role="status" className="rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3.5 py-2.5 text-left text-xs text-amber-100">
+            {t("exp.offline")}
+          </p>
+        )}
+
+        {startError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-400/25 bg-red-500/[0.07] px-3.5 py-2.5 text-left">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-red-200">{t("exp.startFailed")}</p>
+              <p className="mt-0.5 text-xs text-red-100/70">{startError}</p>
+            </div>
+            <button type="submit" disabled={!canSubmit} className="min-h-10 shrink-0 rounded-lg border border-red-300/30 px-3 text-xs font-semibold text-red-100 disabled:opacity-40">
+              {t("exp.retry")}
+            </button>
+          </div>
+        )}
+
         {/* Submit Action Button */}
         <div className="pt-1">
           <LiquidMetalButton
@@ -651,26 +825,9 @@ export function ComparisonComposer({
       {/* Keyboard spacer: keeps the submit action reachable with the OS keyboard open */}
       <KeyboardSpacer />
 
-      {/* Suggested chips list */}
-      <div className="relative mt-5 border-t border-white/[0.07] pt-4">
-        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-[#fdfbf7]/60 mb-3 text-left">
-          {t("composer.examples")}
-        </p>
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar sm:flex-wrap">
-          {SUGGESTIONS.map((suggestion) => (
-            <motion.button
-              key={suggestion}
-              type="button"
-              whileHover={{ scale: 1.03, y: -1 }}
-              whileTap={{ scale: 0.95 }}
-              transition={{ type: "spring", stiffness: 450, damping: 25 }}
-              onClick={() => handleSuggestionClick(suggestion)}
-              className="min-h-10 shrink-0 rounded-full border border-white/[0.08] bg-black/30 px-3.5 py-1.5 text-xs font-medium text-white/80 transition-colors hover:border-orange-500/30 hover:bg-orange-500/5 hover:text-orange-300"
-            >
-              {suggestion}
-            </motion.button>
-          ))}
-        </div>
+      <div className="relative mt-5 border-t border-white/[0.07] pt-4 text-left">
+        <ExampleIdeas onPick={handleSuggestionClick} />
+        <p className="mt-3 hidden text-[10px] text-white/30 [@media(hover:hover)]:block">{t("exp.shortcuts")}</p>
       </div>
     </div>
   );

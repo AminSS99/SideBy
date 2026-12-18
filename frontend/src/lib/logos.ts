@@ -242,6 +242,12 @@ const knownDomains: Record<string, string> = {
   digitalocean: "digitalocean.com",
 };
 
+/** True when `brand` appears in `name` as a whole word or words. */
+function namesBrand(name: string, brand: string): boolean {
+  const words = ` ${name.replace(/[^\p{L}\p{N}.+#-]+/gu, " ").trim()} `;
+  return words.includes(` ${brand} `);
+}
+
 const knownLogosEntries = Object.entries(knownLogos);
 const knownDomainsEntries = Object.entries(knownDomains);
 
@@ -249,9 +255,7 @@ export const getEntityLogo = (entityName: string): string | null => {
   const key = entityName.toLowerCase().trim();
   if (knownLogos[key]) return knownLogos[key];
 
-  const match = knownLogosEntries.find(([k]) =>
-    key.includes(k) || k.includes(key),
-  );
+  const match = knownLogosEntries.find(([k]) => namesBrand(key, k));
   if (match) return match[1];
 
   return null;
@@ -262,9 +266,7 @@ export const getEntityFavicon = (entityName: string): string | null => {
   const domain = knownDomains[key];
   if (domain) return `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 
-  const match = knownDomainsEntries.find(([k]) =>
-    key.includes(k) || k.includes(key),
-  );
+  const match = knownDomainsEntries.find(([k]) => namesBrand(key, k));
   if (match) return `https://www.google.com/s2/favicons?domain=${match[1]}&sz=64`;
 
   return null;
