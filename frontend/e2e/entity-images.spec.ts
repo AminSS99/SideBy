@@ -142,7 +142,7 @@ test("Russian results translate automatically and mobile feedback labels do not 
   });
   await page.goto(`/app/comparisons/${COMPARISON_ID}?lang=ru`);
   await expect(page.getByText("Итог исследования на русском").first()).toBeVisible();
-  await expect(page.locator('img[src="/snapsolve-mark.png"][alt="SnapSolve"]')).toBeVisible();
+  await expect(page.getByRole("region", { name: "Лицом к лицу" }).locator('img[src="/snapsolve-mark.png"]')).toBeVisible();
   await expect(page.getByTestId("entity-gallery")).toHaveCount(1);
 
   const question = page.getByText("Было ли это сравнение полезным?", { exact: true });

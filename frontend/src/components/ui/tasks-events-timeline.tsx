@@ -440,7 +440,7 @@ export function TasksEventsTimeline({
                 focusRing,
               )}
             >
-              <span className={cn("relative text-[10px] font-medium", active ? "text-black/65" : "text-white/45")}>
+              <span className={cn("relative text-[10px] font-medium", active ? "text-black/65" : "text-white/55")}>
                 {weekdayShort(d)}
               </span>
               <span
@@ -486,7 +486,7 @@ export function TasksEventsTimeline({
               className="absolute bottom-0 left-12 right-2 top-2"
             >
               {placed.length === 0 && (
-                <div className="absolute inset-x-4 top-16 text-center text-xs leading-5 text-white/45">{labels.empty}</div>
+                <div className="absolute inset-x-4 top-16 text-center text-xs leading-5 text-white/55">{labels.empty}</div>
               )}
               {placed.map(({ it, lane, cols }, idx) => {
                 const top = toY(it.start);
@@ -586,7 +586,7 @@ export function TasksEventsTimeline({
                           {it.title}
                         </span>
                         <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tone.bar)} aria-hidden="true" />
-                        <span className="shrink-0 text-[10px] tabular-nums text-white/45">{fmt(it.start)}</span>
+                        <span className="shrink-0 text-[10px] tabular-nums text-white/55">{fmt(it.start)}</span>
                       </button>
                     )}
                   </motion.div>
