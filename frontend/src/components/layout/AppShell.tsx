@@ -180,8 +180,6 @@ const AppShell = () => {
                   </NavLink>
                 ))}
 
-                <ResearchNav expanded />
-
                 <div className="pt-3 mt-2">
                   <button
                     onClick={() => setAdvancedOpen(!advancedOpen)}
@@ -214,6 +212,9 @@ const AppShell = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Last, so research arriving after the first paint never moves the links above. */}
+                <ResearchNav expanded />
               </nav>
 
               <div className="p-4 border-t border-[#2a2a2a]">
@@ -310,11 +311,11 @@ const AppShell = () => {
           {primaryNavItems.map((item) => (
             <SidebarNavLink key={item.to} to={item.to} end={item.end} icon={item.icon} label={t(item.label)} />
           ))}
-          <SidebarResearch />
           <SidebarSection label={t("app.nav.advanced")} />
           {advancedNavItems.map((item) => (
             <SidebarNavLink key={item.to} to={item.to} end={item.end} icon={item.icon} label={t(item.label)} />
           ))}
+          <SidebarResearch />
         </ExpandableSidebar>
 
         <main className="shell-main flex min-w-0 w-full flex-1 flex-col rounded-2xl border border-white/[0.09] bg-[#0b0a09]/80 p-4 sm:p-8 md:p-10 lg:pb-10 shadow-[0_30px_100px_rgba(0,0,0,.35)] backdrop-blur-xl">

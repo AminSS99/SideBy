@@ -24,7 +24,7 @@ import { useDraftScope } from "@/hooks/useDraftScope";
 import { KeyboardSpacer } from "@/components/KeyboardSpacer";
 import { useI18n, formatDate, type MessageKey, type TFunction } from "@/i18n";
 import { EntityCombobox } from "@/components/composer/EntityCombobox";
-import { DepthSelector, ExampleIdeas, PriorityChips, RecentPairs, findPrevious, type PreviousComparison } from "@/components/composer/ComposerExtras";
+import { DepthSelector, ExampleIdeas, PriorityChips, findPrevious, type PreviousComparison } from "@/components/composer/ComposerExtras";
 import { suggestCorrection } from "@/lib/entities/catalog";
 import { parseRequest } from "@/lib/entities/naturalQuery";
 import { toResearchDepth, type ResearchDepth } from "@/lib/research";
@@ -503,14 +503,6 @@ export function ComparisonComposer({
       </div>
 
       <form ref={formRef} onSubmit={handleSubmit} className="relative space-y-4">
-        <RecentPairs
-          items={recent}
-          onPick={(a, b) => {
-            setEntityA(a);
-            setEntityB(b);
-          }}
-        />
-
         {/* Entity Inputs Row: on mobile, two full-width balanced inputs with a centered swap divider; on desktop, 3 columns */}
         <div className="space-y-3 sm:space-y-0 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-x-2">
           <EntityCombobox
@@ -826,7 +818,14 @@ export function ComparisonComposer({
       <KeyboardSpacer />
 
       <div className="relative mt-5 border-t border-white/[0.07] pt-4 text-left">
-        <ExampleIdeas onPick={handleSuggestionClick} />
+        <ExampleIdeas
+          recent={recent}
+          onPick={handleSuggestionClick}
+          onPickPair={(a, b) => {
+            setEntityA(a);
+            setEntityB(b);
+          }}
+        />
         <p className="mt-3 hidden text-[10px] text-white/30 [@media(hover:hover)]:block">{t("exp.shortcuts")}</p>
       </div>
     </div>

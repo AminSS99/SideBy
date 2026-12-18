@@ -42,28 +42,6 @@ const chip = "min-h-10 shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-m
 const chipIdle = "border-white/[0.08] bg-black/30 text-white/75 hover:border-orange-500/30 hover:text-orange-300";
 const chipRow = "-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar sm:flex-wrap";
 
-export function RecentPairs({ items, onPick }: { items: PreviousComparison[]; onPick: (a: string, b: string) => void }) {
-  const { t } = useI18n();
-  const pairs = recentPairs(items);
-  if (pairs.length === 0) return null;
-  return (
-    <div className="flex items-center gap-2">
-      <p className="shrink-0 text-[9px] font-bold uppercase tracking-[0.18em] text-white/60">{t("exp.recent")}</p>
-      <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 py-1 no-scrollbar">
-        {pairs.map(([a, b]) => (
-          <button key={`${a}|${b}`} type="button" onClick={() => onPick(a, b)} className={cn(chip, chipIdle, "inline-flex items-center gap-1.5 pl-1.5")}>
-            <span className="flex -space-x-1.5">
-              <EntityMark name={a} className="h-6 w-6 rounded-full" />
-              <EntityMark name={b} className="h-6 w-6 rounded-full" />
-            </span>
-            <span className="max-w-[12rem] truncate">{a} · {b}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const PRIORITIES: Record<string, string[]> = {
   software: ["price", "ease", "performance", "ecosystem", "support", "privacy"],
   developer_tool: ["price", "performance", "scaling", "ease", "ecosystem", "reliability"],
@@ -160,36 +138,61 @@ const IDEAS: Record<IdeaGroup, string[]> = {
   life: ["Real Madrid vs FC Barcelona", "Oatmeal vs eggs for breakfast", "Golden Retriever vs Labrador for families", "Dune vs Foundation"],
 };
 
-export function ExampleIdeas({ onPick }: { onPick: (query: string) => void }) {
+/**
+ * Starting points under the composer. Recent pairs share this block, so history
+ * arriving after the first paint swaps the chips without moving the page.
+ */
+export function ExampleIdeas({
+  recent,
+  onPick,
+  onPickPair,
+}: {
+  recent: PreviousComparison[];
+  onPick: (query: string) => void;
+  onPickPair: (a: string, b: string) => void;
+}) {
   const { t } = useI18n();
-  const [group, setGroup] = useState<IdeaGroup>("tech");
+  const [chosen, setChosen] = useState<IdeaGroup | "recent" | null>(null);
+  const pairs = recentPairs(recent);
+  const groups: Array<IdeaGroup | "recent"> = [...(pairs.length ? ["recent" as const] : []), ...(Object.keys(IDEAS) as IdeaGroup[])];
+  const group = chosen && groups.includes(chosen) ? chosen : groups[0];
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/55">{t("exp.ideas")}</p>
+        <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-white/60">{t("exp.ideas")}</p>
         <div className="flex max-w-full gap-1 overflow-x-auto no-scrollbar">
-          {(Object.keys(IDEAS) as IdeaGroup[]).map((key) => (
+          {groups.map((key) => (
             <button
               key={key}
               type="button"
               aria-pressed={group === key}
-              onClick={() => setGroup(key)}
+              onClick={() => setChosen(key)}
               className={cn(
                 "min-h-9 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
                 group === key ? "bg-white/[0.09] text-white" : "text-white/60 hover:text-white/80",
               )}
             >
-              {t(`exp.ideas.${key}` as MessageKey)}
+              {t(key === "recent" ? "exp.recent" : (`exp.ideas.${key}` as MessageKey))}
             </button>
           ))}
         </div>
       </div>
       <div key={group} className={cn(chipRow, "animate-in fade-in slide-in-from-bottom-1 duration-300")}>
-        {IDEAS[group].map((query) => (
-          <button key={query} type="button" onClick={() => onPick(query)} className={cn(chip, chipIdle)}>
-            {query}
-          </button>
-        ))}
+        {group === "recent"
+          ? pairs.map(([a, b]) => (
+              <button key={`${a}|${b}`} type="button" onClick={() => onPickPair(a, b)} className={cn(chip, chipIdle, "inline-flex items-center gap-1.5 pl-1.5")}>
+                <span className="flex -space-x-1.5">
+                  <EntityMark name={a} className="h-6 w-6 rounded-full" />
+                  <EntityMark name={b} className="h-6 w-6 rounded-full" />
+                </span>
+                <span className="max-w-[12rem] truncate">{a} · {b}</span>
+              </button>
+            ))
+          : IDEAS[group].map((query) => (
+              <button key={query} type="button" onClick={() => onPick(query)} className={cn(chip, chipIdle)}>
+                {query}
+              </button>
+            ))}
       </div>
     </div>
   );
