@@ -17,6 +17,27 @@ describe("search provider fallback", () => {
     process.env.TAVILY_API_KEY = "tavily-test";
     process.env.EXA_API_KEY = "exa-test";
     process.env.TINYFISH_API_KEY = "tf-test";
+    delete process.env.KEENABLE_API_KEY;
+    delete process.env.PARALLEL_API_KEY;
+  });
+
+  it("asks Keenable before Exa when it has a key, and keeps its page text", async () => {
+    process.env.KEENABLE_API_KEY = "keen-test";
+    const calls: Array<{ host: string; init?: RequestInit }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      calls.push({ host: url.host, init });
+      if (url.host === "api.tavily.com") return new Response("quota", { status: 432 });
+      return ok({ results: [{ title: "Pricing", url: "https://x.dev/pricing?utm_source=a", snippet: "p".repeat(5000) }] });
+    }));
+    const { searchTavily } = await import("../search.js");
+    const results = await searchTavily({ query: "m vs n", maxResults: 4 });
+    expect(calls.map((call) => call.host)).toEqual(["api.tavily.com", "api.keenable.ai"]);
+    expect(calls[1].init?.headers).toMatchObject({ "X-API-Key": "keen-test" });
+    expect(JSON.parse(String(calls[1].init?.body))).toMatchObject({ query: "m vs n", max_results: 4, snippet_max_length: 4000 });
+    expect(results[0].url).toBe("https://x.dev/pricing");
+    expect(results[0].content).toHaveLength(800);
+    expect(results[0].rawContent).toHaveLength(4000);
   });
 
   it("uses Exa when Tavily fails, then TinyFish when Exa fails too", async () => {

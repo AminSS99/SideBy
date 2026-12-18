@@ -108,6 +108,41 @@ async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
 
 const PROVIDER_TIMEOUT_MS = 12_000;
 
+/** Backup provider: Keenable search. Its snippets are excerpts of the page text. Only used when KEENABLE_API_KEY is set. */
+async function fetchKeenable(params: SearchParams): Promise<SearchResult[]> {
+  const key = process.env.KEENABLE_API_KEY;
+  if (!key) throw new Error("KEENABLE_API_KEY not configured.");
+  await params.beforeRequest?.();
+  const response = await fetch("https://api.keenable.ai/v1/search", {
+    method: "POST",
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    headers: { "Content-Type": "application/json", "X-API-Key": key },
+    body: JSON.stringify({
+      query: params.query,
+      max_results: params.maxResults || 6,
+      mode: "pro",
+      snippet_max_length: params.includeRawContent === false ? 800 : 4000,
+    }),
+  });
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(`Keenable search error ${response.status}: ${text.slice(0, 200)}`);
+  }
+  const data = (await response.json()) as {
+    results?: Array<{ title?: string; url: string; snippet?: string }>;
+  };
+  return (data.results || []).map((r, index) => {
+    const text = r.snippet || "";
+    return {
+      title: r.title || r.url,
+      url: normalizeUrl(r.url),
+      content: text.slice(0, 800),
+      score: Math.max(0.1, 1 - index * 0.1),
+      rawContent: params.includeRawContent === false ? undefined : text.slice(0, 4000),
+    };
+  });
+}
+
 /** Backup provider: Exa neural search with page text. */
 async function fetchExa(params: SearchParams): Promise<SearchResult[]> {
   const key = process.env.EXA_API_KEY;
@@ -202,6 +237,7 @@ async function fetchParallel(params: SearchParams): Promise<SearchResult[]> {
 
 const PROVIDERS: Array<{ name: string; run: (params: SearchParams) => Promise<SearchResult[]> }> = [
   { name: "tavily", run: fetchTavily },
+  { name: "keenable", run: fetchKeenable },
   { name: "exa", run: fetchExa },
   { name: "parallel", run: fetchParallel },
   { name: "tinyfish", run: fetchTinyFish },
@@ -213,7 +249,7 @@ const PROVIDER_COOLDOWN_MS = 60_000;
 const providerCooldownUntil = new Map<string, number>();
 
 /**
- * Searches Tavily first, then Exa, Parallel (if keyed) and TinyFish. A provider is only used when
+ * Searches Tavily first, then Keenable, Exa, Parallel and TinyFish (each if keyed). A provider is only used when
  * the previous one errors, times out, or returns nothing. Results are cached
  * regardless of which provider answered.
  */

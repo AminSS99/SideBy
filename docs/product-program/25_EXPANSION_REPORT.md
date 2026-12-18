@@ -231,6 +231,9 @@ No new variables. Relevant existing names: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KE
 `VAPID_SUBJECT`, `VITE_VAPID_PUBLIC_KEY`, `REDIS_URL`, `DATABASE_URL`, `DEEPSEEK_API_KEY`,
 `GEMINI_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`.
 
+Added after this report: `KEENABLE_API_KEY` (optional). With it set, Keenable search is tried
+right after Tavily (`api/_lib/search.ts`).
+
 ## 14. Deployment
 
 1. `pnpm install` (lockfile changed).
