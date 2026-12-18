@@ -72,6 +72,7 @@ import {
   clampCanonicalWeights,
   classicMapToCanonical,
 } from "@/lib/handoff-weights";
+import type { ResearchDepth } from "@/lib/research";
 
 type ComparisonJob = {
   id: string;
@@ -89,6 +90,11 @@ type ComparisonJob = {
   factsExtracted?: number;
   dimensionsScored?: number;
   retryable?: boolean;
+  createdAt?: string;
+  depth?: ResearchDepth;
+  stopped?: boolean;
+  canStop?: boolean;
+  liveSources?: Array<{ title: string; url: string }>;
 };
 
 type VersionChangeSummary = {
@@ -350,6 +356,28 @@ const ComparisonDetailPage = () => {
       });
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const [isStopping, setIsStopping] = useState(false);
+  const stopJob = async () => {
+    if (!id) return;
+    try {
+      setIsStopping(true);
+      const res = await apiFetch(buildApiUrl(`/api/comparisons/${id}/manage`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "stop" }),
+      });
+      if (!res.ok) throw new Error(t("exp.run.stopFail"));
+      captureEvent("comparison_stopped_frontend", { comparison_id: id });
+      await comparisonQuery.refetch();
+    } catch (stopError) {
+      toast.error(t("exp.run.stopFail"), {
+        description: stopError instanceof Error ? stopError.message : t("det.toast.tryAgain"),
+      });
+    } finally {
+      setIsStopping(false);
     }
   };
 
@@ -952,6 +980,22 @@ const ComparisonDetailPage = () => {
             {t("det.retry")}
           </button>
         </div>
+      ) : job.status === "failed" && job.stopped ? (
+        <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-white">{t("exp.run.stopped")}</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-white/60">{t("exp.run.stoppedBody")}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {job.retryable !== false && (
+              <button type="button" onClick={() => void retryJob()} disabled={isRetrying} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-orange-400 px-5 text-xs font-bold uppercase tracking-[0.18em] text-black disabled:opacity-50">
+                {isRetrying ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                {t("exp.run.resume")}
+              </button>
+            )}
+            <Link to="/app/comparisons" className="inline-flex min-h-11 items-center rounded-full border border-white/10 px-5 text-xs font-semibold uppercase tracking-[0.2em] text-white/60 hover:bg-white/5">
+              {t("det.newComparison")}
+            </Link>
+          </div>
+        </div>
       ) : job.status === "failed" ? (
         <div className="space-y-6">
           {/* Error banner */}
@@ -1035,6 +1079,12 @@ const ComparisonDetailPage = () => {
           sourcesFound={job.sourcesFound}
           factsExtracted={job.factsExtracted}
           dimensionsScored={job.dimensionsScored}
+          startedAt={job.result ? undefined : job.createdAt}
+          depth={job.depth}
+          liveSources={job.liveSources}
+          userId={user?.id}
+          onStop={job.canStop ? () => void stopJob() : undefined}
+          isStopping={isStopping}
         />
       ) : useAdaptiveCanvas && result && job.status === "completed" ? (
         <><SafePanel

@@ -10,6 +10,9 @@ import { Terminal, Check } from "@/components/icons";
 import type { ComparisonActivityStep, ResearchStep } from "./types";
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { useT, type MessageKey } from "@/i18n";
+import { EntityMark } from "@/components/composer/EntityMark";
+import type { ResearchDepth } from "@/lib/research";
+import { NotifyWhenReady } from "./NotifyWhenReady";
 
 interface ResearchLoaderProps {
   query: string;
@@ -20,7 +23,23 @@ interface ResearchLoaderProps {
   sourcesFound?: number;
   factsExtracted?: number;
   dimensionsScored?: number;
+  startedAt?: string;
+  depth?: ResearchDepth;
+  /** Pages found so far, from the server. */
+  liveSources?: Array<{ title: string; url: string }>;
+  /** Enables the "notify me" control for a signed-in person. */
+  userId?: string;
+  onStop?: () => void;
+  isStopping?: boolean;
 }
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
 
 const NumberTicker = ({ value, reducedMotion }: { value: number; reducedMotion: boolean }) => {
   const motionValue = useMotionValue(0);
@@ -43,6 +62,12 @@ export const ResearchLoader = ({
   sourcesFound = 0,
   factsExtracted = 0,
   dimensionsScored = 0,
+  startedAt,
+  depth,
+  liveSources = [],
+  userId,
+  onStop,
+  isStopping = false,
 }: ResearchLoaderProps) => {
   const t = useT();
   // The server appends this default context when the user wrote none; it is not part of the option names.
@@ -57,15 +82,21 @@ export const ResearchLoader = ({
   };
   const prefersReducedMotion = useReducedMotion() ?? false;
 
-  // Honest elapsed time: a real clock from mount, never an invented ETA.
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  // Honest elapsed time, never an invented ETA. It counts from when the run was
+  // recorded, so reloading the page does not restart the clock.
+  const runStartedAt = useMemo(() => {
+    const times = activity.map((step) => (step.startedAt ? Date.parse(step.startedAt) : NaN)).filter(Number.isFinite);
+    const recorded = times.length > 0 ? Math.min(...times) : startedAt ? Date.parse(startedAt) : NaN;
+    return Number.isFinite(recorded) ? recorded : null;
+  }, [activity, startedAt]);
+  const mountedAt = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+  const elapsedSeconds = Math.max(0, Math.floor((now - (runStartedAt ?? mountedAt.current)) / 1000));
+  const [confirmingStop, setConfirmingStop] = useState(false);
   const elapsedLabel =
     elapsedSeconds < 60
       ? `${elapsedSeconds}s`
@@ -77,7 +108,6 @@ export const ResearchLoader = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
-  const scanLineRef = useRef<HTMLDivElement>(null);
   const terminalScrollRef = useRef<HTMLDivElement>(null);
   
   const liveLogs = useMemo(() => {
@@ -106,8 +136,6 @@ export const ResearchLoader = ({
     });
   }, [liveLogs, prefersReducedMotion]);
 
-  const scanLineTweenRef = useRef<gsap.core.Tween | null>(null);
-
   useGSAP(() => {
     // Smooth progress bar update
     if (barRef.current) {
@@ -129,29 +157,6 @@ export const ResearchLoader = ({
           duration: 1,
           ease: "power2.out",
         });
-      }
-    }
-
-    // Scanning line effect over the entire container
-    if (scanLineRef.current) {
-      if (prefersReducedMotion) {
-        scanLineTweenRef.current?.kill();
-        gsap.set(scanLineRef.current, { opacity: 0 });
-      } else {
-        if (scanLineTweenRef.current) {
-          scanLineTweenRef.current.kill();
-        }
-        scanLineTweenRef.current = gsap.fromTo(scanLineRef.current,
-          { top: "0%", opacity: 0 },
-          {
-            top: "100%",
-            opacity: 0.5,
-            duration: 3,
-            repeat: -1,
-            yoyo: true,
-            ease: "linear"
-          }
-        );
       }
     }
 
@@ -177,39 +182,6 @@ export const ResearchLoader = ({
       }
     }
 
-    if (!prefersReducedMotion) {
-      // Continuous rotation for HUD elements
-      gsap.to(".hud-ring-1", {
-        rotate: 360,
-        duration: 35,
-        repeat: -1,
-        ease: "none",
-        transformOrigin: "center center"
-      });
-      gsap.to(".hud-ring-2", {
-        rotate: -360,
-        duration: 25,
-        repeat: -1,
-        ease: "none",
-        transformOrigin: "center center"
-      });
-      gsap.to(".hud-ring-3", {
-        rotate: 180,
-        duration: 15,
-        repeat: -1,
-        yoyo: true,
-        ease: "sine.inOut",
-        transformOrigin: "center center"
-      });
-      gsap.to(".hud-axis", {
-        rotate: 360,
-        duration: 60,
-        repeat: -1,
-        ease: "none",
-        transformOrigin: "center center"
-      });
-    }
-
   }, { dependencies: [progress, activeStep, prefersReducedMotion], scope: containerRef, revertOnUpdate: true });
 
   return (
@@ -221,23 +193,6 @@ export const ResearchLoader = ({
         className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] max-w-2xl max-h-2xl bg-orange-600/10 blur-[60px] rounded-full pointer-events-none z-0" 
       />
       
-      {/* Concentric Rotating Cyber HUD Radar Overlay */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] opacity-[0.035] z-0">
-        <svg className="w-full h-full" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="46" fill="none" stroke="#ca8a04" strokeWidth="0.3" strokeDasharray="3 15" className="hud-ring-1 origin-center" />
-          <circle cx="50" cy="50" r="38" fill="none" stroke="#ca8a04" strokeWidth="0.1" strokeDasharray="20 4" className="hud-ring-2 origin-center" />
-          <circle cx="50" cy="50" r="30" fill="none" stroke="#ca8a04" strokeWidth="0.2" className="hud-ring-3 origin-center" />
-          <line x1="50" y1="4" x2="50" y2="96" stroke="#ca8a04" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
-          <line x1="4" y1="50" x2="96" y2="50" stroke="#ca8a04" strokeWidth="0.05" strokeDasharray="2 4" className="hud-axis origin-center" />
-        </svg>
-      </div>
-
-      {/* Cinematic scanning line */}
-      <div 
-        ref={scanLineRef}
-        className="absolute left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-orange-500/50 to-transparent pointer-events-none z-20 shadow-[0_0_15px_#ca8a04]"
-      />
-
       <div className="relative z-10 flex-none p-4 sm:p-8 lg:p-12">
         <div className="mb-7 flex flex-col gap-6 border-b border-white/[0.08] pb-6 sm:mb-10 sm:flex-row sm:items-start sm:justify-between sm:gap-8 sm:pb-8">
           <div className="min-w-0 flex-1">
@@ -247,20 +202,25 @@ export const ResearchLoader = ({
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
               </span>
               {t("rl.inProgress")}
+              {depth === "deep" && (
+                <span className="rounded-full border border-fuchsia-300/30 bg-fuchsia-400/10 px-2 py-0.5 text-fuchsia-200">{t("exp.depth.deep")}</span>
+              )}
             </p>
             <h2 className="max-w-3xl break-words font-serif text-2xl leading-[1.08] tracking-tight text-[#fdfbf7] sm:text-3xl lg:text-4xl xl:text-5xl">
               {displayQuery}
             </h2>
             {(() => {
-              const parts = displayQuery.split(/\s+(?:vs\.?|versus)\s+/i);
+              const parts = displayQuery.split(/\s+for\s+/i)[0].split(/\s+(?:vs\.?|versus)\s+/i);
               if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
                 return (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/20 bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/20 bg-orange-500/10 py-1 pl-1 pr-2.5 text-xs font-semibold text-orange-300">
+                      <EntityMark name={parts[0].trim()} className="h-6 w-6" />
                       {t("rl.optionA", { name: parts[0].trim() })}
                     </span>
                     <span className="text-xs font-medium text-white/60">vs</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/20 bg-sky-500/10 py-1 pl-1 pr-2.5 text-xs font-semibold text-sky-300">
+                      <EntityMark name={parts[1].trim()} className="h-6 w-6" />
                       {t("rl.optionB", { name: parts[1].trim() })}
                     </span>
                   </div>
@@ -275,6 +235,26 @@ export const ResearchLoader = ({
             <p className="mt-1.5 text-xs leading-relaxed text-[#fdfbf7]/60">
               {t("rl.leave")}
             </p>
+            <div className="mt-4 flex flex-wrap items-start gap-x-4 gap-y-3">
+              {userId && <NotifyWhenReady userId={userId} />}
+              {onStop && (
+                confirmingStop ? (
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-white/60">{t("exp.run.stopConfirm")}</span>
+                    <button type="button" onClick={onStop} disabled={isStopping} className="min-h-11 rounded-full border border-red-300/40 bg-red-500/15 px-4 text-xs font-semibold text-red-100 disabled:opacity-50">
+                      {t("exp.run.stopYes")}
+                    </button>
+                    <button type="button" onClick={() => setConfirmingStop(false)} className="min-h-11 rounded-full px-3 text-xs font-semibold text-white/60 hover:text-white">
+                      {t("exp.run.stopNo")}
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" onClick={() => setConfirmingStop(true)} className="min-h-11 rounded-full border border-white/12 px-4 text-xs font-semibold text-white/65 transition-colors hover:border-red-300/40 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300">
+                    {t("exp.run.stop")}
+                  </button>
+                )
+              )}
+            </div>
             {failedStep && (
               <p role="note" className="mt-3 inline-flex items-start gap-2 rounded-lg border border-red-400/25 bg-red-400/[0.06] px-3 py-2 text-xs leading-relaxed text-red-200/85">
                 {t("rl.stepProblem", { task: failedStep.task, step: failedStep.stepName })}
@@ -327,6 +307,26 @@ export const ResearchLoader = ({
             </span>
           </div>
         </div>
+
+        {liveSources.length > 0 && (
+          <div className="mx-auto mb-8 w-full max-w-xl sm:mb-10">
+            <p className="mb-2 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45">{t("exp.run.found", { count: liveSources.length })}</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {liveSources.map((source, index) => (
+                <li
+                  key={source.url}
+                  className="max-w-full animate-in fade-in zoom-in-90 fill-mode-backwards duration-300 motion-reduce:animate-none"
+                  style={{ animationDelay: `${Math.min(index, 16) * 45}ms` }}
+                >
+                  <a href={source.url} target="_blank" rel="noopener noreferrer" title={source.title} className="inline-flex min-h-8 max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-white/[0.09] bg-black/30 px-3 text-[11px] text-white/70 transition-colors hover:border-orange-400/40 hover:text-orange-200">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                    <span className="truncate">{hostOf(source.url)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="mx-auto grid w-full max-w-xl gap-2 font-sans text-sm sm:gap-3">
           {steps.map((step, index) => {
