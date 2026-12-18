@@ -1,0 +1,302 @@
+{
+ "routes": {
+  "/api/csrf": {
+   "csrfToken": "t"
+  },
+  "/api/workspaces": {
+   "workspaces": [
+    {
+     "id": "ws_123",
+     "name": "Test Workspace",
+     "slug": "test-ws",
+     "plan": "free",
+     "ownerId": "user_test_mock",
+     "ownerType": "user",
+     "createdAt": "2025-01-01T00:00:00.000Z",
+     "updatedAt": "2025-01-01T00:00:00.000Z"
+    }
+   ]
+  },
+  "/api/usage": {
+   "plan": "free",
+   "limits": {
+    "comparisonsPerDay": 5,
+    "followUpsPerDay": 10,
+    "refreshesPerDay": 3,
+    "exportsPerDay": 10
+   },
+   "usage": {},
+   "monthly": {},
+   "billingConfigured": true,
+   "subscription": {
+    "source": "free_fallback",
+    "status": "unknown",
+    "billingProvider": "dodo",
+    "entitlement": null,
+    "snapsolveWorkspace": null
+   },
+   "message": "You are on the free SideBy plan."
+  },
+  "/api/projects": {
+   "projects": []
+  },
+  "/api/comparisons": {
+   "comparisons": [
+    {
+     "id": "cmp_12345",
+     "query": "Supabase vs Firebase",
+     "slug": "cmp_12345",
+     "status": "completed",
+     "visibility": "private",
+     "isFavorited": true,
+     "folder": null,
+     "tags": [],
+     "sourceCount": 9,
+     "progress": 100,
+     "updatedAt": "2026-12-17T10:00:00.000Z",
+     "summary": "Supabase wins on open-source portability and Postgres fidelity; Firebase leads on real-time scale and managed infra.",
+     "entityA": "Supabase",
+     "entityB": "Firebase",
+     "queryCategory": "developer_tool"
+    },
+    {
+     "id": "cmp_running",
+     "query": "Berlin vs Munich for remote work",
+     "slug": "cmp_running",
+     "status": "running",
+     "visibility": "private",
+     "isFavorited": false,
+     "folder": null,
+     "tags": [],
+     "sourceCount": 9,
+     "progress": 42,
+     "updatedAt": "2026-12-17T10:00:00.000Z",
+     "summary": null,
+     "entityA": "Berlin",
+     "entityB": "Munich",
+     "queryCategory": "developer_tool"
+    },
+    {
+     "id": "cmp_3",
+     "query": "React vs Vue for SaaS",
+     "slug": "cmp_3",
+     "status": "completed",
+     "visibility": "private",
+     "isFavorited": false,
+     "folder": null,
+     "tags": [],
+     "sourceCount": 9,
+     "progress": 100,
+     "updatedAt": "2026-12-17T10:00:00.000Z",
+     "summary": "Supabase wins on open-source portability and Postgres fidelity; Firebase leads on real-time scale and managed infra.",
+     "entityA": "React",
+     "entityB": "Vue",
+     "queryCategory": "developer_tool"
+    },
+    {
+     "id": "cmp_4",
+     "query": "MacBook Air vs MacBook Pro",
+     "slug": "cmp_4",
+     "status": "failed",
+     "visibility": "private",
+     "isFavorited": false,
+     "folder": null,
+     "tags": [],
+     "sourceCount": 9,
+     "progress": 42,
+     "updatedAt": "2026-12-17T10:00:00.000Z",
+     "summary": null,
+     "entityA": "MacBook Air",
+     "entityB": "MacBook Pro",
+     "queryCategory": "developer_tool"
+    }
+   ]
+  },
+  "/api/comparisons/cmp_12345": {
+   "id": "cmp_12345",
+   "status": "completed",
+   "progress": 100,
+   "activeStep": 8,
+   "query": "Supabase vs Firebase",
+   "result": {
+    "slug": "supabase-vs-firebase",
+    "query": "Supabase vs Firebase",
+    "context": "developer_tool",
+    "taxonomy": {
+     "category": "developer_tool",
+     "label": "Developer Tools",
+     "status": "ready",
+     "safetyLevel": "standard"
+    },
+    "entities": {
+     "a": {
+      "name": "Supabase",
+      "subtitle": "Open-source Firebase alternative",
+      "mark": "S",
+      "hex": "#3ECF8E"
+     },
+     "b": {
+      "name": "Firebase",
+      "subtitle": "Google app development platform",
+      "mark": "F",
+      "hex": "#FFCA28"
+     }
+    },
+    "sourceCount": 7,
+    "updatedAt": "2025-06-01T00:00:00.000Z",
+    "verdict": {
+     "bestOverall": "Supabase",
+     "bestValue": "Supabase (free tier)",
+     "developers": "Supabase",
+     "teams": "Firebase",
+     "students": "Supabase",
+     "powerUsers": "Firebase",
+     "ecosystem": "Depends on stack",
+     "summary": "Supabase wins on open-source portability and Postgres fidelity; Firebase leads on real-time scale and managed infra."
+    },
+    "dimensions": [
+     {
+      "subject": "Pricing",
+      "a": 90,
+      "b": 70,
+      "fullMark": 100
+     },
+     {
+      "subject": "Realtime",
+      "a": 75,
+      "b": 95,
+      "fullMark": 100
+     },
+     {
+      "subject": "Ecosystem",
+      "a": 70,
+      "b": 90,
+      "fullMark": 100
+     }
+    ],
+    "consensus": [
+     "Both are managed backend-as-a-service platforms"
+    ],
+    "contradictions": [
+     "Supabase is open-source; Firebase is proprietary"
+    ],
+    "categories": [
+     {
+      "name": "Pricing",
+      "winner": "a",
+      "verdict": "Supabase offers a more generous free tier and predictable usage-based billing.",
+      "facts": [
+       {
+        "entity": "a",
+        "label": "Free tier",
+        "value": "500 MB database, 2 GB egress",
+        "source": "Supabase pricing",
+        "sourceUrl": "https://supabase.com/pricing",
+        "sourceTitle": "Supabase Pricing",
+        "confidence": 0.95,
+        "freshness": "Fresh"
+       },
+       {
+        "entity": "b",
+        "label": "Free tier",
+        "value": "1 GB database, 10 GB egress",
+        "source": "Firebase pricing",
+        "sourceUrl": "https://firebase.google.com/pricing",
+        "sourceTitle": "Firebase Pricing",
+        "confidence": 0.95,
+        "freshness": "Fresh"
+       }
+      ]
+     }
+    ],
+    "sources": [
+     {
+      "title": "Supabase Pricing",
+      "url": "https://supabase.com/pricing",
+      "reliability": "Official",
+      "sourceType": "web",
+      "extractionMethod": "tavily",
+      "fetchedAt": "2025-06-01T00:00:00.000Z",
+      "confidence": 0.95
+     },
+     {
+      "title": "Firebase Pricing",
+      "url": "https://firebase.google.com/pricing",
+      "reliability": "Official",
+      "sourceType": "web",
+      "extractionMethod": "tavily",
+      "fetchedAt": "2025-06-01T00:00:00.000Z",
+      "confidence": 0.95
+     }
+    ],
+    "telemetry": {
+     "latencyMs": 18230,
+     "inputTokens": 4200,
+     "outputTokens": 1800,
+     "estimatedCost": 0.0312,
+     "models": [
+      "deepseek-chat"
+     ]
+    }
+   },
+   "visibility": "private",
+   "error": null,
+   "failedStep": null,
+   "retryable": false,
+   "activity": [
+    {
+     "id": "st-1",
+     "task": "Parse query",
+     "stepName": "parsing",
+     "status": "completed",
+     "startedAt": "2025-06-01T00:00:00.000Z",
+     "completedAt": "2025-06-01T00:00:01.000Z",
+     "durationMs": 1000,
+     "inputSummary": "Supabase vs Firebase",
+     "outputSummary": "entities detected",
+     "error": null
+    }
+   ]
+  },
+  "/api/comparisons/cmp_running": {
+   "id": "cmp_running",
+   "status": "running",
+   "progress": 52,
+   "activeStep": 3,
+   "query": "Berlin vs Munich for remote work",
+   "result": null,
+   "sourcesFound": 14,
+   "factsExtracted": 0,
+   "dimensionsScored": 6,
+   "activity": [
+    {
+     "id": "s1",
+     "task": "search",
+     "stepName": "search",
+     "status": "completed",
+     "startedAt": "2026-12-18T10:00:00.000Z",
+     "completedAt": "2026-12-18T10:00:08.000Z",
+     "outputSummary": "14 sources",
+     "inputSummary": null,
+     "error": null
+    }
+   ]
+  },
+  "/api/comparisons/[^/]+/versions": {
+   "versions": []
+  },
+  "/api/comparisons/[^/]+/notes": {
+   "notes": []
+  },
+  "/api/notifications": {
+   "unread": 0,
+   "notifications": []
+  },
+  "/api/decision-matrices": {
+   "matrices": []
+  },
+  "/api/watchlists": {
+   "watchlists": []
+  }
+ }
+}
