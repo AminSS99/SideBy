@@ -6,7 +6,8 @@ import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } fr
 import { requireAuth } from "../../_lib/auth.js";
 import { canAccessWorkspace } from "../../_lib/db-auth.js";
 import { sendGlobalBudgetResponse, withRateLimit } from "../../_lib/route-guard.js";
-import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundUsage } from "../../_lib/rate-limit.js";
+import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, incrementUsage, refundUsage } from "../../_lib/rate-limit.js";
+import { RESEARCH_DEPTH, toResearchDepth } from "../../../src/lib/research.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
 import {
   SUPPORTED_COMPARISON_CATEGORIES,
@@ -35,6 +36,7 @@ const CreateComparisonBodySchema = z.object({
   query: z.string().trim().min(1, "Query is required.").max(800, "Query is too long."),
   workspaceId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional(),
+  depth: z.enum(["standard", "deep"]).optional(),
 });
 
 export default async function handler(
@@ -229,8 +231,15 @@ export default async function handler(
           return sendGlobalBudgetResponse(response, globalBudget);
         }
 
+        // Deep research costs more, so it uses more of the daily allowance.
+        const extraCredits = RESEARCH_DEPTH[toResearchDepth(body.depth)].credits - 1;
+        if (extraCredits > 0) {
+          await incrementUsage("user", auth.userId, "comparison", extraCredits);
+        }
+
         const result = await createComparisonJob({
           query,
+          depth: body.depth,
           userId: auth.userId,
           orgId: auth.orgId,
           workspaceId: body.workspaceId,

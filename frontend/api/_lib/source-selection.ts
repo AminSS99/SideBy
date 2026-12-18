@@ -22,8 +22,12 @@ export function selectExtractionSources<T extends ExtractionCandidate>(sources: 
   category: ComparisonCategory;
   reusableFactCounts?: ReadonlyMap<string, number>;
   limit?: number;
+  /** Deep research reads more pages than the standard ceiling of 8. */
+  maxLimit?: number;
+  pagesPerEntity?: number;
 }): T[] {
-  const limit = Math.max(0, Math.min(8, options.limit ?? 8));
+  const ceiling = options.maxLimit ?? 8;
+  const limit = Math.max(0, Math.min(ceiling, options.limit ?? ceiling));
   const selected: T[] = [];
   const seen = new Set<string>();
   const entityNames = [...new Set(sources.map(source => source.entityName).filter(Boolean))];
@@ -40,7 +44,7 @@ export function selectExtractionSources<T extends ExtractionCandidate>(sources: 
     }
   }
   for (const entityName of entityNames) {
-    const perEntity = (options.reusableFactCounts?.get(normalizeEntityForReuse(entityName)) ?? 0) >= 4 ? 1 : 3;
+    const perEntity = (options.reusableFactCounts?.get(normalizeEntityForReuse(entityName)) ?? 0) >= 4 ? 1 : options.pagesPerEntity ?? 3;
     for (const source of sources.filter(source => source.entityName === entityName)) {
       if (selected.filter(item => item.entityName === entityName).length >= perEntity) break;
       add(source);

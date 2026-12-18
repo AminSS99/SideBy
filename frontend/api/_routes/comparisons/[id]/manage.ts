@@ -1,6 +1,6 @@
 /**
  * POST /api/comparisons/:id/manage
- * Refresh, retry, or organize a comparison.
+ * Refresh, retry, stop, delete or organize a comparison.
  */
 import { sendJson } from "../../../_lib/sideby.js";
 import { requireAuth } from "../../../_lib/auth.js";
@@ -18,7 +18,8 @@ import {
   comparisonVerdicts,
   comparisons,
 } from "../../../../src/db/schema.js";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { RESEARCH_STOPPED_MESSAGE } from "../../../../src/lib/research.js";
 import { runComparisonJob } from "../../../_lib/job-engine.js";
 import { captureServerEvent } from "../../../_lib/analytics.js";
 import { canMutateComparison } from "../../../_lib/db-auth.js";
@@ -39,7 +40,7 @@ export const config = {
 };
 
 const ManageBodySchema = z.object({
-  action: z.enum(["refresh", "retry", "organize"]).default("refresh"),
+  action: z.enum(["refresh", "retry", "organize", "stop", "delete"]).default("refresh"),
   isFavorited: z.boolean().optional(),
   folder: z.string().trim().max(80).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(32)).max(8).optional(),
@@ -68,6 +69,53 @@ export default async function handler(
 
     const body = ManageBodySchema.parse(request.body || {});
     const action = body.action;
+
+    if (action === "stop") {
+      const db = createDbClient();
+      if (!(await canMutateComparison(db, auth.userId, id))) {
+        return sendJson(response, { error: "Comparison not found." }, 404);
+      }
+      // Only first-time research can be stopped: stopping a refresh would leave
+      // a finished comparison without the evidence behind it.
+      const stopped = await db
+        .update(comparisons)
+        .set({ status: "failed", errorMessage: RESEARCH_STOPPED_MESSAGE, updatedAt: new Date() })
+        .where(and(
+          eq(comparisons.id, id),
+          inArray(comparisons.status, ["queued", "running"]),
+          isNull(comparisons.result),
+        ))
+        .returning({ id: comparisons.id });
+      if (stopped.length === 0) {
+        return sendJson(response, { error: "This research can no longer be stopped." }, 409);
+      }
+      captureServerEvent(auth.userId, "comparison_stopped", { comparison_id: id });
+      waitUntil(
+        publishUserSyncEvent(auth.userId, { type: "comparison.updated", entityId: id }).catch(() => undefined),
+      );
+      return sendJson(response, { success: true });
+    }
+
+    if (action === "delete") {
+      const db = createDbClient();
+      // Stricter than editing: only the person who ran the research can delete
+      // it, not every member of a shared workspace.
+      const removed = await db
+        .delete(comparisons)
+        .where(and(eq(comparisons.id, id), eq(comparisons.clerkUserId, auth.userId)))
+        .returning({ id: comparisons.id });
+      if (removed.length === 0) {
+        return sendJson(response, { error: "Comparison not found." }, 404);
+      }
+      captureServerEvent(auth.userId, "comparison_deleted", { comparison_id: id });
+      waitUntil(
+        Promise.all([
+          publishUserSyncEvent(auth.userId, { type: "comparison.updated", entityId: id }),
+          notifySilentDeviceSync(auth.userId, "comparison.updated", id, db),
+        ]).catch(() => undefined),
+      );
+      return sendJson(response, { success: true });
+    }
 
     if (action === "organize") {
       const db = createDbClient();

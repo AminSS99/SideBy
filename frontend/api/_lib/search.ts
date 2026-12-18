@@ -11,6 +11,7 @@ import {
   getComparisonCategoryDefinition,
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
+import { RESEARCH_DEPTH, type ResearchDepth } from "../../src/lib/research.js";
 
 const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
 const TAVILY_API_URL = process.env.TAVILY_API_URL || "https://api.tavily.com/search";
@@ -287,16 +288,22 @@ export async function searchEntitySources(
   context?: string,
   category: ComparisonCategory = "general_research",
   beforeRequest?: () => void | Promise<void>,
+  options: {
+    depth?: ResearchDepth;
+    /** Receives every result the searches returned, before any filtering. */
+    onResults?: (results: readonly SearchResult[]) => void;
+  } = {},
 ): Promise<SearchResult[]> {
   const domain = extractDomain(entityName);
-  const queries = buildEntitySearchQueries(entityName, context, category);
+  const profile = RESEARCH_DEPTH[options.depth ?? "standard"];
+  const queries = buildEntitySearchQueries(entityName, context, category, options.depth);
 
   const allResults: SearchResult[] = [];
   const seenUrls = new Set<string>();
 
   const batches = await Promise.all(queries.map(async (q) => {
     try {
-      return await searchTavily({ query: q, maxResults: 3, searchDepth: "basic", beforeRequest });
+      return await searchTavily({ query: q, maxResults: profile.resultsPerQuery, searchDepth: "basic", beforeRequest });
     } catch (e) {
       if (e instanceof JobBudgetExceededError) throw e;
       logger.warn("Search query failed", {
@@ -308,6 +315,7 @@ export async function searchEntitySources(
   }));
   // Merge in query order, not completion order: the same research then builds
   // the same prompt, which lets a retry resume where it stopped.
+  options.onResults?.(batches.flat());
   for (const r of batches.flat()) {
     if (!seenUrls.has(r.url)) {
       seenUrls.add(r.url);
@@ -321,7 +329,8 @@ export async function searchEntitySources(
   }
 
   const ranked = allResults.sort((a, b) => sourcePriority(entityName, b, category) - sourcePriority(entityName, a, category));
-  if (category !== "ai_tool") return ranked.slice(0, 8);
+  const keep = profile.sourcesPerEntity;
+  if (category !== "ai_tool") return ranked.slice(0, keep);
   // Reserve coverage for each evaluator and product documentation. One large
   // leaderboard domain must not consume every extraction slot.
   const selected: SearchResult[] = [];
@@ -333,14 +342,34 @@ export async function searchEntitySources(
   }
   selected.push(...ranked.filter(result => !isPrimaryAiBenchmarkUrl(result.url)).slice(0, 2));
   for (const result of ranked) {
-    if (selected.length >= 8) break;
+    if (selected.length >= keep) break;
     if (!selected.includes(result)) selected.push(result);
   }
-  return selected.slice(0, 8);
+  return selected.slice(0, keep);
 }
 
-/** Keep the existing four-query budget while giving AI evaluations primary coverage. */
-export function buildEntitySearchQueries(entityName: string, context?: string, category: ComparisonCategory = "general_research"): string[] {
+/**
+ * Four queries per entity (AI evaluations get primary coverage). Deep research
+ * adds two that look for drawbacks and recent changes.
+ */
+export function buildEntitySearchQueries(
+  entityName: string,
+  context?: string,
+  category: ComparisonCategory = "general_research",
+  depth: ResearchDepth = "standard",
+): string[] {
+  const queries = buildBaseQueries(entityName, context, category);
+  if (depth !== "deep") return queries;
+  const quoted = `"${entityName.replace(/["\r\n]/g, " ").trim()}"`;
+  const scoped = context?.trim().replace(/[\r\n]/g, " ").slice(0, 200) || "";
+  return [
+    ...queries,
+    `${quoted} ${scoped} limitations drawbacks complaints`.replace(/\s+/g, " "),
+    `${quoted} ${scoped} latest changes announcements`.replace(/\s+/g, " "),
+  ];
+}
+
+function buildBaseQueries(entityName: string, context: string | undefined, category: ComparisonCategory): string[] {
   // A quoted name must remain data, even if a user pasted search operators.
   const quotedEntity = `"${entityName.replace(/["\r\n]/g, " ").trim()}"`;
   const scopedContext = context?.trim().replace(/[\r\n]/g, " ").slice(0, 400) || "";

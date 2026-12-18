@@ -5,7 +5,7 @@
  * Enforces cost/time guardrails per job.
  */
 import { z } from "zod";
-import { getJobLimits, reserveJobCall, restoreJobBudget, createBudgetCheckpoint, JobBudgetExceededError } from "./job-limits.js";
+import { getJobLimits, reserveJobCall, restoreJobBudget, createBudgetCheckpoint, JobBudgetExceededError, JobCancelledError } from "./job-limits.js";
 import { configuredQuota } from "./plan-limits.js";
 import { asc, eq, and, sql, or, lte, lt, gt, inArray } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
@@ -70,6 +70,8 @@ import { loadComparisonBenchmarks } from "./ai-benchmarks/index.js";
 import type { ComparisonBenchmarks } from "../../src/lib/ai-benchmarks.js";
 import { buildBenchmarkEvidencePackets, type BenchmarkEvidencePacket } from "./benchmark-evidence.js";
 import { selectExtractionSources } from "./source-selection.js";
+import { measureResearch } from "./research-stats.js";
+import { RESEARCH_DEPTH, RESEARCH_STOPPED_MESSAGE, toResearchDepth, type ResearchDepth, type ResearchStats } from "../../src/lib/research.js";
 
 const safeWaitUntil = (promise: Promise<unknown>) => {
   if (process.env.VERCEL === "1") {
@@ -103,8 +105,29 @@ interface GuardrailState {
   startTime: number;
 }
 
+/** True once the requester has stopped this run. Read errors never stop a job. */
+async function isStopped(db: ReturnType<typeof createDbClient>, comparisonId: string): Promise<boolean> {
+  try {
+    const [row] = await db
+      .select({ errorMessage: comparisons.errorMessage })
+      .from(comparisons)
+      .where(eq(comparisons.id, comparisonId))
+      .limit(1);
+    return row?.errorMessage === RESEARCH_STOPPED_MESSAGE;
+  } catch {
+    return false;
+  }
+}
+
+async function assertStillWanted(ctx: JobContext): Promise<void> {
+  if (await isStopped(ctx.db, ctx.comparisonId)) throw new JobCancelledError(RESEARCH_STOPPED_MESSAGE);
+}
+
+const searchCallLimit = (depth: ResearchDepth) => Math.max(MAX_SEARCH_CALLS, RESEARCH_DEPTH[depth].searchCalls);
+
 async function reserveAndCheckpoint(ctx: JobContext, kind: "search" | "ai"): Promise<void> {
-  reserveJobCall(ctx.guardrails, kind);
+  await assertStillWanted(ctx);
+  reserveJobCall(ctx.guardrails, kind, { ...getJobLimits(), maxSearchCalls: searchCallLimit(ctx.depth) });
   await ctx.checkpointBudget();
 }
 
@@ -114,7 +137,7 @@ async function recordAIUsage(ctx: JobContext, cost: number): Promise<void> {
   checkGuardrails(ctx.guardrails);
 }
 
-function checkGuardrails(state: GuardrailState): void {
+function checkGuardrails(state: GuardrailState, maxSearchCalls = searchCallLimit("deep")): void {
   const elapsed = Date.now() - state.startTime;
 
   if (state.totalCost > MAX_JOB_COST_USD) {
@@ -127,9 +150,10 @@ function checkGuardrails(state: GuardrailState): void {
       `Job time guardrail exceeded: ${elapsed}ms > ${MAX_JOB_TIME_MS}ms`,
     );
   }
-  if (state.searchCalls > MAX_SEARCH_CALLS) {
+  // `reserveJobCall` enforces the exact per-depth search budget before dispatch.
+  if (state.searchCalls > maxSearchCalls) {
     throw new Error(
-      `Search call guardrail exceeded: ${state.searchCalls} > ${MAX_SEARCH_CALLS}`,
+      `Search call guardrail exceeded: ${state.searchCalls} > ${maxSearchCalls}`,
     );
   }
   if (state.aiCalls > MAX_AI_CALLS) {
@@ -202,6 +226,9 @@ interface JobContext {
   provider: AIProvider;
   db: ReturnType<typeof createDbClient>;
   taxonomy: ComparisonIntent;
+  depth: ResearchDepth;
+  /** Running counts for the research statistics shown with the result. */
+  measured: { resultsReturned: number; discovered: Set<string>; pagesRead: number };
 }
 
 // ─── Zod Schemas for AI Outputs ─────────────────────────────────────────────
@@ -537,10 +564,18 @@ export async function runComparisonJob(
 
     // Check retry count
     const [comp] = await db
-      .select({ retryCount: comparisons.retryCount, status: comparisons.status })
+      .select({
+        retryCount: comparisons.retryCount,
+        status: comparisons.status,
+        mode: comparisons.mode,
+        errorMessage: comparisons.errorMessage,
+      })
       .from(comparisons)
       .where(eq(comparisons.id, comparisonId))
       .limit(1);
+
+    // Stopped while waiting to start. Retry and refresh clear this message.
+    if (comp?.errorMessage === RESEARCH_STOPPED_MESSAGE) return;
 
     if (comp && comp.retryCount > MAX_RETRIES) {
       logger.warn("Max retries exceeded, marking as failed", { comparisonId, retries: comp.retryCount });
@@ -603,6 +638,8 @@ export async function runComparisonJob(
       provider: checkpoint.provider,
       db,
       taxonomy,
+      depth: toResearchDepth(comp?.mode),
+      measured: { resultsReturned: 0, discovered: new Set<string>(), pagesRead: 0 },
     };
 
     await ctx.checkpointBudget();
@@ -612,7 +649,7 @@ export async function runComparisonJob(
 
     // Update comparison status
     didStartExecution = true;
-    await updateComparisonProgress(ctx, 5, 0, { status: "running" });
+    await updateComparisonProgress(ctx, 5, 0, { status: "running", errorMessage: null });
 
     // Step 1: Parse query
     const parsed = await runParseStep(ctx);
@@ -687,7 +724,7 @@ export async function runComparisonJob(
       .from(comparisons)
       .where(eq(comparisons.id, comparisonId))
       .limit(1);
-    const result: ReturnType<typeof buildResultJson> & { benchmarks?: ComparisonBenchmarks; imagesCheckedAt?: string } = buildResultJson(
+    const result: ReturnType<typeof buildResultJson> & { benchmarks?: ComparisonBenchmarks; imagesCheckedAt?: string; stats?: ResearchStats } = buildResultJson(
       parsed,
       sources,
       facts,
@@ -698,6 +735,16 @@ export async function runComparisonJob(
       ctx.taxonomy,
     );
     if (benchmarkSnapshot) result.benchmarks = benchmarkSnapshot;
+    result.stats = measureResearch({
+      depth: ctx.depth,
+      durationMs: Date.now() - ctx.guardrails.startTime,
+      resultsReturned: ctx.measured.resultsReturned,
+      pagesDiscovered: ctx.measured.discovered.size,
+      sources,
+      pagesRead: ctx.measured.pagesRead,
+      facts,
+      dimensionsCompared: result.categories.length,
+    });
     const [imagesA = [], imagesB = []] = await imagesPromise;
     result.entities.a = attachImages(result.entities.a, imagesA);
     result.entities.b = attachImages(result.entities.b, imagesB);
@@ -740,6 +787,7 @@ export async function runComparisonJob(
       });
     }
 
+    await assertStillWanted(ctx);
     await db
       .update(comparisons)
       .set({
@@ -997,6 +1045,12 @@ export async function runComparisonJob(
     });
 
     const db = createDbClient();
+
+    // A stopped run is already in its final state: nothing to retry or announce.
+    if (error instanceof JobCancelledError || (await isStopped(db, comparisonId))) {
+      logger.info("Comparison research stopped by requester", { comparisonId });
+      return;
+    }
 
     // Atomic retry transition: only claim the retry if we are still under the
     // cap. This prevents two concurrent failures from double-incrementing or
@@ -1355,7 +1409,13 @@ async function runSearchStep(
     const perEntity = await Promise.all(
       entities.map(async (entity) => {
         checkGuardrails(ctx.guardrails);
-        const results = await searchEntitySources(entity.name, context, ctx.taxonomy.category, () => reserveAndCheckpoint(ctx, "search"));
+        const results = await searchEntitySources(entity.name, context, ctx.taxonomy.category, () => reserveAndCheckpoint(ctx, "search"), {
+          depth: ctx.depth,
+          onResults: (found) => {
+            ctx.measured.resultsReturned += found.length;
+            for (const item of found) ctx.measured.discovered.add(citationKey(item.url));
+          },
+        });
         return results.map((r) => ({
           title: r.title,
           url: r.url,
@@ -1447,7 +1507,9 @@ async function runExtractionStep(
     const selectedSources = selectExtractionSources(scrapeSources, {
       category: ctx.taxonomy.category,
       reusableFactCounts,
-      limit: Math.max(0, 8 - benchmarkPackets.length),
+      maxLimit: RESEARCH_DEPTH[ctx.depth].pagesRead,
+      pagesPerEntity: RESEARCH_DEPTH[ctx.depth].pagesPerEntity,
+      limit: Math.max(0, RESEARCH_DEPTH[ctx.depth].pagesRead - benchmarkPackets.length),
     });
 
     const topUrls = selectedSources.map((s) => s.url);
@@ -1465,6 +1527,7 @@ async function runExtractionStep(
         const page = pages[index];
         const source = sourcesByUrl.get(url);
         if (page) {
+          ctx.measured.pagesRead += 1;
           // Pushed before the first await below, so order follows topUrls.
           extracted.push({
             url: page.url,
@@ -1661,7 +1724,7 @@ async function runFactStep(
   try {
     const definition = getComparisonCategoryDefinition(ctx.taxonomy.category);
     const sourceContent = extracted
-      .map((e) => `### Source: ${e.title}\nURL: ${e.url}\nContent:\n${e.markdown.slice(0, 3000)}`)
+      .map((e) => `### Source: ${e.title}\nURL: ${e.url}\nContent:\n${e.markdown.slice(0, RESEARCH_DEPTH[ctx.depth].charsPerPage)}`)
       .join("\n\n---\n\n");
 
     const messages = [
@@ -1699,7 +1762,7 @@ async function runFactStep(
     const result = await ctx.provider.generateObject(messages, FactArraySchema, {
       beforeRequest: () => reserveAndCheckpoint(ctx, "ai"),
       onResponse: result => recordAIUsage(ctx, result.estimatedCost),
-      maxTokens: 4000,
+      maxTokens: RESEARCH_DEPTH[ctx.depth].factTokens,
     });
 
     await updateAiRun(ctx, runId, {

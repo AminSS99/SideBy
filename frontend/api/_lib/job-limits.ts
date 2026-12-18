@@ -13,6 +13,12 @@ export function getJobLimits() {
 
 export class JobBudgetExceededError extends Error {}
 
+/**
+ * The requester stopped the run. It shares the budget error's handling: no
+ * fallback swallows it and nothing retries it.
+ */
+export class JobCancelledError extends JobBudgetExceededError {}
+
 /** Reserve before dispatch so concurrent work cannot overshoot the call count. */
 export function reserveJobCall(state: { totalCost: number; startTime: number; searchCalls: number; aiCalls: number }, kind: "search" | "ai", limits = getJobLimits()): void {
   if (state.totalCost >= limits.maxCostUsd || Date.now() - state.startTime >= limits.maxTimeMs) {

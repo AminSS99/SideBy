@@ -4,6 +4,8 @@ import { z } from "zod";
 import { eq, desc, and, asc, or, sql, gt, isNull, inArray } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import { comparisons, aiRuns, aiRunSteps, comparisonEntities, comparisonFacts, comparisonSources, queryAnalytics } from "../../src/db/schema.js";
+import { RESEARCH_STOPPED_MESSAGE, toResearchDepth, type ResearchDepth } from "../../src/lib/research.js";
+import { httpUrlOrNull } from "./safe-url.js";
 import { runComparisonJob } from "./job-engine.js";
 import { getPrimaryProvider } from "./providers/index.js";
 import { logger } from "./log.js";
@@ -123,6 +125,13 @@ export type ComparisonJob = {
   sourcesFound?: number;
   factsExtracted?: number;
   dimensionsScored?: number;
+  createdAt?: string;
+  updatedAt?: string;
+  depth?: ResearchDepth;
+  /** The requester stopped this run. */
+  stopped?: boolean;
+  canStop?: boolean;
+  liveSources?: Array<{ title: string; url: string }>;
 };
 
 export type ComparisonActivityStep = {
@@ -142,6 +151,7 @@ export type ComparisonActivityStep = {
 
 export type ComparisonResult = {
   benchmarks?: import("../../src/lib/ai-benchmarks.js").ComparisonBenchmarks;
+  stats?: import("../../src/lib/research.js").ResearchStats;
   slug: string;
   query: string;
   context: string;
@@ -169,6 +179,9 @@ export type ComparisonHistoryItem = {
   sourceCount: number;
   progress: number;
   updatedAt: string;
+  createdAt?: string;
+  depth?: ResearchDepth;
+  stopped?: boolean;
   summary: string | null;
   entityA: string | null;
   entityB: string | null;
@@ -340,6 +353,7 @@ export interface CreateComparisonInput {
   orgId?: string;
   workspaceId?: string;
   projectId?: string;
+  depth?: ResearchDepth;
 }
 
 type ReusableComparisonRow = {
@@ -721,8 +735,11 @@ export const createComparisonJob = async (
     // Lookup is strictly tenant-scoped: check the caller's own bucket first,
     // then the public-only bucket. Private results of other tenants are never
     // placed in the public bucket.
-    const memoryHit =
-      comparisonCache.get<ComparisonResult>(
+    // Asking for deep research means asking for new research.
+    const wantsFresh = input.depth === "deep";
+    const memoryHit = wantsFresh
+      ? undefined
+      : comparisonCache.get<ComparisonResult>(
         userComparisonCacheKey(input.userId, normalized.canonicalSlug, input.workspaceId, input.projectId),
       ) ??
       comparisonCache.get<ComparisonResult>(publicComparisonCacheKey(normalized.canonicalSlug));
@@ -802,7 +819,7 @@ export const createComparisonJob = async (
     }
 
     // ─── Phase 11: True Result Reuse ──────────────────────────────────────────
-    const reusedSource = await findReusableComparison(db, input, normalized);
+    const reusedSource = wantsFresh ? undefined : await findReusableComparison(db, input, normalized);
     const isCached = reusedSource && isFreshEnough(reusedSource.updatedAt, normalized.category);
     const canServeStale =
       reusedSource && !isCached && isStaleButUsable(reusedSource.updatedAt, normalized.category);
@@ -856,6 +873,7 @@ export const createComparisonJob = async (
     try {
       await db.insert(comparisons).values({
         id,
+        mode: input.depth === "deep" ? "deep" : "default",
         query: parsed.normalizedQuery,
         slug: comparisonSlug,
         intentKey,
@@ -1202,6 +1220,25 @@ const getComparisonActivity = async (
   });
 };
 
+/** Pages found so far, shown while research runs (members only). */
+async function listLiveSources(
+  db: ReturnType<typeof createDbClient>,
+  comparisonId: string,
+): Promise<Array<{ title: string; url: string }>> {
+  try {
+    const rows = await db
+      .select({ title: comparisonSources.title, url: comparisonSources.url })
+      .from(comparisonSources)
+      .where(eq(comparisonSources.comparisonId, comparisonId))
+      .limit(24);
+    return rows
+      .filter((row) => Boolean(httpUrlOrNull(row.url)))
+      .map((row) => ({ title: row.title || row.url, url: row.url }));
+  } catch {
+    return [];
+  }
+}
+
 export const getComparisonJob = async (
   id: string,
   clerkUserId: string | null = null,
@@ -1287,6 +1324,12 @@ export const getComparisonJob = async (
     failedStep,
     retryable: isMember && d.status === "failed",
     activity,
+    createdAt: d.createdAt?.toISOString(),
+    updatedAt: d.updatedAt?.toISOString(),
+    depth: toResearchDepth(d.mode),
+    stopped: d.errorMessage === RESEARCH_STOPPED_MESSAGE,
+    canStop: isMember && isRunning && !d.result,
+    liveSources: isMember && isRunning ? await listLiveSources(db, id) : [],
     sourcesFound: d.sourceCount,
     factsExtracted: d.factsCount,
     dimensionsScored: d.dimensionsCount,
@@ -1634,6 +1677,9 @@ export const listComparisonHistory = async (
       sourceCount: comparisons.sourceCount,
       progress: comparisons.progress,
       updatedAt: comparisons.updatedAt,
+      createdAt: comparisons.createdAt,
+      mode: comparisons.mode,
+      errorMessage: comparisons.errorMessage,
       summary: sql<string | null>`${comparisons.result}->'verdict'->>'summary'`,
       entityA: sql<string | null>`${comparisons.result}->'entities'->'a'->>'name'`,
       entityB: sql<string | null>`${comparisons.result}->'entities'->'b'->>'name'`,
@@ -1664,6 +1710,9 @@ export const listComparisonHistory = async (
     sourceCount: row.sourceCount,
     progress: row.progress,
     updatedAt: row.updatedAt?.toISOString() || new Date().toISOString(),
+    createdAt: row.createdAt?.toISOString(),
+    depth: toResearchDepth(row.mode),
+    stopped: row.errorMessage === RESEARCH_STOPPED_MESSAGE,
     summary: row.summary || null,
     entityA: row.entityA || null,
     entityB: row.entityB || null,
