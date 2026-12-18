@@ -21,6 +21,9 @@ const VERSUS = /\s+(?:vs\.?|v\.s\.|versus|против|qarşı)\s+/iu;
 const ALTERNATIVE = /\s+(?:or|или|yoxsa|və ya)\s+/iu;
 const CONJUNCTION = /\s+(?:and|и|və)\s+/iu;
 const CONTEXT = /\s+(?:for|для)\s+(.+)$/iu;
+// "Is X or Y better?" wraps the options in a question rather than leading into them.
+const VERDICT_TAIL = /\s+(?:(?:a|the)\s+)?(?:better|best|cheaper|faster|safer|stronger|лучше|дешевле|(?:daha\s+)?yaxşıdır)(?:\s+(?:choice|option|buy|one))?$/iu;
+const QUESTION_VERB = /^(?:is|are|would)\s+/i;
 
 const tidy = (value: string) =>
   value
@@ -48,6 +51,10 @@ export function parseRequest(input: string): ParsedRequest | null {
   if (tail) {
     context = tail[1].replace(/[?!.,;:]+$/g, "").trim();
     text = text.slice(0, tail.index);
+  }
+
+  if (ALTERNATIVE.test(text) && VERDICT_TAIL.test(text)) {
+    text = text.replace(VERDICT_TAIL, "").replace(QUESTION_VERB, "");
   }
 
   // Commas list options only once another separator shows this is a comparison.

@@ -27,6 +27,12 @@ export interface SideByWebAppManifest {
   lang: string;
   dir: "ltr";
   categories: string[];
+  /** Text shared from another app opens the composer (Chromium; not iOS). */
+  share_target: {
+    action: string;
+    method: "GET";
+    params: { title?: string; text?: string; url?: string };
+  };
   icons: ManifestIcon[];
   shortcuts: Array<{
     name: string;
@@ -54,6 +60,7 @@ export const sideByManifest: SideByWebAppManifest = {
   lang: "en",
   dir: "ltr",
   categories: ["productivity", "business", "research"],
+  share_target: { action: "/app/comparisons", method: "GET", params: { text: "q" } },
   icons: [
     {
       src: "/icon-192.png",
@@ -83,14 +90,14 @@ export const sideByManifest: SideByWebAppManifest = {
   shortcuts: [
     {
       name: "New comparison",
-      short_name: "Research",
-      url: "/app/research",
+      short_name: "Compare",
+      url: "/app/comparisons",
       icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }],
     },
     {
-      name: "Comparison library",
-      short_name: "Library",
-      url: "/app/comparisons",
+      name: "Comparison history",
+      short_name: "History",
+      url: "/app",
       icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }],
     },
   ],

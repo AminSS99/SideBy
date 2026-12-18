@@ -73,6 +73,7 @@ import {
   classicMapToCanonical,
 } from "@/lib/handoff-weights";
 import type { ResearchDepth } from "@/lib/research";
+import { EDGE_GUARD, ownsHorizontalGesture, swipeStep } from "@/lib/swipe";
 import { CompareBoard } from "@/components/Comparison/compare/CompareBoard";
 import { ResearchReceipt } from "@/components/Comparison/compare/ResearchReceipt";
 
@@ -114,6 +115,8 @@ type ComparisonVersion = {
   createdAt: string;
 };
 
+const MOBILE_TABS = ["overview", "intelligence", "metadata"] as const;
+
 const ComparisonDetailPage = () => {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
@@ -129,7 +132,8 @@ const ComparisonDetailPage = () => {
   const [isVersionsOpen, setIsVersionsOpen] = useState(false);
   const [viewedHistoricalResult, setViewedHistoricalResult] = useState<ComparisonData | null>(null);
   const [viewedHistoricalVersionNumber, setViewedHistoricalVersionNumber] = useState<number | undefined>(undefined);
-  const [activeTab, setActiveTab] = useState<"overview" | "intelligence" | "metadata">("overview");
+  const [activeTab, setActiveTab] = useState<(typeof MOBILE_TABS)[number]>("overview");
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true,
   );
@@ -676,7 +680,26 @@ const ComparisonDetailPage = () => {
         </div>
         ) : (
         /* Mobile Tab-based Layout — mounted exclusively below 1024px */
-        <div className="space-y-6 pb-28 sm:space-y-8">
+        <div
+          className="space-y-6 pb-28 sm:space-y-8"
+          onTouchStart={(event) => {
+            const touch = event.touches[0];
+            const fromEdge = touch.clientX < EDGE_GUARD || touch.clientX > window.innerWidth - EDGE_GUARD;
+            swipeStart.current =
+              event.touches.length > 1 || fromEdge || ownsHorizontalGesture(event.target, event.currentTarget)
+                ? null
+                : { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(event) => {
+            const start = swipeStart.current;
+            swipeStart.current = null;
+            if (!start) return;
+            const touch = event.changedTouches[0];
+            const step = swipeStep(touch.clientX - start.x, touch.clientY - start.y);
+            const next = MOBILE_TABS[MOBILE_TABS.indexOf(activeTab) + step];
+            if (step !== 0 && next) setActiveTab(next);
+          }}
+        >
           {activeTab === "overview" && (
             <div id="comparison-panel-overview" role="tabpanel" aria-labelledby="comparison-tab-overview" className="space-y-6 animate-fadeIn sm:space-y-8">
               <ComparisonHeader

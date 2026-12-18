@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
 import { ResearchIsland } from "@/components/layout/ResearchIsland";
+import { ConnectionStatus } from "@/components/layout/ConnectionStatus";
 import { ResearchNav, SidebarResearch } from "@/components/layout/ResearchNav";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -290,6 +291,7 @@ const AppShell = () => {
               </Button>
             </div>
           </div>
+          <ConnectionStatus />
         </div>
 
       </Dialog.Root>

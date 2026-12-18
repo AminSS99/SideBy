@@ -42,6 +42,19 @@ describe("natural requests", () => {
     expect(parseRequest(input)).toEqual({ options, context });
   });
 
+  it.each([
+    ["Is an iPhone or a Samsung Galaxy better for photography?", ["iPhone", "Samsung Galaxy"], "photography"],
+    ["Is Neon or Supabase the better choice", ["Neon", "Supabase"], ""],
+    ["Berlin or Munich cheaper for students?", ["Berlin", "Munich"], "students"],
+    ["React или Vue лучше", ["React", "Vue"], ""],
+  ])("unwraps the question %s", (input, options, context) => {
+    expect(parseRequest(input)).toEqual({ options, context });
+  });
+
+  it("keeps a name that merely starts like a verdict", () => {
+    expect(parseRequest("Best Buy or Amazon")?.options).toEqual(["Best Buy", "Amazon"]);
+  });
+
   it.each(["MacBook Air", "Dungeons and Dragons", "why is the sky blue"])("leaves %s alone", (input) => {
     expect(parseRequest(input)).toBeNull();
   });

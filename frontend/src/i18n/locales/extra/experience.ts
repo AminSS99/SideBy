@@ -147,6 +147,9 @@ export const en = {
   "exp.history.confirmBody": "The research, its sources and notes are removed for good.",
   "exp.history.deleted": "Comparison deleted",
   "exp.history.deleteFail": "Couldn't delete this comparison",
+  // ── Connection ──
+  "exp.net.offline": "You're offline. Loaded pages stay readable; new research needs a connection.",
+  "exp.net.back": "Back online. Refreshing.",
 } as const;
 
 export const az: Record<keyof typeof en, string> = {
@@ -293,6 +296,8 @@ export const az: Record<keyof typeof en, string> = {
   "exp.history.confirmBody": "Araşdırma, mənbələri və qeydlər birdəfəlik silinəcək.",
   "exp.history.deleted": "Müqayisə silindi",
   "exp.history.deleteFail": "Müqayisəni silmək alınmadı",
+  "exp.net.offline": "Oflaynsınız. Açılmış səhifələr oxunur; yeni araşdırma üçün bağlantı lazımdır.",
+  "exp.net.back": "Bağlantı bərpa olundu. Yenilənir.",
 };
 
 export const ru: Record<keyof typeof en, string> = {
@@ -439,4 +444,6 @@ export const ru: Record<keyof typeof en, string> = {
   "exp.history.confirmBody": "Исследование, источники и заметки будут удалены безвозвратно.",
   "exp.history.deleted": "Сравнение удалено",
   "exp.history.deleteFail": "Не удалось удалить сравнение",
+  "exp.net.offline": "Вы офлайн. Открытые страницы доступны; для нового исследования нужно соединение.",
+  "exp.net.back": "Соединение восстановлено. Обновляем.",
 };
