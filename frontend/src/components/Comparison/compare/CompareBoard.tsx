@@ -153,7 +153,7 @@ export function CompareBoard({ result, comparisonId, weights = {}, onWeightsChan
         {(["a", "b"] as const).map((side) => (
           <div key={side} className={cn("flex min-w-0 flex-col gap-2", side === "b" && "order-3 items-end text-right")}>
             <div className={cn("flex min-w-0 max-w-full items-center gap-2", side === "b" && "flex-row-reverse")}>
-              <EntityMark name={names[side]} className="h-9 w-9 text-sm" />
+              <EntityMark name={names[side]} other={names[side === "a" ? "b" : "a"]} className="h-9 w-9 text-sm" />
               <p className="min-w-0 break-words font-serif text-lg leading-tight text-white sm:text-2xl">{names[side]}</p>
             </div>
             {totals && (

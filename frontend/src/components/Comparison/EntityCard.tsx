@@ -1,29 +1,25 @@
-import React, { useRef, useState } from "react";
+import React, { useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { colors } from "@/config/brand";
-import { resolveLogo } from "@/lib/logos";
+import { EntityMark } from "@/components/composer/EntityMark";
 import { panelClass } from "./constants";
 import { EntityGallery } from "./EntityGallery";
 import type { ComparisonData, Entity } from "./types";
-import { readEntityImages } from "@/lib/entityImages";
 import { useT } from "@/i18n";
 
 interface EntityCardProps {
   entity: Entity;
   side: "a" | "b";
+  otherName?: string;
   /** Real, per-entity figures derived from the result (never decorative). */
   stats: { facts: number; confidence: number | null; wins: number };
 }
 
-export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
+export const EntityCard = ({ entity, side, otherName, stats }: EntityCardProps) => {
   const t = useT();
   const cardRef = useRef<HTMLDivElement>(null);
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
   const accentColor = side === "a" ? colors.entityA : colors.entityB;
-  const verifiedLogo = readEntityImages(entity.images).find((image) => image.role === "logo");
-  const knownLogo = resolveLogo(entity.name);
-  const logoUrl = knownLogo?.source === "local" ? knownLogo.url : verifiedLogo?.url ?? knownLogo?.url;
 
   // 3D Tilt Effect on Mouse Move (fine pointers only, respecting reduced motion)
   useGSAP(() => {
@@ -76,31 +72,7 @@ export const EntityCard = ({ entity, side, stats }: EntityCardProps) => {
     >
       <EntityGallery entity={entity} accentColor={accentColor} className="mb-5" />
       <div className="mb-6 flex items-center gap-4 sm:gap-5 transform-translate-z-20">
-        {logoUrl && logoUrl !== failedLogoUrl ? (
-          <div 
-            className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-sm overflow-hidden bg-[#1a1a1a] border border-[#333] shadow-lg shrink-0"
-            style={{ background: `${accentColor}10` }}
-          >
-            <img
-              src={logoUrl}
-              alt={entity.name}
-              className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
-              onError={() => setFailedLogoUrl(logoUrl)}
-              loading="lazy"
-            />
-          </div>
-        ) : (
-          <div
-            className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-sm border font-serif text-xl sm:text-2xl shadow-lg shrink-0"
-            style={{
-              borderColor: `${accentColor}40`,
-              background: `${accentColor}10`,
-              color: accentColor,
-            }}
-          >
-            {entity.mark || entity.name.charAt(0).toUpperCase()}
-          </div>
-        )}
+        <EntityMark name={entity.name} other={otherName} className="h-12 w-12 rounded-sm font-serif text-xl shadow-lg sm:h-14 sm:w-14 sm:text-2xl" />
         <div className="min-w-0">
           <p className="font-serif text-xl sm:text-2xl text-[#fdfbf7] truncate">{entity.name}</p>
           <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/60 mt-1 truncate">
@@ -150,7 +122,7 @@ export function ComparisonEntityCards({ result, className = "" }: { result: Comp
     <div className={`grid grid-cols-1 gap-3 break-inside-avoid sm:gap-5 md:grid-cols-2 ${className}`}>
       {(["a", "b"] as const).map((side) => (
         <div key={side} className="ch-card perspective-1000">
-          <EntityCard entity={result.entities[side]} side={side} stats={entityStats(result, side)} />
+          <EntityCard entity={result.entities[side]} side={side} otherName={result.entities[side === "a" ? "b" : "a"].name} stats={entityStats(result, side)} />
         </div>
       ))}
     </div>

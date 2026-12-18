@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findEntity, peersOf, searchCatalog, suggestCorrection } from "../catalog";
 import { parseRequest } from "../naturalQuery";
-import { getEntityLogo } from "@/lib/logos";
 
 describe("entity catalog", () => {
   it("matches names, aliases and other scripts", () => {
@@ -23,11 +22,6 @@ describe("entity catalog", () => {
     const peers = peersOf("Neon").map((item) => item.name);
     expect(peers).toContain("Supabase");
     expect(peers).not.toContain("Neon");
-  });
-
-  it("does not give a brand logo to a name that merely contains its letters", () => {
-    expect(getEntityLogo("Google Pixel")).not.toContain("/go/");
-    expect(getEntityLogo("Go")).toContain("/go/");
   });
 });
 

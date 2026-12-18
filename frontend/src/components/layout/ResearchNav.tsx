@@ -114,7 +114,7 @@ function Entry({ item, expanded }: { item: ResearchItem; expanded: boolean }) {
         }
       >
         <span className="relative grid h-7 w-7 shrink-0 place-items-center">
-          <EntityMark name={item.entityA || item.query} className="h-6 w-6 text-[11px]" />
+          <EntityMark name={item.entityA || item.query} other={item.entityB ?? undefined} className="h-6 w-6 text-[11px]" />
           {running && (
             <svg aria-hidden="true" viewBox="0 0 32 32" className="absolute -inset-0.5 h-8 w-8 -rotate-90">
               <circle cx="16" cy="16" r="14.5" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="2" />

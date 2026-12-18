@@ -1,4 +1,5 @@
 import React, { Fragment, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import { EntityMark } from "@/components/composer/EntityMark";
 import {
   CheckCircle2,
   Clock3,
@@ -880,9 +881,15 @@ const ComparisonRow = ({
             ))}
           </div>
 
-          <h2 className="mt-4 break-words font-serif text-2xl tracking-tight text-[#fffaf1]">
-            {title}
-          </h2>
+          <div className="mt-4 flex min-w-0 items-center gap-3">
+            {item.entityA && item.entityB && (
+              <span className="flex shrink-0 -space-x-2">
+                <EntityMark name={item.entityA} other={item.entityB} className="h-10 w-10 rounded-xl text-sm" />
+                <EntityMark name={item.entityB} other={item.entityA} className="h-10 w-10 rounded-xl text-sm" />
+              </span>
+            )}
+            <h2 className="min-w-0 break-words font-serif text-2xl tracking-tight text-[#fffaf1]">{title}</h2>
+          </div>
           <p className="mt-2 break-words text-[10px] font-bold uppercase leading-5 tracking-wider text-[#fdfbf7]/60">{item.query}</p>
 
           {item.summary && (

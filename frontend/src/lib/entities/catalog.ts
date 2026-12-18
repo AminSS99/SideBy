@@ -11,95 +11,93 @@ export type EntityKind =
 export interface CatalogEntity {
   name: string;
   kind: EntityKind;
-  /** Simple Icons slug, only where the brand mark exists there. */
-  icon?: string;
   aliases: string[];
 }
 
-/** `Name|icon|alias,alias` keeps the list readable; empty parts are fine. */
+/** `Name|alias,alias` keeps the list readable. */
 const RAW: Record<EntityKind, string[]> = {
   framework: [
-    "React|react|reactjs,react.js", "Vue|vuedotjs|vue.js,vuejs", "Svelte|svelte|sveltekit", "Angular|angular",
-    "Next.js|nextdotjs|nextjs", "Nuxt|nuxt|nuxtjs", "Astro|astro", "Remix|remix", "SolidJS|solid|solid.js",
-    "Django|django", "Ruby on Rails|rubyonrails|rails", "Laravel|laravel", "Flutter|flutter",
-    "React Native|react|rn", "Tailwind CSS|tailwindcss|tailwind", "Bootstrap|bootstrap", "FastAPI|fastapi",
-    "Express|express|expressjs", "Spring Boot|springboot|spring",
+    "React|reactjs,react.js", "Vue|vue.js,vuejs", "Svelte|sveltekit", "Angular",
+    "Next.js|nextjs", "Nuxt|nuxtjs", "Astro", "Remix", "SolidJS|solid.js",
+    "Django", "Ruby on Rails|rails", "Laravel", "Flutter",
+    "React Native|rn", "Tailwind CSS|tailwind", "Bootstrap", "FastAPI",
+    "Express|expressjs", "Spring Boot|spring",
   ],
   database: [
-    "Neon|neon|neondb,neon postgres", "Supabase|supabase", "Turso|turso|libsql", "PlanetScale|planetscale",
-    "Firebase|firebase", "MongoDB|mongodb|mongo", "PostgreSQL|postgresql|postgres", "MySQL|mysql",
-    "SQLite|sqlite", "Redis|redis", "Upstash|upstash", "CockroachDB|cockroachlabs|cockroach",
-    "Convex|convex", "DynamoDB||aws dynamodb",
+    "Neon|neondb,neon postgres", "Supabase", "Turso|libsql", "PlanetScale",
+    "Firebase", "MongoDB|mongo", "PostgreSQL|postgres", "MySQL",
+    "SQLite", "Redis", "Upstash", "CockroachDB|cockroach",
+    "Convex", "DynamoDB|aws dynamodb",
   ],
   hosting: [
-    "Vercel|vercel", "Netlify|netlify", "Render|render", "Railway|railway", "Cloudflare|cloudflare",
-    "Fly.io|flydotio|flyio", "Heroku|heroku", "DigitalOcean|digitalocean", "AWS||amazon web services",
-    "Google Cloud|googlecloud|gcp", "Azure||microsoft azure", "Hetzner|hetzner",
+    "Vercel", "Netlify", "Render", "Railway", "Cloudflare",
+    "Fly.io|flyio", "Heroku", "DigitalOcean", "AWS|amazon web services",
+    "Google Cloud|gcp", "Azure|microsoft azure", "Hetzner",
   ],
   language: [
-    "TypeScript|typescript|ts", "JavaScript|javascript|js", "Python|python", "Rust|rust", "Go|go|golang",
-    "Java|openjdk", "Kotlin|kotlin", "Swift|swift", "Ruby|ruby", "PHP|php", "C#||csharp", "C++|cplusplus|cpp",
-    "Elixir|elixir", "Zig|zig", "Dart|dart",
+    "TypeScript|ts", "JavaScript|js", "Python", "Rust", "Go|golang",
+    "Java", "Kotlin", "Swift", "Ruby", "PHP", "C#|csharp", "C++|cpp",
+    "Elixir", "Zig", "Dart",
   ],
   ai: [
-    "ChatGPT|openai|chat gpt,gpt", "Claude|claude|anthropic claude", "Gemini|googlegemini|google gemini",
-    "DeepSeek|deepseek", "Grok|x|xai grok", "Perplexity|perplexity", "Mistral|mistralai", "Llama|meta|meta llama",
-    "Qwen|alibabacloud", "GitHub Copilot|githubcopilot|copilot", "Midjourney|", "Cursor|cursor",
-    "Windsurf|windsurf", "Claude Code|claude",
+    "ChatGPT|chat gpt,gpt", "Claude|anthropic claude", "Gemini|google gemini",
+    "DeepSeek", "Grok|xai grok", "Perplexity", "Mistral", "Llama|meta llama",
+    "Qwen", "GitHub Copilot|copilot", "Midjourney", "Cursor",
+    "Windsurf", "Claude Code",
   ],
   editor: [
-    "VS Code|vscodium|visual studio code,vscode", "Zed|zedindustries", "Neovim|neovim|nvim", "Vim|vim",
-    "IntelliJ IDEA|intellijidea|intellij", "Xcode|xcode", "WebStorm|webstorm",
+    "VS Code|visual studio code,vscode", "Zed", "Neovim|nvim", "Vim",
+    "IntelliJ IDEA|intellij", "Xcode", "WebStorm",
   ],
   productivity: [
-    "Notion|notion", "Obsidian|obsidian", "Linear|linear", "Jira|jira", "Asana|asana", "Trello|trello",
-    "Slack|slack", "Microsoft Teams||teams", "Discord|discord", "Figma|figma", "Sketch|sketch",
-    "Canva|", "Coda|coda", "ClickUp|clickup", "Todoist|todoist", "Zoom|zoom",
+    "Notion", "Obsidian", "Linear", "Jira", "Asana", "Trello",
+    "Slack", "Microsoft Teams|teams", "Discord", "Figma", "Sketch",
+    "Canva", "Coda", "ClickUp", "Todoist", "Zoom",
   ],
-  payments: ["Stripe|stripe", "Paddle|paddle", "Lemon Squeezy|lemonsqueezy|lemonsqueezy", "PayPal|paypal", "Wise|wise", "Revolut|revolut"],
+  payments: ["Stripe", "Paddle", "Lemon Squeezy|lemonsqueezy", "PayPal", "Wise", "Revolut"],
   phone: [
-    "iPhone|apple|apple iphone", "iPhone 16|apple", "iPhone 16 Pro|apple", "iPhone 17|apple", "iPhone 17 Pro|apple",
-    "Samsung Galaxy|samsung|samsung,galaxy", "Samsung Galaxy S25|samsung|galaxy s25", "Samsung Galaxy S25 Ultra|samsung|s25 ultra",
-    "Google Pixel|google|pixel", "Google Pixel 9|google|pixel 9", "Google Pixel 10|google|pixel 10",
-    "OnePlus|oneplus", "Xiaomi|xiaomi", "Nothing Phone|",
+    "iPhone|apple iphone", "iPhone 16", "iPhone 16 Pro", "iPhone 17", "iPhone 17 Pro",
+    "Samsung Galaxy|samsung,galaxy", "Samsung Galaxy S25|galaxy s25", "Samsung Galaxy S25 Ultra|s25 ultra",
+    "Google Pixel|pixel", "Google Pixel 9|pixel 9", "Google Pixel 10|pixel 10",
+    "OnePlus", "Xiaomi", "Nothing Phone",
   ],
   laptop: [
-    "MacBook Air|apple|mac book air", "MacBook Pro|apple|mac book pro", "ThinkPad|lenovo|lenovo thinkpad",
-    "Dell XPS|dell|xps", "Surface Laptop||microsoft surface", "Framework Laptop|framework",
-    "ASUS Zenbook|asus|zenbook", "iPad Pro|apple", "iPad Air|apple",
+    "MacBook Air|mac book air", "MacBook Pro|mac book pro", "ThinkPad|lenovo thinkpad",
+    "Dell XPS|xps", "Surface Laptop|microsoft surface", "Framework Laptop",
+    "ASUS Zenbook|zenbook", "iPad Pro", "iPad Air",
   ],
-  audio: ["AirPods Pro|apple|airpods", "Sony WH-1000XM5|sony|xm5", "Bose QuietComfort|bose|bose qc", "Sennheiser Momentum|sennheiser", "Galaxy Buds|samsung"],
-  console: ["PlayStation 5|playstation|ps5", "Xbox Series X||xbox", "Nintendo Switch 2|nintendoswitch|switch 2", "Steam Deck|steamdeck"],
-  streaming: ["Netflix|netflix", "Spotify|spotify", "Apple Music|applemusic", "YouTube Music|youtubemusic", "Disney+||disney plus", "HBO Max|hbomax|max", "Prime Video||amazon prime video", "YouTube|youtube"],
-  car: ["Tesla Model 3|tesla", "Tesla Model Y|tesla", "BMW|bmw", "Mercedes-Benz|mercedes|mercedes", "Audi|audi", "Toyota|toyota", "Volkswagen|volkswagen|vw", "BYD|byd", "Hyundai|hyundai", "Kia|kia"],
+  audio: ["AirPods Pro|airpods", "Sony WH-1000XM5|xm5", "Bose QuietComfort|bose qc", "Sennheiser Momentum", "Galaxy Buds"],
+  console: ["PlayStation 5|ps5", "Xbox Series X|xbox", "Nintendo Switch 2|switch 2", "Steam Deck"],
+  streaming: ["Netflix", "Spotify", "Apple Music", "YouTube Music", "Disney+|disney plus", "HBO Max|max", "Prime Video|amazon prime video", "YouTube"],
+  car: ["Tesla Model 3", "Tesla Model Y", "BMW", "Mercedes-Benz|mercedes", "Audi", "Toyota", "Volkswagen|vw", "BYD", "Hyundai", "Kia"],
   city: [
-    "Berlin||берлин,berlın", "Munich||münchen,muenchen,мюнхен,münhen", "Hamburg||гамбург", "Frankfurt||франкфурт",
-    "Saarbrücken||saarbruecken,саарбрюккен", "Vienna||wien,вена,vyana", "Zurich||zürich,цюрих", "Amsterdam||амстердам",
-    "London||лондон", "Paris||париж", "Lisbon||lisboa,лиссабон", "Barcelona||барселона", "Madrid||мадрид",
-    "Prague||praha,прага", "Warsaw||варшава", "Istanbul||стамбул,i̇stanbul", "Baku||bakı,баку", "Dubai||дубай",
-    "New York||nyc", "San Francisco||sf", "Toronto", "Tokyo||токио", "Singapore||сингапур",
+    "Berlin|берлин,berlın", "Munich|münchen,muenchen,мюнхен,münhen", "Hamburg|гамбург", "Frankfurt|франкфурт",
+    "Saarbrücken|saarbruecken,саарбрюккен", "Vienna|wien,вена,vyana", "Zurich|zürich,цюрих", "Amsterdam|амстердам",
+    "London|лондон", "Paris|париж", "Lisbon|lisboa,лиссабон", "Barcelona|барселона", "Madrid|мадрид",
+    "Prague|praha,прага", "Warsaw|варшава", "Istanbul|стамбул,i̇stanbul", "Baku|bakı,баку", "Dubai|дубай",
+    "New York|nyc", "San Francisco|sf", "Toronto", "Tokyo|токио", "Singapore|сингапур",
   ],
   country: [
-    "Germany||deutschland,германия,almaniya", "Austria||австрия,avstriya", "Netherlands||holland,нидерланды",
-    "Portugal||португалия", "Spain||испания,i̇spaniya", "France||франция", "Poland||польша", "Switzerland||швейцария",
-    "United Kingdom||uk,britain", "United States||usa,us", "Canada||канада", "Japan||япония",
-    "Azerbaijan||азербайджан,azərbaycan", "Turkey||türkiye,турция",
+    "Germany|deutschland,германия,almaniya", "Austria|австрия,avstriya", "Netherlands|holland,нидерланды",
+    "Portugal|португалия", "Spain|испания,i̇spaniya", "France|франция", "Poland|польша", "Switzerland|швейцария",
+    "United Kingdom|uk,britain", "United States|usa,us", "Canada|канада", "Japan|япония",
+    "Azerbaijan|азербайджан,azərbaycan", "Turkey|türkiye,турция",
   ],
   university: [
-    "TU Berlin||technische universität berlin,technical university of berlin",
-    "Saarland University||universität des saarlandes,uni saarland",
-    "TU Munich||tum,technical university of munich", "LMU Munich||lmu", "RWTH Aachen||rwth",
-    "Heidelberg University||uni heidelberg", "KIT||karlsruhe institute of technology", "ETH Zurich||eth",
-    "TU Delft||delft", "EPFL", "University of Oxford||oxford", "University of Cambridge||cambridge",
-    "MIT|", "Stanford University||stanford", "ADA University||ada", "Baku State University||bsu",
+    "TU Berlin|technische universität berlin,technical university of berlin",
+    "Saarland University|universität des saarlandes,uni saarland",
+    "TU Munich|tum,technical university of munich", "LMU Munich|lmu", "RWTH Aachen|rwth",
+    "Heidelberg University|uni heidelberg", "KIT|karlsruhe institute of technology", "ETH Zurich|eth",
+    "TU Delft|delft", "EPFL", "University of Oxford|oxford", "University of Cambridge|cambridge",
+    "MIT", "Stanford University|stanford", "ADA University|ada", "Baku State University|bsu",
   ],
-  sport: ["Real Madrid||реал мадрид", "FC Barcelona||barca,барселона фк", "Manchester City||man city", "Manchester United||man utd", "Arsenal", "Liverpool", "Bayern Munich||bayern,fc bayern"],
+  sport: ["Real Madrid|реал мадрид", "FC Barcelona|barca,барселона фк", "Manchester City|man city", "Manchester United|man utd", "Arsenal", "Liverpool", "Bayern Munich|bayern,fc bayern"],
 };
 
 export const ENTITY_CATALOG: CatalogEntity[] = (Object.keys(RAW) as EntityKind[]).flatMap((kind) =>
   RAW[kind].map((row) => {
-    const [name, icon, aliases] = row.split("|");
-    return { name, kind, icon: icon || undefined, aliases: aliases ? aliases.split(",") : [] };
+    const [name, aliases] = row.split("|");
+    return { name, kind, aliases: aliases ? aliases.split(",") : [] };
   }),
 );
 

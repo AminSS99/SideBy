@@ -234,6 +234,13 @@ No new variables. Relevant existing names: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KE
 Added after this report: `KEENABLE_API_KEY` (optional). With it set, Keenable search is tried
 right after Tavily (`api/_lib/search.ts`).
 
+Added after this report: logos are found on demand (`api/_lib/logo-resolver.ts`,
+`GET /api/logos?name=…&with=…`). A model names the brand, the image comes from Wikidata or the
+brand's own site, and Gemini inspects it. An image Gemini could not inspect is shown only when its
+source is tied to the brand, and is kept for a day instead of permanently. Optional caps:
+`LOGO_RESOLVES_PER_DAY`, `LOGO_RESOLVES_PER_VISITOR_PER_DAY`, `LOGO_VISION_DAILY_CAP`. This
+replaces the fixed logo list.
+
 ## 14. Deployment
 
 1. `pnpm install` (lockfile changed).

@@ -88,6 +88,7 @@ import discoveriesCurrent from "./_routes/discoveries/current.js";
 import discoveriesEvent from "./_routes/discoveries/event.js";
 import searchHandler from "./_routes/search.js";
 import webSearchHandler from "./_routes/web-search.js";
+import logosHandler from "./_routes/logos.js";
 import seoSitemap from "./_routes/seo/sitemap.js";
 import seoPage from "./_routes/seo/page.js";
 import settingsHandler from "./_routes/settings.js";
@@ -325,6 +326,7 @@ async function routeRequest(
     preferences: preferencesHandler,
     "ai-ledger": aiLedgerHandler,
     library: libraryHandler,
+    logos: logosHandler,
   };
 
   if (segment1 === undefined && singleHandlers[segment0]) {

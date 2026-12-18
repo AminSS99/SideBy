@@ -155,7 +155,7 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
                   onSelect={() => runCommand(() => navigate(`/app/comparisons/${item.id}`))}
                   className="text-[#fdfbf7]/80 aria-selected:bg-white/5 aria-selected:text-white cursor-pointer rounded-sm mb-1"
                 >
-                  <EntityMark name={item.entityA || item.query} className="mr-3 h-5 w-5 text-[10px]" />
+                  <EntityMark name={item.entityA || item.query} other={item.entityB ?? undefined} className="mr-3 h-5 w-5 text-[10px]" />
                   <span className="min-w-0 flex-1 truncate normal-case tracking-normal">{researchTitle(item)}</span>
                   {item.status === "running" && (
                     <span className="ml-3 shrink-0 text-[10px] font-semibold tabular-nums text-orange-300">{Math.round(item.progress ?? 0)}%</span>

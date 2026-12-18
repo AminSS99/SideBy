@@ -215,12 +215,12 @@ export const ResearchLoader = ({
                 return (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-orange-500/20 bg-orange-500/10 py-1 pl-1 pr-2.5 text-xs font-semibold text-orange-300">
-                      <EntityMark name={parts[0].trim()} className="h-6 w-6" />
+                      <EntityMark name={parts[0].trim()} other={parts[1].trim()} className="h-6 w-6" />
                       {t("rl.optionA", { name: parts[0].trim() })}
                     </span>
                     <span className="text-xs font-medium text-white/60">vs</span>
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/20 bg-sky-500/10 py-1 pl-1 pr-2.5 text-xs font-semibold text-sky-300">
-                      <EntityMark name={parts[1].trim()} className="h-6 w-6" />
+                      <EntityMark name={parts[1].trim()} other={parts[0].trim()} className="h-6 w-6" />
                       {t("rl.optionB", { name: parts[1].trim() })}
                     </span>
                   </div>

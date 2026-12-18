@@ -182,8 +182,8 @@ export function ExampleIdeas({
           ? pairs.map(([a, b]) => (
               <button key={`${a}|${b}`} type="button" onClick={() => onPickPair(a, b)} className={cn(chip, chipIdle, "inline-flex items-center gap-1.5 pl-1.5")}>
                 <span className="flex -space-x-1.5">
-                  <EntityMark name={a} className="h-6 w-6 rounded-full" />
-                  <EntityMark name={b} className="h-6 w-6 rounded-full" />
+                  <EntityMark name={a} other={b} className="h-6 w-6 rounded-full" />
+                  <EntityMark name={b} other={a} className="h-6 w-6 rounded-full" />
                 </span>
                 <span className="max-w-[12rem] truncate">{a} · {b}</span>
               </button>

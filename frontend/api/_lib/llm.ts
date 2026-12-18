@@ -215,6 +215,40 @@ const callGemini = async (messages: LLMMessage[], modelOverride?: string, signal
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 };
 
+/** Asks Gemini about one image. It has its own daily cap, apart from text calls. */
+export const llmLook = async (
+  question: string,
+  image: { mimeType: string; data: string },
+  opts: { budget: string; cap: number; signal?: AbortSignal },
+): Promise<string> => {
+  const key = process.env.GEMINI_API_KEY;
+  if (!isKeyConfigured(key)) throw new Error("GEMINI_API_KEY not configured.");
+  const budget = await checkGlobalDailyBudget(opts.budget, opts.cap);
+  if (!budget.allowed) throw new Error("Image inspection daily cap reached.");
+  const model = process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL;
+  const url =
+    process.env.GEMINI_API_URL ||
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const ask = () => fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key! },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: question }, { inline_data: { mime_type: image.mimeType, data: image.data } }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 600, thinkingConfig: { thinkingLevel: "low" } },
+    }),
+    signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000),
+  });
+  let response = await ask();
+  // A short throttle is worth waiting out once.
+  if (response.status === 429 || response.status === 503) {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    response = await ask();
+  }
+  if (!response.ok) throw new Error(`Gemini error: ${response.status}`);
+  const data = (await response.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+};
+
 const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.DEEPSEEK_API_KEY!;
   const url = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";

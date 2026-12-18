@@ -92,7 +92,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
       </label>
       <div className="relative">
         {value.trim() && findEntity(value) && (
-          <EntityMark name={value} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 animate-in fade-in zoom-in-75 duration-200" />
+          <EntityMark name={value} other={other} settle={900} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 animate-in fade-in zoom-in-75 duration-200" />
         )}
         <Input
           ref={ref}
@@ -164,7 +164,7 @@ export const EntityCombobox = forwardRef<HTMLInputElement, EntityComboboxProps>(
                 index === active ? "bg-orange-400/10 text-white" : "text-white/80",
               )}
             >
-              <EntityMark name={option.name} />
+              <EntityMark name={option.name} other={other} />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{option.name}</span>
               <span className="shrink-0 text-[10px] text-white/60">{option.hint}</span>
             </li>
