@@ -1,33 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { StatusIsland, type IslandTask } from "@/components/kokonutui/status-island";
-import { apiFetch } from "@/lib/api";
-import { buildApiUrl } from "@/config/env";
-import { RESEARCH_STARTED_EVENT } from "@/lib/background-research";
+import { researchTitle, useResearchFeed } from "@/lib/research-feed";
 import { useT } from "@/i18n";
 import "./bottom-notices.css";
 
-type HistoryItem = {
-  id: string;
-  query: string;
-  status: "running" | "completed" | "failed";
-  progress: number | null;
-  entityA: string | null;
-  entityB: string | null;
-};
-
 type Tracked = { id: string; detail: string; status: IslandTask["status"]; progress?: number };
 
-const POLL_MS = 4000;
 const DONE_VISIBLE_MS = 6000;
 
-const titleOf = (item: HistoryItem) =>
-  item.entityA && item.entityB ? `${item.entityA} vs ${item.entityB}` : item.query;
-
 /**
- * Reports comparisons that are researching in the background, app-wide.
- * Polls only while something is running (and the tab is visible); a run that
- * finishes this session turns into "ready" with an Open action.
+ * Reports comparisons that are researching in the background, app-wide. A run
+ * that finishes this session turns into "ready" with an Open action; one the
+ * reader stopped just leaves.
  */
 export function ResearchIsland() {
   const t = useT();
@@ -35,66 +20,35 @@ export function ResearchIsland() {
   const { pathname } = useLocation();
   const [tracked, setTracked] = useState<Tracked[]>([]);
   const seenRunning = useRef(new Set<string>());
-  const timer = useRef(0);
-  const inFlight = useRef(false);
-
-  const poll = useCallback(async () => {
-    window.clearTimeout(timer.current);
-    if (inFlight.current) return;
-    inFlight.current = true;
-    let keepPolling = false;
-    try {
-      const res = await apiFetch(buildApiUrl("/api/comparisons?limit=10"));
-      if (!res.ok) return;
-      const { comparisons = [] } = (await res.json()) as { comparisons?: HistoryItem[] };
-      const byId = new Map(comparisons.map((item) => [item.id, item]));
-      keepPolling = comparisons.some((item) => item.status === "running");
-
-      setTracked((prev) => {
-        const next: Tracked[] = [];
-        // Keep the island's order stable: existing tasks first, new ones after.
-        for (const task of prev) {
-          const item = byId.get(task.id);
-          if (!item) {
-            if (task.status !== "running") next.push(task);
-            continue;
-          }
-          byId.delete(task.id);
-          if (item.status === "running") {
-            next.push({ ...task, detail: titleOf(item), status: "running", progress: (item.progress ?? 0) / 100 });
-          } else if (seenRunning.current.has(item.id)) {
-            next.push({ ...task, detail: titleOf(item), status: item.status === "completed" ? "done" : "error", progress: undefined });
-          }
-        }
-        for (const item of byId.values()) {
-          if (item.status !== "running") continue;
-          next.push({ id: item.id, detail: titleOf(item), status: "running", progress: (item.progress ?? 0) / 100 });
-        }
-        for (const task of next) if (task.status === "running") seenRunning.current.add(task.id);
-        return next;
-      });
-    } catch {
-      // Background status is best-effort; the comparison pages show the real state.
-    } finally {
-      inFlight.current = false;
-      if (keepPolling && !document.hidden) timer.current = window.setTimeout(() => void poll(), POLL_MS);
-    }
-  }, []);
+  const comparisons = useResearchFeed();
 
   useEffect(() => {
-    void poll();
-    const onStarted = () => void poll();
-    const onVisibility = () => {
-      if (!document.hidden) void poll();
-    };
-    window.addEventListener(RESEARCH_STARTED_EVENT, onStarted);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.clearTimeout(timer.current);
-      window.removeEventListener(RESEARCH_STARTED_EVENT, onStarted);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [poll]);
+    if (!comparisons) return;
+    const byId = new Map(comparisons.map((item) => [item.id, item]));
+    setTracked((prev) => {
+      const next: Tracked[] = [];
+      // Keep the island's order stable: existing tasks first, new ones after.
+      for (const task of prev) {
+        const item = byId.get(task.id);
+        if (!item) {
+          if (task.status !== "running") next.push(task);
+          continue;
+        }
+        byId.delete(task.id);
+        if (item.status === "running") {
+          next.push({ ...task, detail: researchTitle(item), status: "running", progress: (item.progress ?? 0) / 100 });
+        } else if (seenRunning.current.has(item.id) && !item.stopped) {
+          next.push({ ...task, detail: researchTitle(item), status: item.status === "completed" ? "done" : "error", progress: undefined });
+        }
+      }
+      for (const item of byId.values()) {
+        if (item.status !== "running") continue;
+        next.push({ id: item.id, detail: researchTitle(item), status: "running", progress: (item.progress ?? 0) / 100 });
+      }
+      for (const task of next) if (task.status === "running") seenRunning.current.add(task.id);
+      return next;
+    });
+  }, [comparisons]);
 
   // The detail page already shows its own live progress; don't repeat it there.
   const viewingId = /^\/app\/comparisons\/([^/?#]+)/.exec(pathname)?.[1] ?? null;

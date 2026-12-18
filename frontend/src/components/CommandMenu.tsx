@@ -25,6 +25,8 @@ import {
 import { useT } from "@/i18n";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
+import { researchTitle, useResearchFeed } from "@/lib/research-feed";
+import { EntityMark } from "@/components/composer/EntityMark";
 
 interface SearchResult {
   id: string;
@@ -47,6 +49,9 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const trimmed = search.trim();
+  const feed = useResearchFeed();
+  // Jump back to work without typing: what is still running, then the latest.
+  const recent = [...(feed ?? [])].sort((a, b) => Number(b.status === "running") - Number(a.status === "running")).slice(0, 4);
   const isNavigationQuery = NAVIGATION_LABELS.some(label => t(label).toLowerCase() === trimmed.toLowerCase());
 
   // Library search: the palette used to only list pages, so typing a
@@ -136,6 +141,25 @@ export function CommandMenu({ open, setOpen }: { open: boolean, setOpen: React.D
                   <span className="ml-3 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-white/40">
                     {result.owned ? t("cmd.sources", { count: result.sourceCount }) : t("cmd.public")}
                   </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+
+          {!trimmed && recent.length > 0 && (
+            <CommandGroup heading={t("exp.nav.recent")} className="text-[10px] font-bold uppercase tracking-widest text-[#fdfbf7]/30 px-2 py-3">
+              {recent.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={`${researchTitle(item)} ${item.id}`}
+                  onSelect={() => runCommand(() => navigate(`/app/comparisons/${item.id}`))}
+                  className="text-[#fdfbf7]/80 aria-selected:bg-white/5 aria-selected:text-white cursor-pointer rounded-sm mb-1"
+                >
+                  <EntityMark name={item.entityA || item.query} className="mr-3 h-5 w-5 text-[10px]" />
+                  <span className="min-w-0 flex-1 truncate normal-case tracking-normal">{researchTitle(item)}</span>
+                  {item.status === "running" && (
+                    <span className="ml-3 shrink-0 text-[10px] font-semibold tabular-nums text-orange-300">{Math.round(item.progress ?? 0)}%</span>
+                  )}
                 </CommandItem>
               ))}
             </CommandGroup>

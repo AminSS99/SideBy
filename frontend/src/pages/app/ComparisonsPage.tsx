@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, useRef } from "react";
+import React, { Fragment, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   CheckCircle2,
   Clock3,
@@ -15,6 +15,8 @@ import {
   Tag,
   XCircle,
   ArrowRight,
+  RefreshCw,
+  Trash2,
 } from "@/components/icons";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -42,6 +44,18 @@ import {
 import { SUPPORTED_COMPARISON_CATEGORIES } from "@/lib/comparisonTaxonomy";
 import { formatDateTime, statusLabel, useI18n, type Lang, type MessageKey } from "@/i18n";
 import { localizeServerMessage } from "@/i18n/serverMessages";
+import { refreshResearchFeed } from "@/lib/research-feed";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 type ComparisonStatus = "running" | "completed" | "failed";
 type ComparisonVisibility = "private" | "team" | "public";
@@ -58,6 +72,7 @@ type ComparisonHistoryItem = {
   sourceCount: number;
   progress: number;
   updatedAt: string;
+  stopped?: boolean;
   summary: string | null;
   entityA: string | null;
   entityB: string | null;
@@ -362,6 +377,22 @@ const ComparisonsPage = () => {
 
     return { filteredItems: nextFiltered, counts: newCounts };
   }, [items, filter, query]);
+
+  const remove = async (item: ComparisonHistoryItem) => {
+    try {
+      const res = await apiFetch(buildApiUrl(`/api/comparisons/${item.id}/manage`), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete" }),
+      });
+      if (!res.ok) throw new Error("delete failed");
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      void refreshResearchFeed();
+      toast.success(t("exp.history.deleted"));
+    } catch {
+      toast.error(t("exp.history.deleteFail"), { id: `cmp-delete-fail-${item.id}` });
+    }
+  };
 
   const publish = async (item: ComparisonHistoryItem) => {
     try {
@@ -678,16 +709,29 @@ const ComparisonsPage = () => {
         />
       ) : (
         <div className="space-y-4">
-          {filteredItems.slice(0, visibleCount).map((item) => (
-            <ComparisonRow
-              key={item.id}
-              item={item}
-              isPublishing={publishingId === item.id}
-              isOrganizing={organizingId === item.id}
-              onPublish={() => void publish(item)}
-              onOrganize={(updates) => organize(item, updates)}
-            />
-          ))}
+          {filteredItems.slice(0, visibleCount).map((item, index, shown) => {
+            const period = periodOf(item.updatedAt);
+            // The list arrives newest first, so a heading marks each change of period.
+            const startsPeriod = index === 0 || periodOf(shown[index - 1].updatedAt) !== period;
+            return (
+              <Fragment key={item.id}>
+                {startsPeriod && (
+                  <h3 className="flex items-center gap-3 pt-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white/45">
+                    {t(period)}
+                    <span aria-hidden="true" className="h-px flex-1 bg-white/10" />
+                  </h3>
+                )}
+                <ComparisonRow
+                  item={item}
+                  isPublishing={publishingId === item.id}
+                  isOrganizing={organizingId === item.id}
+                  onPublish={() => void publish(item)}
+                  onOrganize={(updates) => organize(item, updates)}
+                  onDelete={() => remove(item)}
+                />
+              </Fragment>
+            );
+          })}
           {filteredItems.length > visibleCount && (
             <div className="flex justify-center pt-4">
               <button
@@ -713,6 +757,19 @@ const Metric = ({ label, value }: { label: string; value: number }) => (
     <p className="mt-2 font-serif text-2xl text-[#fdfbf7] sm:mt-3 sm:text-4xl">{value}</p>
   </GlowCard>
 );
+
+const rowAction =
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/20 px-4 text-[10px] font-bold uppercase tracking-wider text-white/65 transition-colors hover:border-white/20 hover:text-white";
+
+const periodOf = (iso: string): MessageKey => {
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  const age = startOfToday - new Date(iso).getTime();
+  const day = 86_400_000;
+  if (age <= 0) return "exp.history.today";
+  if (age <= day) return "exp.history.yesterday";
+  if (age <= 6 * day) return "exp.history.week";
+  return "exp.history.earlier";
+};
 
 const jobToHistoryItem = (job: ComparisonJob): ComparisonHistoryItem => ({
   id: job.id,
@@ -753,12 +810,14 @@ const ComparisonRow = ({
   isOrganizing,
   onPublish,
   onOrganize,
+  onDelete,
 }: {
   item: ComparisonHistoryItem;
   isPublishing: boolean;
   isOrganizing: boolean;
   onPublish: () => void;
   onOrganize: (updates: Pick<ComparisonHistoryItem, "isFavorited" | "folder" | "tags">) => Promise<void>;
+  onDelete: () => Promise<void>;
 }) => {
   const { t, lang } = useI18n();
   const StatusIcon = statusIcon[item.status];
@@ -796,7 +855,7 @@ const ComparisonRow = ({
           <div className="flex flex-wrap items-center gap-3">
             <span className={`inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest ${statusClass[item.status]}`}>
               <StatusIcon className={`h-3 w-3 ${item.status === "running" ? "animate-spin" : ""}`} />
-              {statusLabel(t, item.status)}
+              {item.stopped ? t("exp.nav.stopped") : statusLabel(t, item.status)}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-sm border border-[#333] bg-[#0c0b0a] px-2.5 py-1 text-[9px] font-bold uppercase tracking-widest text-[#fdfbf7]/60">
               <VisibilityIcon className="h-3 w-3" />
@@ -897,6 +956,25 @@ const ComparisonRow = ({
               {t("cmp.row.publish")}
             </button>
           )}
+          <Link to={`/app/comparisons?q=${encodeURIComponent(item.query)}`} className={rowAction}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t("exp.history.again")}
+          </Link>
+          <AlertDialog>
+            <AlertDialogTrigger aria-label={t("exp.history.delete")} title={t("exp.history.delete")} className={`${rowAction} w-11 !px-0 hover:!border-red-400/50 hover:!text-red-300`}>
+              <Trash2 className="h-4 w-4" />
+            </AlertDialogTrigger>
+            <AlertDialogContent className="max-w-[min(92vw,26rem)] rounded-2xl border-white/10 bg-[#141210] text-white">
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("exp.history.confirmTitle", { title })}</AlertDialogTitle>
+                <AlertDialogDescription className="text-white/60">{t("exp.history.confirmBody")}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel className="border-white/15 bg-transparent text-white hover:bg-white/10 hover:text-white">{t("cmp.row.cancel")}</AlertDialogCancel>
+                <AlertDialogAction className="bg-red-600 text-white hover:bg-red-500" onClick={() => void onDelete()}>{t("exp.history.delete")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
       {isEditingOrganization && (

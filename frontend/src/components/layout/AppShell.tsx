@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
 import { ResearchIsland } from "@/components/layout/ResearchIsland";
+import { ResearchNav, SidebarResearch } from "@/components/layout/ResearchNav";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   GitCompareArrows, Layers3, FolderKanban, Settings,
@@ -178,6 +179,8 @@ const AppShell = () => {
                   </NavLink>
                 ))}
 
+                <ResearchNav expanded />
+
                 <div className="pt-3 mt-2">
                   <button
                     onClick={() => setAdvancedOpen(!advancedOpen)}
@@ -305,6 +308,7 @@ const AppShell = () => {
           {primaryNavItems.map((item) => (
             <SidebarNavLink key={item.to} to={item.to} end={item.end} icon={item.icon} label={t(item.label)} />
           ))}
+          <SidebarResearch />
           <SidebarSection label={t("app.nav.advanced")} />
           {advancedNavItems.map((item) => (
             <SidebarNavLink key={item.to} to={item.to} end={item.end} icon={item.icon} label={t(item.label)} />
