@@ -6,15 +6,17 @@ import { JobBudgetExceededError } from "../job-limits.js";
 import { z } from "zod";
 import { AzureOpenAIAdapter, isAzureOpenAIConfigured } from "./azure.js";
 import { DeepSeekAdapter } from "./deepseek.js";
+import { GeminiAdapter, isGeminiConfigured } from "./gemini.js";
 import { OpenRouterAdapter } from "./openrouter.js";
 import type { AIProvider, GenerateOptions, GenerateResult } from "../ai-adapter.js";
 import { logger } from "../log.js";
 
 const deepseek = new DeepSeekAdapter();
 const azure = new AzureOpenAIAdapter();
+const gemini = new GeminiAdapter();
 const openrouter = new OpenRouterAdapter();
 
-export type RegisteredProviderName = "deepseek" | "azure" | "openrouter";
+export type RegisteredProviderName = "deepseek" | "azure" | "gemini" | "openrouter";
 
 function isKeyPresent(value?: string): boolean {
   return Boolean(value && value.trim() !== "" && value !== "sk-placeholder");
@@ -24,6 +26,7 @@ function getOrderedConfiguredProviders(): AIProvider[] {
   const configuredMap: Record<RegisteredProviderName, boolean> = {
     deepseek: isKeyPresent(process.env.DEEPSEEK_API_KEY),
     azure: isAzureOpenAIConfigured(),
+    gemini: isGeminiConfigured(),
     openrouter: isKeyPresent(process.env.OPENROUTER_API_KEY),
   };
 
@@ -31,7 +34,7 @@ function getOrderedConfiguredProviders(): AIProvider[] {
     | RegisteredProviderName
     | undefined;
 
-  const defaultOrder: RegisteredProviderName[] = ["deepseek", "azure", "openrouter"];
+  const defaultOrder: RegisteredProviderName[] = ["deepseek", "azure", "gemini", "openrouter"];
   const orderedNames =
     preferred && defaultOrder.includes(preferred)
       ? [preferred, ...defaultOrder.filter((name) => name !== preferred)]
@@ -40,6 +43,7 @@ function getOrderedConfiguredProviders(): AIProvider[] {
   const instances: Record<RegisteredProviderName, AIProvider> = {
     deepseek,
     azure,
+    gemini,
     openrouter,
   };
 
@@ -124,7 +128,7 @@ export function getPrimaryProvider(): AIProvider {
   const configured = getOrderedConfiguredProviders();
   if (configured.length === 0) {
     throw new Error(
-      "No AI provider configured. Set DEEPSEEK_API_KEY, AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT, or OPENROUTER_API_KEY.",
+      "No AI provider configured. Set DEEPSEEK_API_KEY, AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT, GEMINI_API_KEY, or OPENROUTER_API_KEY.",
     );
   }
   if (configured.length === 1) {
@@ -136,6 +140,7 @@ export function getPrimaryProvider(): AIProvider {
 export function getProvider(name: RegisteredProviderName): AIProvider {
   if (name === "deepseek") return deepseek;
   if (name === "azure") return azure;
+  if (name === "gemini") return gemini;
   if (name === "openrouter") return openrouter;
   throw new Error(`Unknown provider: ${name}`);
 }
@@ -229,10 +234,13 @@ export function resolveProviderForModelId(modelId?: string): { provider: AIProvi
   if (providerName === "azure" && isAzureOpenAIConfigured()) {
     return { provider: azure, model: modelName };
   }
+  if (providerName === "gemini" && isGeminiConfigured()) {
+    return { provider: gemini, model: modelName };
+  }
   if (providerName === "openrouter" && isKeyPresent(process.env.OPENROUTER_API_KEY)) {
     return { provider: openrouter, model: modelName };
   }
   return { provider: getPrimaryProvider() };
 }
 
-export { deepseek, azure, openrouter };
+export { deepseek, azure, gemini, openrouter };

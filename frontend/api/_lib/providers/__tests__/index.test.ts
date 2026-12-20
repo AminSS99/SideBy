@@ -6,6 +6,7 @@ describe('providers index', () => {
     vi.unstubAllEnvs();
     vi.stubEnv('AZURE_OPENAI_API_KEY', '');
     vi.stubEnv('AZURE_OPENAI_ENDPOINT', '');
+    vi.stubEnv('GEMINI_API_KEY', '');
     vi.stubEnv('AI_PRIMARY_PROVIDER', '');
   });
 
@@ -47,7 +48,7 @@ describe('providers index', () => {
       vi.stubEnv('DEEPSEEK_API_KEY', '');
       vi.stubEnv('OPENROUTER_API_KEY', '');
       expect(() => getPrimaryProvider()).toThrow(
-        'No AI provider configured. Set DEEPSEEK_API_KEY, AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT, or OPENROUTER_API_KEY.',
+        'No AI provider configured. Set DEEPSEEK_API_KEY, AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT, GEMINI_API_KEY, or OPENROUTER_API_KEY.',
       );
     });
   });

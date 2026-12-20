@@ -116,8 +116,9 @@ describe("Global Circuit Breaker for Comparisons", () => {
     });
 
     it("blocks at the daily cap with 429 + Retry-After and DAILY_LIMIT_REACHED JSON, without charging user quota", async () => {
-      // Consume the global cap of 2
+      // Consume the global cap of 2 across two Flow users (each Flow user is capped at 1/mo)
       await callComparison({ query: "item 1 vs item 2" });
+      state.userId = "user_setup_2";
       await callComparison({ query: "item 3 vs item 4" });
       expect(deps.createComparisonJob).toHaveBeenCalledTimes(2);
 

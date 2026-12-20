@@ -1,5 +1,7 @@
 import { getComparisonJob, loadPublishEvidence, sendJson } from "../../_lib/sideby.js";
 import { assessPublishEligibility } from "../../_lib/public-eligibility.js";
+import { resolveSubscriptionState } from "../../_lib/subscription.js";
+import { applyCitationGate, buildPlanGateMetadata } from "../../_lib/plan-gating.js";
 import { createDbClient } from "../../../src/db/index.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { withRateLimit } from "../../_lib/route-guard.js";
@@ -56,6 +58,11 @@ export default async function handler(
 
       const job = await getComparisonJob(id, auth.userId);
       if (job.status === "running") sweepStaleJobs();
+      const subscription = await resolveSubscriptionState({
+        userId: auth.userId,
+        orgId: auth.orgId,
+        feature: "comparison",
+      });
       // Authoritative classification from server-written evidence (never a
       // client claim) so the UI can explain publishability before acting.
       const publishEligibility =
@@ -69,8 +76,18 @@ export default async function handler(
               classification: "incomplete" as const,
               reasons: ["Research has not finished yet."],
             };
+      if (job.status === "completed" && job.result && typeof job.result === "object") {
+        const gated = applyCitationGate(job.result as unknown as Record<string, unknown>, subscription.plan);
+        return sendJson(response, {
+          ...job,
+          result: gated.result,
+          planGate: gated.planGate,
+          publishEligibility,
+        });
+      }
       return sendJson(response, {
         ...job,
+        planGate: buildPlanGateMetadata(subscription.plan, 0),
         publishEligibility,
       });
     } catch (error) {

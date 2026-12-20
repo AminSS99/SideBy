@@ -8,6 +8,7 @@ import { logger } from "./log.js";
 import { resolveSubscriptionState } from "./subscription.js";
 import type { BillingPlan } from "./subscription.js";
 import { configuredQuota, dailyLimitFor, monthlyLimitFor } from "./plan-limits.js";
+import type { MonthlyAction } from "./plan-limits.js";
 
 export { configuredQuota };
 
@@ -35,14 +36,16 @@ if (runtimeStore === "none") {
 // ─── Free Plan Limits (env-overridable) ─────────────────────────────────────
 
 export const FREE_LIMITS = {
-  comparisonsPerDay: configuredQuota("FREE_COMPARISONS_PER_DAY", 5),
-  followUpsPerDay: configuredQuota("FREE_FOLLOWUPS_PER_DAY", 10),
-  refreshesPerDay: configuredQuota("FREE_REFRESHES_PER_DAY", 3),
-  exportsPerDay: configuredQuota("FREE_EXPORTS_PER_DAY", 10),
-  watchlistsPerDay: configuredQuota("FREE_WATCHLISTS_PER_DAY", 5),
-  chatPerDay: configuredQuota("FREE_CHAT_PER_DAY", 50),
-  contextImportsPerDay: configuredQuota("FREE_CONTEXT_IMPORTS_PER_DAY", 10),
-  webSearchesPerDay: configuredQuota("FREE_WEB_SEARCHES_PER_DAY", 2),
+  comparisonsPerDay: configuredQuota("FREE_COMPARISONS_PER_DAY", 1),
+  comparisonsPerMonth: configuredQuota("FREE_COMPARISONS_PER_MONTH", 1),
+  followUpsPerDay: configuredQuota("FREE_FOLLOWUPS_PER_DAY", 1),
+  followUpsPerMonth: configuredQuota("FREE_FOLLOWUPS_PER_MONTH", 1),
+  refreshesPerDay: configuredQuota("FREE_REFRESHES_PER_DAY", 1),
+  exportsPerDay: configuredQuota("FREE_EXPORTS_PER_DAY", 0),
+  watchlistsPerDay: configuredQuota("FREE_WATCHLISTS_PER_DAY", 2),
+  chatPerDay: configuredQuota("FREE_CHAT_PER_DAY", 10),
+  contextImportsPerDay: configuredQuota("FREE_CONTEXT_IMPORTS_PER_DAY", 3),
+  webSearchesPerDay: configuredQuota("FREE_WEB_SEARCHES_PER_DAY", 1),
 };
 
 // ─── Rate Limit Types ───────────────────────────────────────────────────────
@@ -57,25 +60,20 @@ export type RateLimitAction =
   | "contextImport"
   | "webSearch";
 
-interface RateLimitResult {
+export interface RateLimitResult {
   allowed: boolean;
   limit: number;
   remaining: number;
   resetAt: number; // Unix timestamp
   window: string;
+  used?: number;
+  planLimited?: boolean;
+  plan?: BillingPlan;
 }
 
-// Explicit mapping: grammatical pluralization is not a safe quota lookup.
-const ACTION_LIMITS: Record<RateLimitAction, number> = {
-  comparison: FREE_LIMITS.comparisonsPerDay,
-  followUp: FREE_LIMITS.followUpsPerDay,
-  refresh: FREE_LIMITS.refreshesPerDay,
-  export: FREE_LIMITS.exportsPerDay,
-  watchlist: FREE_LIMITS.watchlistsPerDay,
-  chat: FREE_LIMITS.chatPerDay,
-  contextImport: FREE_LIMITS.contextImportsPerDay,
-  webSearch: FREE_LIMITS.webSearchesPerDay,
-};
+function getActionLimit(action: RateLimitAction, plan: BillingPlan = "free"): number {
+  return dailyLimitFor(plan, action);
+}
 
 async function getEffectiveBillingPlan(
   userId: string | null,
@@ -117,7 +115,7 @@ export async function checkUsageLimit(
   keyValue: string,
   action: RateLimitAction,
 ): Promise<RateLimitResult> {
-  const limit = ACTION_LIMITS[action];
+  const limit = getActionLimit(action);
   const key = dailyKey(keyType, keyValue, action);
 
   const current = (await redisGet<number>(key)) || 0;
@@ -150,7 +148,7 @@ export async function checkAndRecordUsage(
   keyType: "user" | "ip" | "org",
   keyValue: string,
   action: RateLimitAction,
-  limit = ACTION_LIMITS[action],
+  limit = getActionLimit(action),
 ): Promise<RateLimitResult> {
   const key = dailyKey(keyType, keyValue, action);
   const ttl = getSecondsUntilMidnightUTC();
@@ -168,6 +166,7 @@ export async function checkAndRecordUsage(
       remaining: 0,
       resetAt,
       window: "daily",
+      used: Math.max(0, Math.min(newCount - 1, limit)),
     };
   }
 
@@ -177,6 +176,7 @@ export async function checkAndRecordUsage(
     remaining: limit - newCount,
     resetAt,
     window: "daily",
+    used: newCount,
   };
 }
 
@@ -243,17 +243,37 @@ export async function checkAndRecordMonthlyUsage(
   const count = await redisIncrement(monthKey(userId, action), 1, ttl);
   if (count > limit) {
     logger.warn("Monthly usage limit exceeded", { userId, action, current: count, limit });
-    return { allowed: false, limit, remaining: 0, resetAt, window: "monthly" };
+    return {
+      allowed: false,
+      limit,
+      remaining: 0,
+      resetAt,
+      window: "monthly",
+      used: Math.max(0, Math.min(count - 1, limit)),
+    };
   }
-  return { allowed: true, limit, remaining: limit - count, resetAt, window: "monthly" };
+  return { allowed: true, limit, remaining: limit - count, resetAt, window: "monthly", used: count };
+}
+
+export async function refundMonthlyUsage(
+  userId: string,
+  action: RateLimitAction,
+): Promise<void> {
+  try {
+    const resetAt = nextMonthStartUTC();
+    const ttl = Math.max(60, Math.ceil((resetAt - Date.now()) / 1000));
+    await redisIncrement(monthKey(userId, action), -1, ttl);
+  } catch (error) {
+    logger.warn("Unable to refund monthly usage", { action, error: error instanceof Error ? error.message : String(error) });
+  }
 }
 
 export async function getMonthlyUsageStatus(
   userId: string,
   plan: BillingPlan,
-): Promise<Partial<Record<"comparison" | "webSearch", { used: number; limit: number; remaining: number }>>> {
-  const out: Partial<Record<"comparison" | "webSearch", { used: number; limit: number; remaining: number }>> = {};
-  for (const action of ["comparison", "webSearch"] as const) {
+): Promise<Partial<Record<MonthlyAction, { used: number; limit: number; remaining: number }>>> {
+  const out: Partial<Record<MonthlyAction, { used: number; limit: number; remaining: number }>> = {};
+  for (const action of ["comparison", "followUp", "webSearch"] as const) {
     const limit = monthlyLimitFor(plan, action);
     if (limit === null) continue;
     const used = (await redisGet<number>(monthKey(userId, action))) || 0;
@@ -328,20 +348,70 @@ export async function checkRouteLimit(
 
   // Check user limit first (if authenticated)
   if (userId) {
+    const dailyCap = getActionLimit(action, "free");
+    const monthlyCap = monthlyLimitFor("free", action);
+    if (dailyCap <= 0 || (monthlyCap !== null && monthlyCap <= 0)) {
+      return {
+        allowed: false,
+        limit: 0,
+        remaining: 0,
+        resetAt: monthlyCap === 0 ? nextMonthStartUTC() : Date.now() + 86400000,
+        window: "plan",
+        used: 0,
+        planLimited: true,
+        plan: "free",
+      };
+    }
+
     // Also check burst rate limit
     const burstLimit = await checkRateLimit("user", userId, action, 10);
-    if (!burstLimit.allowed) return burstLimit;
+    if (!burstLimit.allowed) return { ...burstLimit, plan: "free" };
+
+    // Reserve monthly cap first when configured so Flow users cannot exceed 1/mo across UTC days.
+    if (monthlyCap !== null) {
+      const monthly = await checkAndRecordMonthlyUsage(userId, action, monthlyCap);
+      if (!monthly.allowed) {
+        return { ...monthly, planLimited: true, plan: "free" };
+      }
+      const daily = await checkAndRecordUsage("user", userId, action, dailyCap);
+      if (!daily.allowed) {
+        await refundMonthlyUsage(userId, action);
+        return { ...daily, planLimited: true, plan: "free" };
+      }
+      return {
+        ...daily,
+        limit: Math.min(daily.limit, monthly.limit),
+        remaining: Math.min(daily.remaining, monthly.remaining),
+        plan: "free",
+      };
+    }
 
     // Reserve before starting work, so simultaneous jobs cannot overspend the cap.
-    return checkAndRecordUsage("user", userId, action);
+    const daily = await checkAndRecordUsage("user", userId, action, dailyCap);
+    return daily.allowed ? { ...daily, plan: "free" } : { ...daily, planLimited: true, plan: "free" };
   }
 
   // Anonymous: check IP limit
   if (ip) {
+    const dailyCap = getActionLimit(action, "free");
+    if (dailyCap <= 0) {
+      return {
+        allowed: false,
+        limit: 0,
+        remaining: 0,
+        resetAt: Date.now() + 86400000,
+        window: "plan",
+        used: 0,
+        planLimited: true,
+        plan: "free",
+      };
+    }
     const burstLimit = await checkRateLimit("ip", ip, action, 5);
-    if (!burstLimit.allowed) return burstLimit;
+    if (!burstLimit.allowed) return { ...burstLimit, plan: "free" };
 
-    return checkAndRecordUsage("ip", ip, action, Math.floor(ACTION_LIMITS[action] / 2));
+    const ipCap = Math.max(1, Math.floor(dailyCap / 2));
+    const daily = await checkAndRecordUsage("ip", ip, action, ipCap);
+    return daily.allowed ? { ...daily, plan: "free" } : { ...daily, planLimited: true, plan: "free" };
   }
 
   // No identity at all — block

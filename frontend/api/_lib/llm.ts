@@ -1,8 +1,16 @@
 import { buildAzureChatCompletionsUrl, isAzureOpenAIConfigured } from "./providers/azure.js";
 import { checkGlobalDailyBudget, configuredQuota } from "./rate-limit.js";
+import { scrubProviderError } from "./sanitize.js";
+import { logger } from "./log.js";
 
 /** Gemini is deliberately tiny: pinned model with low thinking, hard daily call cap, short outputs. */
 const GEMINI_DEFAULT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_LLM_TIMEOUT_MS = 30_000;
+
+function composeSignal(signal?: AbortSignal, timeoutMs = DEFAULT_LLM_TIMEOUT_MS): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+}
 
 type LLMProvider = "openai" | "azure" | "anthropic" | "gemini" | "deepseek";
 
@@ -68,13 +76,14 @@ const resolveProviderAndModel = (
   return fallback ? { provider: fallback } : null;
 };
 
-const callOpenAI = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
+const callOpenAI = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.OPENAI_API_KEY!;
   const url = process.env.OPENAI_API_URL || "https://api.openai.com/v1/chat/completions";
   const model = modelOverride || process.env.OPENAI_MODEL || "gpt-4o-mini";
 
   const response = await fetch(url, {
     method: "POST",
+    signal: composeSignal(signal),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${key}`,
@@ -89,7 +98,7 @@ const callOpenAI = async (messages: LLMMessage[], modelOverride?: string): Promi
   });
 
   if (!response.ok) {
-    throw new Error(`OpenAI error: ${response.status} ${await response.text()}`);
+    throw new Error(`OpenAI error: ${response.status} ${scrubProviderError(await response.text().catch(() => ""))}`);
   }
 
   const data = (await response.json()) as {
@@ -98,7 +107,7 @@ const callOpenAI = async (messages: LLMMessage[], modelOverride?: string): Promi
   return data.choices[0].message.content;
 };
 
-const callAzureOpenAI = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
+const callAzureOpenAI = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.AZURE_OPENAI_API_KEY!.trim();
   const endpoint = process.env.AZURE_OPENAI_ENDPOINT!.trim();
   const model = (modelOverride || process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o-mini").trim();
@@ -106,6 +115,7 @@ const callAzureOpenAI = async (messages: LLMMessage[], modelOverride?: string): 
 
   const response = await fetch(url, {
     method: "POST",
+    signal: composeSignal(signal),
     headers: {
       "Content-Type": "application/json",
       "api-key": key,
@@ -121,7 +131,7 @@ const callAzureOpenAI = async (messages: LLMMessage[], modelOverride?: string): 
   });
 
   if (!response.ok) {
-    throw new Error(`Azure OpenAI error: ${response.status} ${await response.text()}`);
+    throw new Error(`Azure OpenAI error: ${response.status} ${scrubProviderError(await response.text().catch(() => ""))}`);
   }
 
   const data = (await response.json()) as {
@@ -130,7 +140,7 @@ const callAzureOpenAI = async (messages: LLMMessage[], modelOverride?: string): 
   return data.choices[0]?.message?.content || "";
 };
 
-const callAnthropic = async (messages: LLMMessage[], modelOverride?: string): Promise<string> => {
+const callAnthropic = async (messages: LLMMessage[], modelOverride?: string, signal?: AbortSignal): Promise<string> => {
   const key = process.env.ANTHROPIC_API_KEY!;
   const url = process.env.ANTHROPIC_API_URL || "https://api.anthropic.com/v1/messages";
   const model = modelOverride || process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest";
@@ -140,6 +150,7 @@ const callAnthropic = async (messages: LLMMessage[], modelOverride?: string): Pr
 
   const response = await fetch(url, {
     method: "POST",
+    signal: composeSignal(signal),
     headers: {
       "Content-Type": "application/json",
       "x-api-key": key,
@@ -155,7 +166,7 @@ const callAnthropic = async (messages: LLMMessage[], modelOverride?: string): Pr
   });
 
   if (!response.ok) {
-    throw new Error(`Anthropic error: ${response.status} ${await response.text()}`);
+    throw new Error(`Anthropic error: ${response.status} ${scrubProviderError(await response.text().catch(() => ""))}`);
   }
 
   const data = (await response.json()) as {
@@ -256,7 +267,7 @@ const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string, sign
 
   const response = await fetch(url, {
     method: "POST",
-    signal,
+    signal: composeSignal(signal),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${key}`,
@@ -271,7 +282,7 @@ const callDeepSeek = async (messages: LLMMessage[], modelOverride?: string, sign
   });
 
   if (!response.ok) {
-    throw new Error(`DeepSeek error: ${response.status} ${await response.text()}`);
+    throw new Error(`DeepSeek error: ${response.status} ${scrubProviderError(await response.text().catch(() => ""))}`);
   }
 
   const data = (await response.json()) as {
@@ -322,6 +333,7 @@ const callOpenAICompatibleStream = async (
   const config = openAiCompatibleConfig(provider, modelOverride);
   const response = await fetch(config.url, {
     method: "POST",
+    signal: composeSignal(undefined, 45_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${config.key}`,
@@ -337,7 +349,7 @@ const callOpenAICompatibleStream = async (
   });
 
   if (!response.ok || !response.body) {
-    throw new Error(`${provider} stream error: ${response.status} ${await response.text()}`);
+    throw new Error(`${provider} stream error: ${response.status} ${scrubProviderError(await response.text().catch(() => ""))}`);
   }
 
   const reader = response.body.getReader();
@@ -399,18 +411,6 @@ export const llmChat = async (
   }
 
   const { provider, modelOverride } = resolved;
-  let content: string;
-  try {
-    content = await providers[provider](messages, modelOverride, opts?.signal);
-  } catch (error) {
-    // Gemini is capped and can be overloaded: fall back to DeepSeek Flash instead of failing the request.
-    if (opts?.allowFallback !== false && !opts?.signal?.aborted && provider === "gemini" && isKeyConfigured(process.env.DEEPSEEK_API_KEY)) {
-      const fallbackContent = await providers.deepseek(messages);
-      return { content: fallbackContent, model: process.env.DEEPSEEK_MODEL || "deepseek-flash", provider: "deepseek" };
-    }
-    throw error;
-  }
-
   const models: Record<LLMProvider, string> = {
     openai: modelOverride || process.env.OPENAI_MODEL || "gpt-4o-mini",
     azure: modelOverride || process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o-mini",
@@ -419,7 +419,51 @@ export const llmChat = async (
     deepseek: modelOverride || process.env.DEEPSEEK_MODEL || "deepseek-flash",
   };
 
-  return { content, model: models[provider], provider };
+  const fallbackOrder: LLMProvider[] = [
+    provider,
+    ...(["deepseek", "azure", "gemini", "openai", "anthropic"] as LLMProvider[]).filter(
+      (candidate) => candidate !== provider && isProviderConfigured(candidate),
+    ),
+  ];
+
+  const attemptOrder =
+    opts?.allowFallback === false ? [provider] : fallbackOrder;
+
+  let lastError: unknown;
+  for (let i = 0; i < attemptOrder.length; i++) {
+    const candidate = attemptOrder[i];
+    if (opts?.signal?.aborted) {
+      throw lastError ?? new Error("LLM request aborted.");
+    }
+    try {
+      const content = await providers[candidate](
+        messages,
+        i === 0 ? modelOverride : undefined,
+        opts?.signal,
+      );
+      return {
+        content,
+        model: candidate === provider ? models[candidate] : {
+          openai: process.env.OPENAI_MODEL || "gpt-4o-mini",
+          azure: process.env.AZURE_OPENAI_DEPLOYMENT || "gpt-4o-mini",
+          anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-haiku-latest",
+          gemini: process.env.GEMINI_MODEL || GEMINI_DEFAULT_MODEL,
+          deepseek: process.env.DEEPSEEK_MODEL || "deepseek-flash",
+        }[candidate],
+        provider: candidate,
+      };
+    } catch (error) {
+      lastError = error;
+      if (i + 1 < attemptOrder.length && !opts?.signal?.aborted) {
+        logger.warn("LLM provider failed; failing over to backup provider", {
+          failedProvider: candidate,
+          nextProvider: attemptOrder[i + 1],
+          error: scrubProviderError(error instanceof Error ? error.message : String(error)),
+        });
+      }
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 };
 
 export const llmChatStream = async (

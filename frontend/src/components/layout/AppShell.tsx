@@ -22,6 +22,7 @@ import { DiscoveryToastHost } from "@/components/discoveries/DiscoveryToastHost"
 
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useCrossDeviceSync } from "@/hooks/useCrossDeviceSync";
+import { QuotaPill } from "@/components/billing/QuotaPill";
 import { readOnboardingAttribution } from "@/lib/onboardingAttribution";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ExpandableSidebar, SidebarNavLink, SidebarSection, SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED } from "@/components/ui/expandable-sidebar";
@@ -257,7 +258,9 @@ const AppShell = () => {
               </Link>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <QuotaPill compact className="sm:hidden" />
+              <QuotaPill className="hidden sm:inline-flex" />
               <LanguageSwitcher className="hidden sm:block" />
               <NotificationBell />
               <button

@@ -6,6 +6,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { envConfig } from "@/config/env";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { BillingProvider } from "@/contexts/BillingContext";
 import { ProjectsProvider } from "@/contexts/ProjectsContext";
 import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
@@ -126,6 +127,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
     <GlobalErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthProvider clerkUnavailable={clerkUnavailable}>
+          <BillingProvider>
           <WorkspaceProvider>
             <ProjectsProvider>
               <TooltipProvider>
@@ -275,6 +277,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
               </TooltipProvider>
             </ProjectsProvider>
           </WorkspaceProvider>
+          </BillingProvider>
         </AuthProvider>
       </QueryClientProvider>
     </GlobalErrorBoundary>

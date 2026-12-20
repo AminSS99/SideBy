@@ -5,6 +5,7 @@
 import { z } from "zod";
 import type { AIProvider, GenerateOptions, GenerateResult } from "../ai-adapter.js";
 import { estimateCost, estimateTokens, validateWithRepair, withOutputContract } from "../ai-adapter.js";
+import { scrubProviderError } from "../sanitize.js";
 
 const DEFAULT_API_VERSION = "2024-10-21";
 const DEFAULT_DEPLOYMENT = "gpt-4o-mini";
@@ -124,7 +125,7 @@ export class AzureOpenAIAdapter implements AIProvider {
 
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        throw new Error(`Azure OpenAI error ${response.status}: ${text.slice(0, 200)}`);
+        throw new Error(`Azure OpenAI error ${response.status}: ${scrubProviderError(text)}`);
       }
 
       const data = (await response.json()) as {

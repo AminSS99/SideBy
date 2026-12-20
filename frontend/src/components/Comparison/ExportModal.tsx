@@ -9,6 +9,7 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
+  Lock,
 } from "@/components/icons";
 import type { ComparisonData } from "./types";
 import { copyText } from "@/lib/clipboard";
@@ -18,6 +19,8 @@ import {
   resolveComparisonSlug,
 } from "@/lib/markdownExport";
 import { useT } from "@/i18n";
+import { useOptionalBilling } from "@/contexts/BillingContext";
+import { UpgradeGateOverlay } from "@/components/billing/UpgradeGateOverlay";
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -33,14 +36,26 @@ interface ExportOptionProps {
   onClick: () => void;
   isDownloading: boolean;
   completed?: boolean;
+  locked?: boolean;
   trailingIcon?: React.ComponentType<{ className?: string }>;
 }
 
 export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
   const t = useT();
+  const billing = useOptionalBilling();
   const [downloading, setDownloading] = useState<string | null>(null);
   const [copiedTable, setCopiedTable] = useState(false);
   const filenameSlug = resolveComparisonSlug(result);
+  const exportsLocked = Boolean(billing && !billing.features.exportsEnabled);
+
+  const requireExportAccess = (action: () => void) => {
+    if (exportsLocked) {
+      onClose();
+      billing?.openUpgradeDrawer({ feature: "export", recommendedPlan: "pulse" });
+      return;
+    }
+    action();
+  };
 
   const downloadFile = (content: string, filename: string, type: string) => {
     const blob = new Blob([content], { type });
@@ -145,21 +160,39 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
         </div>
 
         <div className="space-y-3">
+          {exportsLocked && (
+            <UpgradeGateOverlay
+              compact
+              feature="export"
+              title="Exports are locked on Flow"
+              description="Upgrade to Pulse (3-day free trial) to download clean JSON, CSV, and Markdown decision packs."
+              ctaLabel="Unlock Exports"
+              onUpgrade={(feature, recommendedPlan) => {
+                onClose();
+                billing?.openUpgradeDrawer({ feature, recommendedPlan });
+              }}
+              className="mb-1"
+            />
+          )}
           <ExportOption
             icon={Copy}
             trailingIcon={Copy}
             title={copiedTable ? t("exp.copied") : t("exp.mdTableCopy")}
             description={t("exp.mdTableCopyDesc")}
-            onClick={() => void handleCopyMarkdownTable()}
+            onClick={() => requireExportAccess(() => void handleCopyMarkdownTable())}
             isDownloading={false}
             completed={copiedTable}
+            locked={exportsLocked}
+            badge={exportsLocked ? "Pulse" : undefined}
           />
           <ExportOption
             icon={FileSpreadsheet}
             title={t("exp.csv")}
             description={t("exp.csvDesc")}
-            onClick={handleExportCsv}
+            onClick={() => requireExportAccess(handleExportCsv)}
             isDownloading={downloading === "csv"}
+            locked={exportsLocked}
+            badge={exportsLocked ? "Pulse" : undefined}
           />
           <ExportOption
             icon={FileText}
@@ -172,17 +205,19 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
             icon={Code}
             title={t("exp.md")}
             description={t("exp.mdDesc")}
-            onClick={handleExportMarkdown}
+            onClick={() => requireExportAccess(handleExportMarkdown)}
             isDownloading={downloading === "markdown"}
-            badge={t("exp.pro")}
+            locked={exportsLocked}
+            badge={exportsLocked ? "Pulse" : t("exp.pro")}
           />
           <ExportOption
             icon={FileJson}
             title={t("exp.json")}
             description={t("exp.jsonDesc")}
-            onClick={handleExportJSON}
+            onClick={() => requireExportAccess(handleExportJSON)}
             isDownloading={downloading === "json"}
-            badge={t("exp.pro")}
+            locked={exportsLocked}
+            badge={exportsLocked ? "Pulse" : t("exp.pro")}
           />
         </div>
       </DialogContent>
@@ -199,17 +234,24 @@ const ExportOption = ({
   onClick,
   isDownloading,
   completed = false,
+  locked = false,
 }: ExportOptionProps) => (
   <button
     type="button"
     onClick={onClick}
     disabled={isDownloading}
-    className="group flex min-h-11 w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.02] p-4 transition-all hover:border-orange-500/30 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+    className={`sb-lock-hover group flex min-h-11 w-full items-center justify-between rounded-xl border p-4 transition-all duration-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 ${
+      locked
+        ? "border-amber-300/15 bg-white/[0.02] hover:border-amber-300/45 hover:bg-amber-400/[0.07]"
+        : "border-white/[0.06] bg-white/[0.02] hover:border-orange-500/30 hover:bg-orange-500/10"
+    }`}
   >
     <div className="flex items-center gap-4">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111] text-white/60 transition-colors group-hover:border-orange-500/30 group-hover:text-orange-400">
         {completed ? (
           <Check className="h-4 w-4 text-emerald-400" />
+        ) : locked ? (
+          <Lock className="h-4 w-4 text-amber-300" />
         ) : isDownloading ? (
           <Download className="h-4 w-4 animate-bounce" />
         ) : (
@@ -222,7 +264,7 @@ const ExportOption = ({
             {title}
           </span>
           {badge && (
-            <span className="rounded bg-orange-500/20 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-orange-400">
+            <span className={`rounded px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest ${locked ? "sb-badge-pulse bg-amber-400/20 text-amber-200 border border-amber-300/35" : "bg-orange-500/20 text-orange-400"}`}>
               {badge}
             </span>
           )}
@@ -232,6 +274,8 @@ const ExportOption = ({
     </div>
     {completed || isDownloading ? (
       <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+    ) : locked ? (
+      <Lock className="h-4 w-4 shrink-0 text-amber-300/80" />
     ) : (
       <TrailingIcon className="h-4 w-4 shrink-0 text-white/60 transition-colors group-hover:text-orange-400" />
     )}

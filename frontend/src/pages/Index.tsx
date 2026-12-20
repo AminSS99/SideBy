@@ -251,7 +251,7 @@ const Index = () => {
         </section>
       </main>
 
-      <a className={snapCredit.badge} href="https://www.snapsolve.ink/">
+      <a className={snapCredit.badge} href="https://snapsolve.ink/">
         <span>{t("brand.madeBy")}</span>
         <span className={snapCredit.wordmark}>SnapSolve</span>
       </a>

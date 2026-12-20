@@ -4,10 +4,7 @@
 import { z } from "zod";
 import type { AIProvider, GenerateOptions, GenerateResult } from "../ai-adapter.js";
 import { estimateCost, estimateTokens, validateWithRepair, withOutputContract } from "../ai-adapter.js";
-
-const DEEPSEEK_API_URL = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
-const DEFAULT_MODEL = process.env.DEEPSEEK_MODEL || "deepseek-flash";
+import { scrubProviderError } from "../sanitize.js";
 
 export class DeepSeekAdapter implements AIProvider {
   name = "deepseek";
@@ -39,11 +36,12 @@ export class DeepSeekAdapter implements AIProvider {
     messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
     options?: GenerateOptions,
   ): Promise<GenerateResult<string>> {
-    if (!DEEPSEEK_API_KEY) {
+    const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+    if (!apiKey || apiKey === "sk-placeholder") {
       throw new Error("DeepSeek API key not configured.");
     }
-
-    const model = options?.model || DEFAULT_MODEL;
+    const apiUrl = process.env.DEEPSEEK_API_URL || "https://api.deepseek.com/v1/chat/completions";
+    const model = options?.model || process.env.DEEPSEEK_MODEL?.trim() || "deepseek-flash";
     const startTime = Date.now();
 
     const inputText = messages.map((m) => m.content).join("\n");
@@ -55,11 +53,11 @@ export class DeepSeekAdapter implements AIProvider {
 
     try {
       await options?.beforeRequest?.();
-      const response = await fetch(DEEPSEEK_API_URL, {
+      const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
           model,
@@ -75,7 +73,7 @@ export class DeepSeekAdapter implements AIProvider {
 
       if (!response.ok) {
         const text = await response.text().catch(() => "");
-        throw new Error(`DeepSeek error ${response.status}: ${text.slice(0, 200)}`);
+        throw new Error(`DeepSeek error ${response.status}: ${scrubProviderError(text)}`);
       }
 
       const data = (await response.json()) as {

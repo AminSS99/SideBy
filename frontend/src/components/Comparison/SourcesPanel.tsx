@@ -7,6 +7,9 @@ import { panelClass } from "./constants";
 import type { ComparisonSource } from "./types";
 import { safeHref } from "@/lib/safe-url";
 import { formatDate, useI18n, type MessageKey } from "@/i18n";
+import { useOptionalBilling } from "@/contexts/BillingContext";
+import { UpgradeGateOverlay } from "@/components/billing/UpgradeGateOverlay";
+import { FLOW_MAX_VISIBLE_CITATIONS } from "@/lib/snapsolve-plans";
 
 const reliabilityConfig: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; bg: string; label: string; labelKey: MessageKey }> = {
   official: { icon: Shield, color: "text-emerald-400", bg: "bg-emerald-500/10 border-emerald-500/20", label: "Official", labelKey: "src.official" },
@@ -52,8 +55,15 @@ export function getParsedSourceMeta(source: ComparisonSource): ParsedSourceMeta 
   return cached;
 }
 
-export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
+export const SourcesPanel = ({
+  sources,
+  isPublicSeoView = false,
+}: {
+  sources: ComparisonSource[];
+  isPublicSeoView?: boolean;
+}) => {
   const { t, lang } = useI18n();
+  const billing = useOptionalBilling();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
@@ -71,6 +81,20 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
 
   if (!sources || sources.length === 0) return null;
 
+  const hasServerLocked = sources.some((source) => source.locked === true);
+  const shouldGate =
+    !isPublicSeoView &&
+    (hasServerLocked || Boolean(billing?.hasLoaded && !billing.isPaid));
+  const maxVisible = shouldGate
+    ? (billing?.features.maxVisibleCitations ?? FLOW_MAX_VISIBLE_CITATIONS)
+    : sources.length;
+  const visibleSources = shouldGate
+    ? sources.filter((source, index) => index < maxVisible && !source.locked)
+    : sources;
+  const lockedSources = shouldGate
+    ? sources.filter((source, index) => index >= maxVisible || source.locked)
+    : [];
+
   return (
     <div ref={containerRef} className={`${panelClass} p-5 sm:p-7`}>
       <div className="mb-5 flex items-center gap-3">
@@ -82,7 +106,7 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
       </div>
 
       <ul className="space-y-3">
-        {sources.map((source) => {
+        {visibleSources.map((source) => {
           const { domain, rel } = getParsedSourceMeta(source);
           const RelIcon = rel.icon;
 
@@ -133,6 +157,41 @@ export const SourcesPanel = ({ sources }: { sources: ComparisonSource[] }) => {
           );
         })}
       </ul>
+
+      {lockedSources.length > 0 && (
+        <div className="group/peek relative mt-3 min-h-[220px] overflow-hidden rounded-2xl">
+          <ul aria-hidden="true" className="pointer-events-none select-none space-y-3 blur-[6px] opacity-45 transition-[filter,opacity] duration-500 ease-out group-hover/peek:blur-[3px] group-hover/peek:opacity-60 motion-reduce:transition-none">
+            {lockedSources.slice(0, 3).map((source, idx) => (
+              <li
+                key={`locked-${idx}-${source.title}`}
+                className="flex min-h-20 flex-col gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"
+              >
+                <span className="h-4 w-3/4 rounded bg-white/15" />
+                <div className="flex items-center gap-2">
+                  <span className="h-5 w-16 rounded bg-emerald-400/20" />
+                  <span className="text-[10px] uppercase tracking-widest text-white/50">
+                    {source.domain || "verified-source.com"}
+                  </span>
+                </div>
+                <span className="h-3 w-full rounded bg-white/10" />
+              </li>
+            ))}
+          </ul>
+          <div className="absolute inset-0 flex items-center justify-center p-3 sm:p-4">
+            <UpgradeGateOverlay
+              compact
+              feature="citations"
+              lockedCount={lockedSources.length}
+              title={`${lockedSources.length} more primary source${lockedSources.length === 1 ? "" : "s"} locked`}
+              description="Flow shows the first 2 citations. Unlock every primary source URL & proof with Pulse."
+              onUpgrade={(feature, recommendedPlan) =>
+                billing?.openUpgradeDrawer({ feature, recommendedPlan })
+              }
+              className="w-full max-w-md shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

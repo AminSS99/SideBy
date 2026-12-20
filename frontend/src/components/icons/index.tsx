@@ -1,148 +1,154 @@
-import type { ComponentType, ReactElement } from "react";
-import { cn } from "@/lib/utils";
-import {
-  ArrowDown as PhArrowDown,
-  ArrowUp as PhArrowUp,
-  ArrowCounterClockwise as PhArrowCounterClockwise,
-  ArrowLeft as PhArrowLeft,
-  ArrowRight as PhArrowRight,
-  ArrowSquareOut as PhArrowSquareOut,
-  ArrowUpRight as PhArrowUpRight,
-  ArrowsClockwise as PhArrowsClockwise,
-  ArrowsInSimple as PhArrowsInSimple,
-  ArrowsLeftRight as PhArrowsLeftRight,
-  ArrowsOutSimple as PhArrowsOutSimple,
-  Bell as PhBell,
-  BellSlash as PhBellSlash,
-  BookOpen as PhBookOpen,
-  BookOpenText as PhBookOpenText,
-  BracketsCurly as PhBracketsCurly,
-  Calendar as PhCalendar,
-  CaretDown as PhCaretDown,
-  CaretLeft as PhCaretLeft,
-  CaretRight as PhCaretRight,
-  CaretUp as PhCaretUp,
-  ChartLineUp as PhChartLineUp,
-  ChatCircle as PhChatCircle,
-  ChatCircleDots as PhChatCircleDots,
-  ChatDots as PhChatDots,
-  Chats as PhChats,
-  Check as PhCheck,
-  CheckCircle as PhCheckCircle,
-  Circle as PhCircle,
-  CircleNotch as PhCircleNotch,
-  ClipboardText as PhClipboardText,
-  Clock as PhClock,
-  CloudArrowUp as PhCloudArrowUp,
-  CloudSlash as PhCloudSlash,
-  Code as PhCode,
-  Compass as PhCompass,
-  Cookie as PhCookie,
-  Copy as PhCopy,
-  Cpu as PhCpu,
-  CreditCard as PhCreditCard,
-  Cube as PhCube,
-  CurrencyCircleDollar as PhCurrencyCircleDollar,
-  CurrencyDollar as PhCurrencyDollar,
-  Database as PhDatabase,
-  DeviceMobile as PhDeviceMobile,
-  Dot as PhDot,
-  DotsSixVertical as PhDotsSixVertical,
-  DotsThree as PhDotsThree,
-  DownloadSimple as PhDownloadSimple,
-  EnvelopeSimple as PhEnvelopeSimple,
-  Eye as PhEye,
-  EyeSlash as PhEyeSlash,
-  FileCode as PhFileCode,
-  FileCsv as PhFileCsv,
-  FileMagnifyingGlass as PhFileMagnifyingGlass,
-  FileText as PhFileText,
-  Flag as PhFlag,
-  FloppyDisk as PhFloppyDisk,
-  FlowArrow as PhFlowArrow,
-  Folder as PhFolder,
-  FolderLock as PhFolderLock,
-  FolderOpen as PhFolderOpen,
-  Gauge as PhGauge,
-  Gear as PhGear,
-  GearSix as PhGearSix,
-  GitBranch as PhGitBranch,
-  GitDiff as PhGitDiff,
-  Globe as PhGlobe,
-  GlobeHemisphereWest as PhGlobeHemisphereWest,
-  Graph as PhGraph,
-  House as PhHouse,
-  Info as PhInfo,
-  Kanban as PhKanban,
-  Key as PhKey,
-  Lifebuoy as PhLifebuoy,
-  Lightning as PhLightning,
-  Link as PhLink,
-  LinkBreak as PhLinkBreak,
-  List as PhList,
-  Lock as PhLock,
-  LockKey as PhLockKey,
-  MagnifyingGlass as PhMagnifyingGlass,
-  Microscope as PhMicroscope,
-  Minus as PhMinus,
-  Newspaper as PhNewspaper,
-  NotePencil as PhNotePencil,
-  PaperPlaneTilt as PhPaperPlaneTilt,
-  Pause as PhPause,
-  PencilSimple as PhPencilSimple,
-  Planet as PhPlanet,
-  Play as PhPlay,
-  Plus as PhPlus,
-  PlusSquare as PhPlusSquare,
-  Pulse as PhPulse,
-  PushPin as PhPushPin,
-  Question as PhQuestion,
-  Receipt as PhReceipt,
-  SealCheck as PhSealCheck,
-  Share as PhShare,
-  ShareNetwork as PhShareNetwork,
-  Shield as PhShield,
-  ShieldCheck as PhShieldCheck,
-  ShieldWarning as PhShieldWarning,
-  Sidebar as PhSidebar,
-  SignOut as PhSignOut,
-  SkipBack as PhSkipBack,
-  SkipForward as PhSkipForward,
-  Sliders as PhSliders,
-  SlidersHorizontal as PhSlidersHorizontal,
-  SpeakerHigh as PhSpeakerHigh,
-  SpeakerSlash as PhSpeakerSlash,
-  SpinnerGap as PhSpinnerGap,
-  SquaresFour as PhSquaresFour,
-  Stack as PhStack,
-  StackSimple as PhStackSimple,
-  Star as PhStar,
-  Table as PhTable,
-  Tag as PhTag,
-  Target as PhTarget,
-  TerminalWindow as PhTerminalWindow,
-  ThumbsDown as PhThumbsDown,
-  ThumbsUp as PhThumbsUp,
-  ToggleLeft as PhToggleLeft,
-  ToggleRight as PhToggleRight,
-  Trash as PhTrash,
-  TrendUp as PhTrendUp,
-  Trophy as PhTrophy,
-  User as PhUser,
-  UserPlus as PhUserPlus,
-  Users as PhUsers,
-  UsersThree as PhUsersThree,
-  Warning as PhWarning,
-  WarningCircle as PhWarningCircle,
-  WebhooksLogo as PhWebhooksLogo,
-  WifiHigh as PhWifiHigh,
-  WifiSlash as PhWifiSlash,
-  X as PhX,
-  XCircle as PhXCircle,
-  type IconProps as PhosphorProps,
-  type IconWeight,
-} from "@phosphor-icons/react";
-import type { SideByIconProps } from "./BespokeIcons";
+/**
+ * SideBy Animated Icon System
+ *
+ * Unifies all UI icons on `@animateicons/react/lucide` (built on `motion/react`)
+ * with individual subpath imports for clean tree-shaking, Tailwind sizing
+ * compatibility (`h-4 w-4`, etc.), automatic hover/focus triggering from parent
+ * interactive elements, and full `prefers-reduced-motion` support.
+ *
+ * Keeps all 10 bespoke editorial SideBy marks from `./BespokeIcons`.
+ */
+import { ActivityIcon } from "@animateicons/react/lucide/activity-icon";
+import { ArrowDownIcon } from "@animateicons/react/lucide/arrow-down-icon";
+import { ArrowLeftIcon } from "@animateicons/react/lucide/arrow-left-icon";
+import { ArrowLeftRightIcon } from "@animateicons/react/lucide/arrow-left-right-icon";
+import { ArrowRightIcon } from "@animateicons/react/lucide/arrow-right-icon";
+import { ArrowUpIcon } from "@animateicons/react/lucide/arrow-up-icon";
+import { ArrowUpRightIcon } from "@animateicons/react/lucide/arrow-up-right-icon";
+import { BadgeCheckIcon } from "@animateicons/react/lucide/badge-check-icon";
+import { BellIcon } from "@animateicons/react/lucide/bell-icon";
+import { BellOffIcon } from "@animateicons/react/lucide/bell-off-icon";
+import { BookOpenIcon } from "@animateicons/react/lucide/book-open-icon";
+import { BookOpenTextIcon } from "@animateicons/react/lucide/book-open-text-icon";
+import { BoxesIcon } from "@animateicons/react/lucide/boxes-icon";
+import { CalendarIcon } from "@animateicons/react/lucide/calendar-icon";
+import { CalendarDaysIcon } from "@animateicons/react/lucide/calendar-days-icon";
+import { ChartLineIcon } from "@animateicons/react/lucide/chart-line-icon";
+import { CheckIcon } from "@animateicons/react/lucide/check-icon";
+import { ChevronDownIcon } from "@animateicons/react/lucide/chevron-down-icon";
+import { ChevronLeftIcon } from "@animateicons/react/lucide/chevron-left-icon";
+import { ChevronRightIcon } from "@animateicons/react/lucide/chevron-right-icon";
+import { ChevronUpIcon } from "@animateicons/react/lucide/chevron-up-icon";
+import { CircleIcon } from "@animateicons/react/lucide/circle-icon";
+import { CircleAlertIcon } from "@animateicons/react/lucide/circle-alert-icon";
+import { CircleCheckIcon } from "@animateicons/react/lucide/circle-check-icon";
+import { CircleDollarSignIcon } from "@animateicons/react/lucide/circle-dollar-sign-icon";
+import { CircleDotIcon } from "@animateicons/react/lucide/circle-dot-icon";
+import { CircleQuestionMarkIcon } from "@animateicons/react/lucide/circle-question-mark-icon";
+import { CircleXIcon } from "@animateicons/react/lucide/circle-x-icon";
+import { ClipboardIcon } from "@animateicons/react/lucide/clipboard-icon";
+import { ClockIcon } from "@animateicons/react/lucide/clock-icon";
+import { CloudOffIcon } from "@animateicons/react/lucide/cloud-off-icon";
+import { CloudUploadIcon } from "@animateicons/react/lucide/cloud-upload-icon";
+import { CodeIcon } from "@animateicons/react/lucide/code-icon";
+import { CompassIcon } from "@animateicons/react/lucide/compass-icon";
+import { CookieIcon } from "@animateicons/react/lucide/cookie-icon";
+import { CopyIcon } from "@animateicons/react/lucide/copy-icon";
+import { CpuIcon } from "@animateicons/react/lucide/cpu-icon";
+import { CreditCardIcon } from "@animateicons/react/lucide/credit-card-icon";
+import { DatabaseIcon } from "@animateicons/react/lucide/database-icon";
+import { DiffIcon } from "@animateicons/react/lucide/diff-icon";
+import { DollarSignIcon } from "@animateicons/react/lucide/dollar-sign-icon";
+import { DownloadIcon } from "@animateicons/react/lucide/download-icon";
+import { EllipsisIcon } from "@animateicons/react/lucide/ellipsis-icon";
+import { ExternalLinkIcon } from "@animateicons/react/lucide/external-link-icon";
+import { EyeIcon } from "@animateicons/react/lucide/eye-icon";
+import { EyeOffIcon } from "@animateicons/react/lucide/eye-off-icon";
+import { FileCodeIcon } from "@animateicons/react/lucide/file-code-icon";
+import { FileSearchIcon } from "@animateicons/react/lucide/file-search-icon";
+import { FileSpreadsheetIcon } from "@animateicons/react/lucide/file-spreadsheet-icon";
+import { FileTextIcon } from "@animateicons/react/lucide/file-text-icon";
+import { FlagIcon } from "@animateicons/react/lucide/flag-icon";
+import { FlaskConicalIcon } from "@animateicons/react/lucide/flask-conical-icon";
+import { FolderIcon } from "@animateicons/react/lucide/folder-icon";
+import { FolderLockIcon } from "@animateicons/react/lucide/folder-lock-icon";
+import { FolderOpenIcon } from "@animateicons/react/lucide/folder-open-icon";
+import { GaugeIcon } from "@animateicons/react/lucide/gauge-icon";
+import { GitBranchIcon } from "@animateicons/react/lucide/git-branch-icon";
+import { GlobeIcon } from "@animateicons/react/lucide/globe-icon";
+import { Grid2x2Icon } from "@animateicons/react/lucide/grid-2x2-icon";
+import { GripVerticalIcon } from "@animateicons/react/lucide/grip-vertical-icon";
+import { HouseIcon } from "@animateicons/react/lucide/house-icon";
+import { InfoIcon } from "@animateicons/react/lucide/info-icon";
+import { KanbanIcon } from "@animateicons/react/lucide/kanban-icon";
+import { KeyIcon } from "@animateicons/react/lucide/key-icon";
+import { KeyRoundIcon } from "@animateicons/react/lucide/key-round-icon";
+import { LayersIcon } from "@animateicons/react/lucide/layers-icon";
+import { LifeBuoyIcon } from "@animateicons/react/lucide/life-buoy-icon";
+import { LinkIcon } from "@animateicons/react/lucide/link-icon";
+import { ListIcon } from "@animateicons/react/lucide/list-icon";
+import { LoaderCircleIcon } from "@animateicons/react/lucide/loader-circle-icon";
+import { LockIcon } from "@animateicons/react/lucide/lock-icon";
+import { LockKeyholeIcon } from "@animateicons/react/lucide/lock-keyhole-icon";
+import { LogOutIcon } from "@animateicons/react/lucide/log-out-icon";
+import { MailIcon } from "@animateicons/react/lucide/mail-icon";
+import { MapPinIcon } from "@animateicons/react/lucide/map-pin-icon";
+import { MaximizeIcon } from "@animateicons/react/lucide/maximize-icon";
+import { MenuIcon } from "@animateicons/react/lucide/menu-icon";
+import { MessageCircleIcon } from "@animateicons/react/lucide/message-circle-icon";
+import { MessageCircleMoreIcon } from "@animateicons/react/lucide/message-circle-more-icon";
+import { MessageCircleQuestionMarkIcon } from "@animateicons/react/lucide/message-circle-question-mark-icon";
+import { MessageSquareIcon } from "@animateicons/react/lucide/message-square-icon";
+import { MessageSquarePlusIcon } from "@animateicons/react/lucide/message-square-plus-icon";
+import { MessagesSquareIcon } from "@animateicons/react/lucide/messages-square-icon";
+import { MinimizeIcon } from "@animateicons/react/lucide/minimize-icon";
+import { MinusIcon } from "@animateicons/react/lucide/minus-icon";
+import { NetworkIcon } from "@animateicons/react/lucide/network-icon";
+import { OrbitIcon } from "@animateicons/react/lucide/orbit-icon";
+import { PanelLeftIcon } from "@animateicons/react/lucide/panel-left-icon";
+import { PauseIcon } from "@animateicons/react/lucide/pause-icon";
+import { PencilIcon } from "@animateicons/react/lucide/pencil-icon";
+import { PinIcon } from "@animateicons/react/lucide/pin-icon";
+import { PlayIcon } from "@animateicons/react/lucide/play-icon";
+import { PlusIcon } from "@animateicons/react/lucide/plus-icon";
+import { RadarIcon } from "@animateicons/react/lucide/radar-icon";
+import { ReceiptTextIcon } from "@animateicons/react/lucide/receipt-text-icon";
+import { RefreshCwIcon } from "@animateicons/react/lucide/refresh-cw-icon";
+import { RotateCcwIcon } from "@animateicons/react/lucide/rotate-ccw-icon";
+import { SaveIcon } from "@animateicons/react/lucide/save-icon";
+import { SearchIcon } from "@animateicons/react/lucide/search-icon";
+import { SendIcon } from "@animateicons/react/lucide/send-icon";
+import { ServerCogIcon } from "@animateicons/react/lucide/server-cog-icon";
+import { SettingsIcon } from "@animateicons/react/lucide/settings-icon";
+import { ShareIcon } from "@animateicons/react/lucide/share-icon";
+import { ShieldIcon } from "@animateicons/react/lucide/shield-icon";
+import { ShieldAlertIcon } from "@animateicons/react/lucide/shield-alert-icon";
+import { ShieldCheckIcon } from "@animateicons/react/lucide/shield-check-icon";
+import { SkipBackIcon } from "@animateicons/react/lucide/skip-back-icon";
+import { SkipForwardIcon } from "@animateicons/react/lucide/skip-forward-icon";
+import { SlidersHorizontalIcon } from "@animateicons/react/lucide/sliders-horizontal-icon";
+import { SmartphoneIcon } from "@animateicons/react/lucide/smartphone-icon";
+import { SquarePenIcon } from "@animateicons/react/lucide/square-pen-icon";
+import { SquarePlusIcon } from "@animateicons/react/lucide/square-plus-icon";
+import { StarIcon } from "@animateicons/react/lucide/star-icon";
+import { TableIcon } from "@animateicons/react/lucide/table-icon";
+import { TagIcon } from "@animateicons/react/lucide/tag-icon";
+import { TerminalIcon } from "@animateicons/react/lucide/terminal-icon";
+import { ThumbsDownIcon } from "@animateicons/react/lucide/thumbs-down-icon";
+import { ThumbsUpIcon } from "@animateicons/react/lucide/thumbs-up-icon";
+import { ToggleLeftIcon } from "@animateicons/react/lucide/toggle-left-icon";
+import { ToggleRightIcon } from "@animateicons/react/lucide/toggle-right-icon";
+import { Trash2Icon } from "@animateicons/react/lucide/trash-2-icon";
+import { TrendingUpIcon } from "@animateicons/react/lucide/trending-up-icon";
+import { TriangleAlertIcon } from "@animateicons/react/lucide/triangle-alert-icon";
+import { TrophyIcon } from "@animateicons/react/lucide/trophy-icon";
+import { UnlinkIcon } from "@animateicons/react/lucide/unlink-icon";
+import { UserIcon } from "@animateicons/react/lucide/user-icon";
+import { UserPlusIcon } from "@animateicons/react/lucide/user-plus-icon";
+import { UsersIcon } from "@animateicons/react/lucide/users-icon";
+import { UsersRoundIcon } from "@animateicons/react/lucide/users-round-icon";
+import { VariableIcon } from "@animateicons/react/lucide/variable-icon";
+import { VideoIcon } from "@animateicons/react/lucide/video-icon";
+import { Volume2Icon } from "@animateicons/react/lucide/volume-2-icon";
+import { VolumeXIcon } from "@animateicons/react/lucide/volume-x-icon";
+import { WebhookIcon } from "@animateicons/react/lucide/webhook-icon";
+import { WifiIcon } from "@animateicons/react/lucide/wifi-icon";
+import { WifiOffIcon } from "@animateicons/react/lucide/wifi-off-icon";
+import { WorkflowIcon } from "@animateicons/react/lucide/workflow-icon";
+import { XIcon } from "@animateicons/react/lucide/x-icon";
+import { ZapIcon } from "@animateicons/react/lucide/zap-icon";
+
+import { wrapAnimateIcon } from "./animate-wrapper";
 
 export {
   BookOpenCheck,
@@ -158,181 +164,157 @@ export {
   type SideByIconProps,
 } from "./BespokeIcons";
 
-export type SideByIcon = (props: SideByIconProps) => ReactElement;
-export type LucideIcon = SideByIcon;
+export { type LucideIcon, type SideByIcon } from "./animate-wrapper";
 
-function wrapPhosphor(
-  Component: ComponentType<PhosphorProps>,
-  defaultWeight: IconWeight = "regular",
-  motionClass?: string,
-): SideByIcon {
-  return function SideByWrappedIcon({
-    strokeWidth,
-    weight,
-    className,
-    ...rest
-  }: SideByIconProps): ReactElement {
-    const numericStroke =
-      typeof strokeWidth === "number" ? strokeWidth : Number(strokeWidth);
-    const resolvedWeight: IconWeight =
-      weight ??
-      (Number.isFinite(numericStroke) && numericStroke >= 2 && defaultWeight === "regular"
-        ? "bold"
-        : defaultWeight);
-    return (
-      <Component
-        weight={resolvedWeight}
-        className={cn("shrink-0 sb-icon", motionClass, className)}
-        {...(rest as PhosphorProps)}
-      />
-    );
-  };
-}
-
-export const Activity = wrapPhosphor(PhPulse, "duotone", "sb-motion-pop");
-export const ActivitySquare = wrapPhosphor(PhPulse, "duotone", "sb-motion-pop");
-export const AlertCircle = wrapPhosphor(PhWarningCircle, "duotone");
-export const AlertTriangle = wrapPhosphor(PhWarning, "duotone");
-export const ArrowDown = wrapPhosphor(PhArrowDown, "regular", "sb-motion-down");
-export const Flag = wrapPhosphor(PhFlag);
-export const ArrowUp = wrapPhosphor(PhArrowUp, "regular", "sb-motion-up");
-export const ArrowLeft = wrapPhosphor(PhArrowLeft, "regular", "sb-motion-left");
-export const ArrowLeftRight = wrapPhosphor(PhArrowsLeftRight, "regular", "sb-motion-swap");
-export const ArrowRight = wrapPhosphor(PhArrowRight, "regular", "sb-motion-right");
-export const ArrowUpRight = wrapPhosphor(PhArrowUpRight, "regular", "sb-motion-upright");
-export const BadgeCheck = wrapPhosphor(PhSealCheck, "duotone", "sb-motion-pop");
-export const Bell = wrapPhosphor(PhBell, "regular", "sb-motion-bell");
-export const BellOff = wrapPhosphor(PhBellSlash);
-export const BookOpen = wrapPhosphor(PhBookOpen);
-export const BookOpenText = wrapPhosphor(PhBookOpenText, "duotone");
-export const Boxes = wrapPhosphor(PhCube, "duotone");
-export const Calendar = wrapPhosphor(PhCalendar);
-export const Check = wrapPhosphor(PhCheck, "bold");
-export const CheckCircle2 = wrapPhosphor(PhCheckCircle, "duotone", "sb-motion-pop");
-export const ChevronDown = wrapPhosphor(PhCaretDown, "regular", "sb-motion-down");
-export const ChevronLeft = wrapPhosphor(PhCaretLeft, "regular", "sb-motion-left");
-export const ChevronRight = wrapPhosphor(PhCaretRight, "regular", "sb-motion-right");
-export const ChevronUp = wrapPhosphor(PhCaretUp, "regular", "sb-motion-up");
-export const Circle = wrapPhosphor(PhCircle);
-export const CircleDollarSign = wrapPhosphor(PhCurrencyCircleDollar, "duotone", "sb-motion-pop");
-export const CircleHelp = wrapPhosphor(PhQuestion);
-export const Clipboard = wrapPhosphor(PhClipboardText);
-export const Clock = wrapPhosphor(PhClock);
-export const Clock3 = wrapPhosphor(PhClock);
-export const Code = wrapPhosphor(PhCode);
-export const Compass = wrapPhosphor(PhCompass, "duotone", "sb-motion-tilt");
-export const Cookie = wrapPhosphor(PhCookie, "duotone");
-export const Copy = wrapPhosphor(PhCopy, "regular", "sb-motion-pop");
-export const Cpu = wrapPhosphor(PhCpu, "duotone");
-export const CreditCard = wrapPhosphor(PhCreditCard, "duotone");
-export const Database = wrapPhosphor(PhDatabase, "duotone");
-export const Diff = wrapPhosphor(PhGitDiff, "regular", "sb-motion-swap");
-export const DollarSign = wrapPhosphor(PhCurrencyDollar);
-export const Dot = wrapPhosphor(PhDot);
-export const Download = wrapPhosphor(PhDownloadSimple, "regular", "sb-motion-down");
-export const Edit2 = wrapPhosphor(PhPencilSimple, "regular", "sb-motion-tilt");
-export const Edit3 = wrapPhosphor(PhNotePencil, "regular", "sb-motion-tilt");
-export const ExternalLink = wrapPhosphor(PhArrowSquareOut, "regular", "sb-motion-upright");
-export const Eye = wrapPhosphor(PhEye, "regular", "sb-motion-pop");
-export const EyeOff = wrapPhosphor(PhEyeSlash);
-export const FileJson = wrapPhosphor(PhFileCode);
-export const FileSearch = wrapPhosphor(PhFileMagnifyingGlass, "duotone", "sb-motion-tilt");
-export const FileSpreadsheet = wrapPhosphor(PhFileCsv, "duotone");
-export const FileText = wrapPhosphor(PhFileText);
-export const Folder = wrapPhosphor(PhFolder);
-export const FolderKanban = wrapPhosphor(PhKanban, "duotone");
-export const FolderLock = wrapPhosphor(PhFolderLock, "duotone");
-export const FolderOpen = wrapPhosphor(PhFolderOpen);
-export const Gauge = wrapPhosphor(PhGauge, "duotone", "sb-motion-pop");
-export const GitBranch = wrapPhosphor(PhGitBranch);
-export const Globe = wrapPhosphor(PhGlobe);
-export const Globe2 = wrapPhosphor(PhGlobeHemisphereWest, "duotone");
-export const Grid2X2 = wrapPhosphor(PhSquaresFour);
-export const GripVertical = wrapPhosphor(PhDotsSixVertical);
-export const HelpCircle = wrapPhosphor(PhQuestion);
-export const Home = wrapPhosphor(PhHouse, "regular", "sb-motion-pop");
-export const House = wrapPhosphor(PhHouse, "regular", "sb-motion-pop");
-export const Info = wrapPhosphor(PhInfo);
-export const Key = wrapPhosphor(PhKey, "duotone", "sb-motion-tilt");
-export const KeyRound = wrapPhosphor(PhKey, "regular", "sb-motion-tilt");
-export const Layers = wrapPhosphor(PhStack, "duotone", "sb-motion-pop");
-export const Layers3 = wrapPhosphor(PhStackSimple, "duotone", "sb-motion-pop");
-export const LifeBuoy = wrapPhosphor(PhLifebuoy, "duotone", "sb-motion-tilt");
-export const Link2 = wrapPhosphor(PhLink);
-export const List = wrapPhosphor(PhList);
-export const Loader2 = wrapPhosphor(PhCircleNotch);
-export const LoaderCircle = wrapPhosphor(PhSpinnerGap);
-export const Lock = wrapPhosphor(PhLock);
-export const LockKeyhole = wrapPhosphor(PhLockKey, "duotone");
-export const LogOut = wrapPhosphor(PhSignOut, "regular", "sb-motion-right");
-export const Mail = wrapPhosphor(PhEnvelopeSimple, "regular", "sb-motion-pop");
-export const Maximize = wrapPhosphor(PhArrowsOutSimple, "regular", "sb-motion-pop");
-export const Menu = wrapPhosphor(PhList);
-export const MessageCircleMore = wrapPhosphor(PhChatCircleDots, "regular", "sb-motion-pop");
-export const MessageCircleQuestion = wrapPhosphor(PhChatCircle, "duotone");
-export const MessageSquare = wrapPhosphor(PhChatDots);
-export const MessageSquarePlus = wrapPhosphor(PhChatDots);
-export const MessagesSquare = wrapPhosphor(PhChats, "duotone", "sb-motion-pop");
-export const Microscope = wrapPhosphor(PhMicroscope, "duotone", "sb-motion-tilt");
-export const Minimize = wrapPhosphor(PhArrowsInSimple);
-export const Minus = wrapPhosphor(PhMinus);
-export const MoreHorizontal = wrapPhosphor(PhDotsThree);
-export const Network = wrapPhosphor(PhGraph, "duotone");
-export const Newspaper = wrapPhosphor(PhNewspaper);
-export const Orbit = wrapPhosphor(PhPlanet, "duotone", "sb-motion-tilt");
-export const PanelLeft = wrapPhosphor(PhSidebar, "regular", "sb-motion-left");
-export const Pause = wrapPhosphor(PhPause);
-export const Pin = wrapPhosphor(PhPushPin, "regular", "sb-motion-tilt");
-export const Play = wrapPhosphor(PhPlay, "regular", "sb-motion-right");
-export const Plus = wrapPhosphor(PhPlus, "regular", "sb-motion-pop");
-export const PlusSquare = wrapPhosphor(PhPlusSquare, "regular", "sb-motion-pop");
-export const Radar = wrapPhosphor(PhTarget, "duotone", "sb-motion-pop");
-export const ReceiptText = wrapPhosphor(PhReceipt, "duotone");
-export const RefreshCw = wrapPhosphor(PhArrowsClockwise, "regular", "sb-motion-refresh");
-export const RotateCcw = wrapPhosphor(PhArrowCounterClockwise, "regular", "sb-motion-rotate-ccw");
-export const Save = wrapPhosphor(PhFloppyDisk, "regular", "sb-motion-pop");
-export const Search = wrapPhosphor(PhMagnifyingGlass, "regular", "sb-motion-tilt");
-export const Send = wrapPhosphor(PhPaperPlaneTilt, "regular", "sb-motion-send");
-export const ServerCog = wrapPhosphor(PhGearSix, "duotone", "sb-motion-refresh");
-export const Settings = wrapPhosphor(PhGear, "regular", "sb-motion-refresh");
-export const Settings2 = wrapPhosphor(PhSlidersHorizontal, "regular", "sb-motion-pop");
-export const Share = wrapPhosphor(PhShare, "regular", "sb-motion-upright");
-export const Share2 = wrapPhosphor(PhShareNetwork, "regular", "sb-motion-pop");
-export const Shield = wrapPhosphor(PhShield);
-export const ShieldAlert = wrapPhosphor(PhShieldWarning, "duotone");
-export const ShieldCheck = wrapPhosphor(PhShieldCheck, "duotone", "sb-motion-pop");
-export const SkipBack = wrapPhosphor(PhSkipBack, "regular", "sb-motion-left");
-export const SkipForward = wrapPhosphor(PhSkipForward, "regular", "sb-motion-right");
-export const Sliders = wrapPhosphor(PhSliders, "regular", "sb-motion-pop");
-export const SlidersHorizontal = wrapPhosphor(PhSlidersHorizontal, "regular", "sb-motion-pop");
-export const Smartphone = wrapPhosphor(PhDeviceMobile);
-export const Star = wrapPhosphor(PhStar, "regular", "sb-motion-pop");
-export const Table2 = wrapPhosphor(PhTable);
-export const Tag = wrapPhosphor(PhTag);
-export const Terminal = wrapPhosphor(PhTerminalWindow);
-export const ThumbsDown = wrapPhosphor(PhThumbsDown, "regular", "sb-motion-tilt");
-export const ThumbsUp = wrapPhosphor(PhThumbsUp, "regular", "sb-motion-tilt");
-export const ToggleLeft = wrapPhosphor(PhToggleLeft);
-export const ToggleRight = wrapPhosphor(PhToggleRight);
-export const Trash2 = wrapPhosphor(PhTrash, "regular", "sb-motion-tilt");
-export const TrendingUp = wrapPhosphor(PhTrendUp, "duotone", "sb-motion-upright");
-export const TriangleAlert = wrapPhosphor(PhWarning, "duotone");
-export const Trophy = wrapPhosphor(PhTrophy, "duotone", "sb-motion-pop");
-export const Unlink2 = wrapPhosphor(PhLinkBreak);
-export const UploadCloud = wrapPhosphor(PhCloudArrowUp, "duotone", "sb-motion-up");
-export const User = wrapPhosphor(PhUser);
-export const UserPlus = wrapPhosphor(PhUserPlus, "regular", "sb-motion-pop");
-export const Users = wrapPhosphor(PhUsers);
-export const UsersRound = wrapPhosphor(PhUsersThree);
-export const Variable = wrapPhosphor(PhBracketsCurly);
-export const Volume2 = wrapPhosphor(PhSpeakerHigh, "regular", "sb-motion-pop");
-export const VolumeX = wrapPhosphor(PhSpeakerSlash);
-export const Webhook = wrapPhosphor(PhWebhooksLogo, "duotone", "sb-motion-tilt");
-export const WifiOff = wrapPhosphor(PhWifiSlash);
-export const Wifi = wrapPhosphor(PhWifiHigh);
-export const CloudOff = wrapPhosphor(PhCloudSlash);
-export const Workflow = wrapPhosphor(PhFlowArrow, "duotone", "sb-motion-pop");
-export const X = wrapPhosphor(PhX);
-export const XCircle = wrapPhosphor(PhXCircle);
-export const Zap = wrapPhosphor(PhLightning, "duotone", "sb-motion-pop");
-export const ChartLineUp = wrapPhosphor(PhChartLineUp, "duotone", "sb-motion-upright");
+export const Activity = wrapAnimateIcon(ActivityIcon);
+export const ActivitySquare = wrapAnimateIcon(ActivityIcon);
+export const AlertCircle = wrapAnimateIcon(CircleAlertIcon);
+export const AlertTriangle = wrapAnimateIcon(TriangleAlertIcon);
+export const ArrowDown = wrapAnimateIcon(ArrowDownIcon);
+export const ArrowLeft = wrapAnimateIcon(ArrowLeftIcon);
+export const ArrowLeftRight = wrapAnimateIcon(ArrowLeftRightIcon);
+export const ArrowRight = wrapAnimateIcon(ArrowRightIcon);
+export const ArrowUp = wrapAnimateIcon(ArrowUpIcon);
+export const ArrowUpRight = wrapAnimateIcon(ArrowUpRightIcon);
+export const BadgeCheck = wrapAnimateIcon(BadgeCheckIcon);
+export const Bell = wrapAnimateIcon(BellIcon);
+export const BellOff = wrapAnimateIcon(BellOffIcon);
+export const BookOpen = wrapAnimateIcon(BookOpenIcon);
+export const BookOpenText = wrapAnimateIcon(BookOpenTextIcon);
+export const Boxes = wrapAnimateIcon(BoxesIcon);
+export const Calendar = wrapAnimateIcon(CalendarIcon);
+export const CalendarDays = wrapAnimateIcon(CalendarDaysIcon);
+export const ChartLineUp = wrapAnimateIcon(TrendingUpIcon);
+export const Check = wrapAnimateIcon(CheckIcon);
+export const CheckCircle2 = wrapAnimateIcon(CircleCheckIcon);
+export const ChevronDown = wrapAnimateIcon(ChevronDownIcon);
+export const ChevronLeft = wrapAnimateIcon(ChevronLeftIcon);
+export const ChevronRight = wrapAnimateIcon(ChevronRightIcon);
+export const ChevronUp = wrapAnimateIcon(ChevronUpIcon);
+export const Circle = wrapAnimateIcon(CircleIcon);
+export const CircleDollarSign = wrapAnimateIcon(CircleDollarSignIcon);
+export const CircleHelp = wrapAnimateIcon(CircleQuestionMarkIcon);
+export const Clipboard = wrapAnimateIcon(ClipboardIcon);
+export const Clock = wrapAnimateIcon(ClockIcon);
+export const Clock3 = wrapAnimateIcon(ClockIcon);
+export const CloudOff = wrapAnimateIcon(CloudOffIcon);
+export const Code = wrapAnimateIcon(CodeIcon);
+export const Compass = wrapAnimateIcon(CompassIcon);
+export const Cookie = wrapAnimateIcon(CookieIcon);
+export const Copy = wrapAnimateIcon(CopyIcon);
+export const Cpu = wrapAnimateIcon(CpuIcon);
+export const CreditCard = wrapAnimateIcon(CreditCardIcon);
+export const Database = wrapAnimateIcon(DatabaseIcon);
+export const Diff = wrapAnimateIcon(DiffIcon);
+export const DollarSign = wrapAnimateIcon(DollarSignIcon);
+export const Dot = wrapAnimateIcon(CircleDotIcon);
+export const Download = wrapAnimateIcon(DownloadIcon);
+export const Edit2 = wrapAnimateIcon(PencilIcon);
+export const Edit3 = wrapAnimateIcon(SquarePenIcon);
+export const ExternalLink = wrapAnimateIcon(ExternalLinkIcon);
+export const Eye = wrapAnimateIcon(EyeIcon);
+export const EyeOff = wrapAnimateIcon(EyeOffIcon);
+export const FileJson = wrapAnimateIcon(FileCodeIcon);
+export const FileSearch = wrapAnimateIcon(FileSearchIcon);
+export const FileSpreadsheet = wrapAnimateIcon(FileSpreadsheetIcon);
+export const FileText = wrapAnimateIcon(FileTextIcon);
+export const Flag = wrapAnimateIcon(FlagIcon);
+export const Folder = wrapAnimateIcon(FolderIcon);
+export const FolderKanban = wrapAnimateIcon(KanbanIcon);
+export const FolderLock = wrapAnimateIcon(FolderLockIcon);
+export const FolderOpen = wrapAnimateIcon(FolderOpenIcon);
+export const Gauge = wrapAnimateIcon(GaugeIcon);
+export const GitBranch = wrapAnimateIcon(GitBranchIcon);
+export const Globe = wrapAnimateIcon(GlobeIcon);
+export const Globe2 = wrapAnimateIcon(GlobeIcon);
+export const Grid2X2 = wrapAnimateIcon(Grid2x2Icon);
+export const GripVertical = wrapAnimateIcon(GripVerticalIcon);
+export const HelpCircle = wrapAnimateIcon(CircleQuestionMarkIcon);
+export const Home = wrapAnimateIcon(HouseIcon);
+export const House = wrapAnimateIcon(HouseIcon);
+export const Info = wrapAnimateIcon(InfoIcon);
+export const Key = wrapAnimateIcon(KeyIcon);
+export const KeyRound = wrapAnimateIcon(KeyRoundIcon);
+export const Layers = wrapAnimateIcon(LayersIcon);
+export const Layers3 = wrapAnimateIcon(LayersIcon);
+export const LifeBuoy = wrapAnimateIcon(LifeBuoyIcon);
+export const LineChart = wrapAnimateIcon(ChartLineIcon);
+export const Link2 = wrapAnimateIcon(LinkIcon);
+export const List = wrapAnimateIcon(ListIcon);
+export const Loader2 = wrapAnimateIcon(LoaderCircleIcon);
+export const LoaderCircle = wrapAnimateIcon(LoaderCircleIcon);
+export const Lock = wrapAnimateIcon(LockIcon, "sb-lock-wiggle");
+export const LockKeyhole = wrapAnimateIcon(LockKeyholeIcon, "sb-lock-wiggle");
+export const LogOut = wrapAnimateIcon(LogOutIcon);
+export const Mail = wrapAnimateIcon(MailIcon);
+export const MapPin = wrapAnimateIcon(MapPinIcon);
+export const Maximize = wrapAnimateIcon(MaximizeIcon);
+export const Menu = wrapAnimateIcon(MenuIcon);
+export const MessageCircle = wrapAnimateIcon(MessageCircleIcon);
+export const MessageCircleMore = wrapAnimateIcon(MessageCircleMoreIcon);
+export const MessageCircleQuestion = wrapAnimateIcon(MessageCircleQuestionMarkIcon);
+export const MessageSquare = wrapAnimateIcon(MessageSquareIcon);
+export const MessageSquarePlus = wrapAnimateIcon(MessageSquarePlusIcon);
+export const MessagesSquare = wrapAnimateIcon(MessagesSquareIcon);
+export const Microscope = wrapAnimateIcon(FlaskConicalIcon);
+export const Minimize = wrapAnimateIcon(MinimizeIcon);
+export const Minus = wrapAnimateIcon(MinusIcon);
+export const MoreHorizontal = wrapAnimateIcon(EllipsisIcon);
+export const Network = wrapAnimateIcon(NetworkIcon);
+export const Newspaper = wrapAnimateIcon(BookOpenIcon);
+export const Orbit = wrapAnimateIcon(OrbitIcon);
+export const PanelLeft = wrapAnimateIcon(PanelLeftIcon);
+export const Pause = wrapAnimateIcon(PauseIcon);
+export const Pin = wrapAnimateIcon(PinIcon);
+export const Play = wrapAnimateIcon(PlayIcon);
+export const Plus = wrapAnimateIcon(PlusIcon);
+export const PlusSquare = wrapAnimateIcon(SquarePlusIcon);
+export const Radar = wrapAnimateIcon(RadarIcon);
+export const ReceiptText = wrapAnimateIcon(ReceiptTextIcon);
+export const RefreshCw = wrapAnimateIcon(RefreshCwIcon);
+export const RotateCcw = wrapAnimateIcon(RotateCcwIcon);
+export const Save = wrapAnimateIcon(SaveIcon);
+export const Search = wrapAnimateIcon(SearchIcon);
+export const Send = wrapAnimateIcon(SendIcon);
+export const ServerCog = wrapAnimateIcon(ServerCogIcon);
+export const Settings = wrapAnimateIcon(SettingsIcon);
+export const Settings2 = wrapAnimateIcon(SlidersHorizontalIcon);
+export const Share = wrapAnimateIcon(ShareIcon);
+export const Share2 = wrapAnimateIcon(ShareIcon);
+export const Shield = wrapAnimateIcon(ShieldIcon);
+export const ShieldAlert = wrapAnimateIcon(ShieldAlertIcon);
+export const ShieldCheck = wrapAnimateIcon(ShieldCheckIcon);
+export const SkipBack = wrapAnimateIcon(SkipBackIcon);
+export const SkipForward = wrapAnimateIcon(SkipForwardIcon);
+export const Sliders = wrapAnimateIcon(SlidersHorizontalIcon);
+export const SlidersHorizontal = wrapAnimateIcon(SlidersHorizontalIcon);
+export const Smartphone = wrapAnimateIcon(SmartphoneIcon);
+export const Star = wrapAnimateIcon(StarIcon);
+export const Table2 = wrapAnimateIcon(TableIcon);
+export const Tag = wrapAnimateIcon(TagIcon);
+export const Terminal = wrapAnimateIcon(TerminalIcon);
+export const ThumbsDown = wrapAnimateIcon(ThumbsDownIcon);
+export const ThumbsUp = wrapAnimateIcon(ThumbsUpIcon);
+export const ToggleLeft = wrapAnimateIcon(ToggleLeftIcon);
+export const ToggleRight = wrapAnimateIcon(ToggleRightIcon);
+export const Trash2 = wrapAnimateIcon(Trash2Icon);
+export const TrendingUp = wrapAnimateIcon(TrendingUpIcon);
+export const TriangleAlert = wrapAnimateIcon(TriangleAlertIcon);
+export const Trophy = wrapAnimateIcon(TrophyIcon);
+export const Unlink2 = wrapAnimateIcon(UnlinkIcon);
+export const UploadCloud = wrapAnimateIcon(CloudUploadIcon);
+export const User = wrapAnimateIcon(UserIcon);
+export const UserPlus = wrapAnimateIcon(UserPlusIcon);
+export const Users = wrapAnimateIcon(UsersIcon);
+export const UsersRound = wrapAnimateIcon(UsersRoundIcon);
+export const Variable = wrapAnimateIcon(VariableIcon);
+export const Video = wrapAnimateIcon(VideoIcon);
+export const Volume2 = wrapAnimateIcon(Volume2Icon);
+export const VolumeX = wrapAnimateIcon(VolumeXIcon);
+export const Webhook = wrapAnimateIcon(WebhookIcon);
+export const Wifi = wrapAnimateIcon(WifiIcon);
+export const WifiOff = wrapAnimateIcon(WifiOffIcon);
+export const Workflow = wrapAnimateIcon(WorkflowIcon);
+export const X = wrapAnimateIcon(XIcon);
+export const XCircle = wrapAnimateIcon(CircleXIcon);
+export const Zap = wrapAnimateIcon(ZapIcon);

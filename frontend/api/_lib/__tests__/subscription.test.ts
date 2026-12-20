@@ -25,11 +25,11 @@ describe('subscription', () => {
       const limits = getFreeLimits();
 
       expect(limits).toEqual({
-        comparisonsPerDay: 5,
-        followUpsPerDay: 10,
-        refreshesPerDay: 3,
-        exportsPerDay: 10,
-        watchlistsPerDay: 5,
+        comparisonsPerDay: 1,
+        followUpsPerDay: 1,
+        refreshesPerDay: 1,
+        exportsPerDay: 0,
+        watchlistsPerDay: 2,
       });
     });
 
@@ -57,8 +57,8 @@ describe('subscription', () => {
 
        const limits = getFreeLimits();
 
-       expect(limits.comparisonsPerDay).toBe(5);
-       expect(limits.followUpsPerDay).toBe(10);
+       expect(limits.comparisonsPerDay).toBe(1);
+       expect(limits.followUpsPerDay).toBe(1);
     });
   });
 
@@ -80,25 +80,27 @@ describe('subscription', () => {
       expect(normalizePlan('')).toBe('free');
     });
 
-    it('should return "pro" when productId matches DODO_PRO_PRODUCT_ID', () => {
-      process.env.DODO_PRO_PRODUCT_ID = 'test-pro-id';
-      expect(normalizePlan('test-pro-id')).toBe('pro');
+    it('should return "pro" when productId matches Pulse live or env product ID', () => {
+      expect(normalizePlan('pdt_0Nrzf6obybKr33FbatC7E')).toBe('pro');
+      process.env.DODO_PULSE_PRODUCT_ID = 'test-pulse-id';
+      expect(normalizePlan('test-pulse-id')).toBe('pro');
     });
 
-    it('should return "team" when productId matches DODO_TEAM_PRODUCT_ID', () => {
-      process.env.DODO_TEAM_PRODUCT_ID = 'test-team-id';
-      expect(normalizePlan('test-team-id')).toBe('team');
+    it('should return "team" when productId matches Core live or env product ID', () => {
+      expect(normalizePlan('pdt_0Nrzf73Gpe7AI1SIhwero')).toBe('team');
+      process.env.DODO_CORE_PRODUCT_ID = 'test-core-id';
+      expect(normalizePlan('test-core-id')).toBe('team');
     });
 
-    it('should return "business" when productId matches DODO_ENTERPRISE_PRODUCT_ID', () => {
-      process.env.DODO_ENTERPRISE_PRODUCT_ID = 'test-enterprise-id';
-      expect(normalizePlan('test-enterprise-id')).toBe('business');
+    it('should return "business" when productId matches Orbit live or env product ID', () => {
+      expect(normalizePlan('pdt_0NfcicJrWuxt3UI16T5Yk')).toBe('business');
+      process.env.DODO_ORBIT_PRODUCT_ID = 'test-orbit-id';
+      expect(normalizePlan('test-orbit-id')).toBe('business');
     });
 
-    it('should return "free" when productId does not match any known product ID', () => {
-      process.env.DODO_PRO_PRODUCT_ID = 'test-pro-id';
-      process.env.DODO_TEAM_PRODUCT_ID = 'test-team-id';
-      process.env.DODO_ENTERPRISE_PRODUCT_ID = 'test-enterprise-id';
+    it('should return "free" when productId is unknown or legacy', () => {
+      process.env.DODO_PRO_PRODUCT_ID = 'legacy-pro-id';
+      expect(normalizePlan('legacy-pro-id')).toBe('free');
       expect(normalizePlan('unknown-id')).toBe('free');
     });
   });

@@ -20,13 +20,7 @@ const CheckoutBodySchema = z.object({
   plan: z.enum(["pulse", "core", "orbit"]).optional(),
 });
 
-const CANONICAL_SNAPSOLVE_BILLING_BASE = "https://www.snapsolve.ink/cockpit/#/subscription";
-
-function buildSideByBillingUrl(plan?: "pulse" | "core" | "orbit") {
-  const params = new URLSearchParams({ from: "sideby" });
-  if (plan) params.set("plan", plan);
-  return `${CANONICAL_SNAPSOLVE_BILLING_BASE}?${params.toString()}`;
-}
+import { buildSnapSolveBillingUrl } from "../../../src/lib/snapsolve-plans.js";
 
 export default async function handler(
   request: VercelRequest,
@@ -49,7 +43,7 @@ export default async function handler(
     const body = CheckoutBodySchema.parse(request.body || {});
 
     return sendJson(response, {
-      checkoutUrl: buildSideByBillingUrl(body.plan),
+      checkoutUrl: buildSnapSolveBillingUrl(body.plan),
       billingProvider: "snapsolve",
       sourceProduct: "sideby",
       requestedPlan: body.plan ?? null,

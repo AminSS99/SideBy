@@ -7,6 +7,8 @@ import { createDbClient } from "../../../../src/db/index.js";
 import { comparisons } from "../../../../src/db/schema.js";
 import { sendJson, loadPublishEvidence } from "../../../_lib/sideby.js";
 import { canAccessWorkspace } from "../../../_lib/db-auth.js";
+import { resolveSubscriptionState } from "../../../_lib/subscription.js";
+import { applyCitationGate } from "../../../_lib/plan-gating.js";
 import {
   assessPublishEligibility,
   isRetrievableCitation,
@@ -221,12 +223,18 @@ export default async function handler(
       return sendJson(response, { error: "Comparison not found." }, 404);
     }
 
-    const result = {
+    const rawPrivateResult = {
       ...(d.result as Record<string, unknown>),
       slug: d.slug,
       taxonomy: (d.result as { taxonomy?: unknown }).taxonomy ||
         summarizeComparisonTaxonomy(analyzeComparisonQuery(d.query)),
     };
+    const subscription = await resolveSubscriptionState({
+      userId: auth.userId,
+      orgId: auth.orgId,
+      feature: "comparison",
+    });
+    const gated = applyCitationGate(rawPrivateResult, subscription.plan);
     response.setHeader(
       "Cache-Control",
       "private, no-store, max-age=0, must-revalidate",
@@ -240,7 +248,8 @@ export default async function handler(
       query: d.query,
       createdAt: d.createdAt instanceof Date ? d.createdAt.toISOString() : undefined,
       updatedAt: d.updatedAt instanceof Date ? d.updatedAt.toISOString() : undefined,
-      result,
+      result: gated.result,
+      planGate: gated.planGate,
       error: d.errorMessage,
     });
   } catch (error) {

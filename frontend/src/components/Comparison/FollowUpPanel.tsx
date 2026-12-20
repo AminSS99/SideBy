@@ -10,6 +10,8 @@ import { safeHref } from "@/lib/safe-url";
 import { useT } from "@/i18n";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from "@/components/ui/sheet";
+import { useOptionalBilling } from "@/contexts/BillingContext";
+import { UpgradeGateOverlay } from "@/components/billing/UpgradeGateOverlay";
 
 interface Message {
   id: string;
@@ -34,6 +36,7 @@ interface FollowUpPanelProps {
 
 export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = true, open = false, onOpenChange, unavailable = false }: FollowUpPanelProps) => {
   const t = useT();
+  const billing = useOptionalBilling();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -58,8 +61,13 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
       if (!res.ok) return null;
       const data = (await res.json()) as {
         usage?: { followUp?: { remaining?: number; limit?: number } };
+        monthly?: { followUp?: { remaining?: number; limit?: number } };
+        canonicalPlan?: string;
       };
-      const followUp = data.usage?.followUp;
+      const followUp =
+        data.canonicalPlan === "flow" && data.monthly?.followUp
+          ? data.monthly.followUp
+          : data.usage?.followUp;
       return typeof followUp?.remaining === "number" && typeof followUp?.limit === "number"
         ? { remaining: followUp.remaining, limit: followUp.limit }
         : null;
@@ -181,13 +189,38 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
         {error && <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
       </div>
       <form className="shrink-0 space-y-2 border-t border-white/10 bg-[#111] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={event => { event.preventDefault(); void handleAsk(input); }}>
-        <div className="flex items-end gap-2 rounded-lg border border-white/20 p-2 focus-within:border-orange-400">
-          <textarea aria-label={t("fu.placeholder")} placeholder={t("fu.placeholder")} value={input} onChange={event => setInput(event.target.value)} rows={2} maxLength={2000} disabled={blocked}
-            onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleAsk(input); } }}
-            className="max-h-32 min-h-12 w-full resize-y bg-transparent p-1 text-base leading-relaxed outline-none placeholder:text-white/60 disabled:opacity-50" />
-          <button type="submit" aria-label={t("fu.sendAria")} disabled={blocked || !input.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-orange-400 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40"><Send className="h-4 w-4" /></button>
-        </div>
-        <p className="text-[11px] leading-relaxed text-white/60">{quota?.remaining === 0 ? t("fu.exhausted") : t("fu.disclaimer")}{quota && ` ${t("fu.quota", { remaining: quota.remaining, limit: quota.limit })}`}</p>
+        {quota?.remaining === 0 && !billing?.isPaid ? (
+          <UpgradeGateOverlay
+            compact
+            feature="followUp"
+            title="Free preview turn used"
+            description="Upgrade to Pulse (3-day free trial) for 30 cited follow-up Q&As per day."
+            ctaLabel="Unlock Follow-ups"
+            onUpgrade={(feature, recommendedPlan) =>
+              billing?.openUpgradeDrawer({ feature, recommendedPlan })
+            }
+          />
+        ) : (
+          <>
+            <div className="flex items-end gap-2 rounded-lg border border-white/20 p-2 focus-within:border-orange-400">
+              <textarea aria-label={t("fu.placeholder")} placeholder={t("fu.placeholder")} value={input} onChange={event => setInput(event.target.value)} rows={2} maxLength={2000} disabled={blocked}
+                onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void handleAsk(input); } }}
+                className="max-h-32 min-h-12 w-full resize-y bg-transparent p-1 text-base leading-relaxed outline-none placeholder:text-white/60 disabled:opacity-50" />
+              <button type="submit" aria-label={t("fu.sendAria")} disabled={blocked || !input.trim()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-orange-400 text-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40"><Send className="h-4 w-4" /></button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] leading-relaxed text-white/60">{quota?.remaining === 0 ? t("fu.exhausted") : t("fu.disclaimer")}{quota && ` ${t("fu.quota", { remaining: quota.remaining, limit: quota.limit })}`}</p>
+              {quota && (
+                <div aria-hidden="true" className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-[width] duration-500 ease-out motion-reduce:transition-none"
+                    style={{ width: `${Math.min(100, Math.max(0, (quota.remaining / Math.max(1, quota.limit)) * 100))}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </form>
     </section>
   );

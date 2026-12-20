@@ -1,6 +1,9 @@
 import { assertApiKeyScope, requireApiKey } from "../../../../_lib/api-key-auth.js";
 import { exportComparison } from "../../../../_lib/export-engine.js";
 import { sendJson } from "../../../../_lib/sideby.js";
+import { resolveSubscriptionState } from "../../../../_lib/subscription.js";
+import { sendPlanLimitReached } from "../../../../_lib/plan-gating.js";
+import { canUseFeature } from "../../../../../src/lib/snapsolve-plans.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 import { withApiKeyRateLimit } from "../../../../_lib/route-guard.js";
@@ -32,6 +35,20 @@ export default async function handler(
           ? "markdown-table"
           : "markdown";
     if (!id) return sendJson(response, { error: "Comparison id is required." }, 400);
+
+    const subscription = await resolveSubscriptionState({
+      userId,
+      orgId: apiKey.orgId,
+      feature: "export",
+    });
+    if (!canUseFeature(subscription.plan, "export")) {
+      return sendPlanLimitReached(response, {
+        feature: "export",
+        limit: 0,
+        used: 0,
+        requiredPlan: "pulse",
+      });
+    }
 
     // Awaited so wrapper and handler rejections reach the catch below instead
     // of escaping to the catch-all as a 500 + Sentry event.

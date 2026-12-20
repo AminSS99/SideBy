@@ -9,6 +9,7 @@ import { requireAuth } from "../_lib/auth.js";
 import { getMonthlyUsageStatus, getUsageStatus } from "../_lib/rate-limit.js";
 import { sendJson } from "../_lib/sideby.js";
 import { resolveSubscriptionState } from "../_lib/subscription.js";
+import { buildSnapSolveBillingUrl, getPlanEntitlements } from "../../src/lib/snapsolve-plans.js";
 import { createDbClient } from "../../src/db/index.js";
 import {
   comparisons,
@@ -554,9 +555,21 @@ export default async function handler(
       subscription.source === "snapsolve_entitlement" || subscription.source === "snapsolve_workspace"
         ? "snapsolve"
         : "standard";
+    const planEnt = getPlanEntitlements(subscription.plan);
 
     return sendJson(response, {
       plan: subscription.plan,
+      canonicalPlan: planEnt.id,
+      upgradeUrl: buildSnapSolveBillingUrl("pulse"),
+      features: {
+        maxVisibleCitations: planEnt.maxVisibleCitations,
+        weightedSliders: planEnt.weightedSliders,
+        exportsEnabled: planEnt.exportsEnabled,
+        priorityPipeline: planEnt.priorityPipeline,
+        teamFeatures: planEnt.teamFeatures,
+        apiAccess: planEnt.apiAccess,
+        followUpPreviewTurns: planEnt.id === "flow" ? (planEnt.followUpsPerMonth ?? 1) : null,
+      },
       limits: subscription.limits,
       usage: status,
       monthly,

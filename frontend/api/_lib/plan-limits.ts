@@ -18,7 +18,7 @@ export type PlanAction =
   | "contextImport"
   | "webSearch";
 
-export type MonthlyAction = "comparison" | "webSearch";
+export type MonthlyAction = "comparison" | "followUp" | "webSearch";
 
 type DailyTable = Record<PlanAction, number>;
 
@@ -27,17 +27,24 @@ export function configuredQuota(name: string, fallback: number): number {
   return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
 }
 
-/** Flow (free) stays env-tunable, exactly as before. */
+/** Flow (free) tightened defaults; env-tunable for emergency overrides. */
 function freeDaily(): DailyTable {
   return {
-    comparison: configuredQuota("FREE_COMPARISONS_PER_DAY", 5),
-    followUp: configuredQuota("FREE_FOLLOWUPS_PER_DAY", 10),
-    refresh: configuredQuota("FREE_REFRESHES_PER_DAY", 3),
-    export: configuredQuota("FREE_EXPORTS_PER_DAY", 10),
-    watchlist: configuredQuota("FREE_WATCHLISTS_PER_DAY", 5),
-    chat: configuredQuota("FREE_CHAT_PER_DAY", 50),
-    contextImport: configuredQuota("FREE_CONTEXT_IMPORTS_PER_DAY", 10),
-    webSearch: configuredQuota("FREE_WEB_SEARCHES_PER_DAY", 2),
+    comparison: configuredQuota("FREE_COMPARISONS_PER_DAY", 1),
+    followUp: configuredQuota("FREE_FOLLOWUPS_PER_DAY", 1),
+    refresh: configuredQuota("FREE_REFRESHES_PER_DAY", 1),
+    export: configuredQuota("FREE_EXPORTS_PER_DAY", 0),
+    watchlist: configuredQuota("FREE_WATCHLISTS_PER_DAY", 2),
+    chat: configuredQuota("FREE_CHAT_PER_DAY", 10),
+    contextImport: configuredQuota("FREE_CONTEXT_IMPORTS_PER_DAY", 3),
+    webSearch: configuredQuota("FREE_WEB_SEARCHES_PER_DAY", 1),
+  };
+}
+
+function freeMonthly(): Partial<Record<MonthlyAction, number>> {
+  return {
+    comparison: configuredQuota("FREE_COMPARISONS_PER_MONTH", 1),
+    followUp: configuredQuota("FREE_FOLLOWUPS_PER_MONTH", 1),
   };
 }
 
@@ -50,7 +57,7 @@ const PAID_DAILY: Record<Exclude<BillingPlan, "free">, DailyTable> = {
   business: { comparison: 60, followUp: 200, refresh: 60, export: 120, watchlist: 60, chat: 600, contextImport: 120, webSearch: 60 },
 };
 
-const PAID_MONTHLY: Record<Exclude<BillingPlan, "free">, Record<MonthlyAction, number>> = {
+const PAID_MONTHLY: Record<Exclude<BillingPlan, "free">, Partial<Record<MonthlyAction, number>>> = {
   pro: { comparison: 100, webSearch: 100 },
   team: { comparison: 300, webSearch: 300 },
   business: { comparison: 800, webSearch: 800 },
@@ -64,9 +71,11 @@ export function dailyLimitFor(plan: BillingPlan, action: PlanAction): number {
   return dailyLimitsFor(plan)[action];
 }
 
-/** Monthly cap for an expensive action, or null when the tier has none (Flow is bounded by its daily cap). */
+/** Monthly cap for an action, or null when the tier is bounded by its daily cap only. */
 export function monthlyLimitFor(plan: BillingPlan, action: PlanAction): number | null {
-  if (plan === "free") return null;
-  if (action !== "comparison" && action !== "webSearch") return null;
+  if (action !== "comparison" && action !== "followUp" && action !== "webSearch") return null;
+  if (plan === "free") {
+    return freeMonthly()[action] ?? null;
+  }
   return PAID_MONTHLY[plan]?.[action] ?? null;
 }

@@ -7,7 +7,9 @@ export const config = {
   maxDuration: 20,
 };
 
-const CANONICAL_SNAPSOLVE_PORTAL_FALLBACK = "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby";
+import { buildSnapSolveBillingUrl } from "../../../src/lib/snapsolve-plans.js";
+
+const CANONICAL_SNAPSOLVE_PORTAL_FALLBACK = buildSnapSolveBillingUrl();
 
 export default async function handler(
   request: VercelRequest,

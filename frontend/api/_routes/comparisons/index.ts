@@ -6,7 +6,7 @@ import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } fr
 import { requireAuth } from "../../_lib/auth.js";
 import { canAccessWorkspace } from "../../_lib/db-auth.js";
 import { sendGlobalBudgetResponse, withRateLimit } from "../../_lib/route-guard.js";
-import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, incrementUsage, refundUsage } from "../../_lib/rate-limit.js";
+import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, incrementUsage, refundMonthlyUsage, refundUsage } from "../../_lib/rate-limit.js";
 import { RESEARCH_DEPTH, toResearchDepth } from "../../../src/lib/research.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
 import {
@@ -228,6 +228,7 @@ export default async function handler(
         const globalBudget = await checkGlobalDailyBudget("comparisons", globalCap);
         if (!globalBudget.allowed) {
           await refundUsage("user", auth.userId, "comparison");
+          await refundMonthlyUsage(auth.userId, "comparison");
           return sendGlobalBudgetResponse(response, globalBudget);
         }
 

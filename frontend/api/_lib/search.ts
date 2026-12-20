@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { JobBudgetExceededError } from "./job-limits.js";
 import { redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
+import { scrubProviderError } from "./sanitize.js";
 import { transliterate } from "../../src/lib/text.js";
 import {
   extractDomain,
@@ -12,9 +13,6 @@ import {
   type ComparisonCategory,
 } from "../../src/lib/comparisonTaxonomy.js";
 import { RESEARCH_DEPTH, type ResearchDepth } from "../../src/lib/research.js";
-
-const TAVILY_API_KEY = process.env.TAVILY_API_KEY;
-const TAVILY_API_URL = process.env.TAVILY_API_URL || "https://api.tavily.com/search";
 
 export interface SearchResult {
   title: string;
@@ -55,20 +53,22 @@ function cacheKey(query: string, maxResults: number, depth: string, includeRawCo
 }
 
 async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
-  if (!TAVILY_API_KEY) {
+  const apiKey = process.env.TAVILY_API_KEY?.trim();
+  if (!apiKey) {
     throw new Error("TAVILY_API_KEY not configured.");
   }
+  const apiUrl = process.env.TAVILY_API_URL || "https://api.tavily.com/search";
 
   const maxResults = params.maxResults || 6;
   const depth = params.searchDepth || "basic";
 
   await params.beforeRequest?.();
-  const response = await fetch(TAVILY_API_URL, {
+  const response = await fetch(apiUrl, {
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${TAVILY_API_KEY}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
       query: params.query,
@@ -82,7 +82,7 @@ async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
 
   if (!response.ok) {
     const text = await response.text().catch(() => "");
-    throw new Error(`Tavily search error ${response.status}: ${text.slice(0, 200)}`);
+    throw new Error(`Tavily search error ${response.status}: ${scrubProviderError(text)}`);
   }
 
   const data = (await response.json()) as {

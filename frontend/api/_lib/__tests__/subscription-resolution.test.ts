@@ -34,7 +34,7 @@ describe("central subscription authority", () => {
     const result = await resolveSubscriptionState({ userId: "user_fixture" });
     expect(result.plan).toBe("free");
     expect(result.entitlement?.allowed).toBe(false);
-    expect(result.limits.comparisonsPerDay).toBe(5);
+    expect(result.limits.comparisonsPerDay).toBe(1);
     expect(state.session).not.toHaveBeenCalled();
   });
   it.each([

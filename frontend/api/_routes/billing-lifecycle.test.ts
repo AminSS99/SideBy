@@ -143,7 +143,7 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
     });
   });
 
-  it("returns canonical https://www.snapsolve.ink URLs with sourceProduct=sideby on checkout and portal", async () => {
+  it("returns canonical apex https://snapsolve.ink URLs with sourceProduct=sideby on checkout and portal", async () => {
     const checkoutRes = makeRes();
     await checkoutHandler(
       {
@@ -156,7 +156,7 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
 
     expect(checkoutRes.status).toBe(200);
     expect(checkoutRes.body).toEqual({
-      checkoutUrl: "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby&plan=core",
+      checkoutUrl: "https://snapsolve.ink/cockpit/#/subscription?from=sideby&plan=core",
       billingProvider: "snapsolve",
       sourceProduct: "sideby",
       requestedPlan: "core",
@@ -174,7 +174,7 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
 
     expect(portalRes.status).toBe(200);
     expect(portalRes.body).toEqual({
-      url: "https://www.snapsolve.ink/cockpit/#/subscription?from=sideby",
+      url: "https://snapsolve.ink/cockpit/#/subscription?from=sideby",
       billingProvider: "snapsolve",
       sourceProduct: "sideby",
     });
@@ -247,6 +247,12 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
     );
 
     expect(res.status).toBe(200);
+    expect((res.body as { canonicalPlan?: string; features?: Record<string, unknown> }).canonicalPlan).toBe("pulse");
+    expect((res.body as { features?: Record<string, unknown> }).features).toMatchObject({
+      maxVisibleCitations: null,
+      weightedSliders: true,
+      exportsEnabled: true,
+    });
     expect((res.body as { subscription: Record<string, unknown> }).subscription).toMatchObject({
       source: "snapsolve",
       status: "trialing",

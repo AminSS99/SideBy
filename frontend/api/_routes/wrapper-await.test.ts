@@ -41,6 +41,7 @@ vi.mock("../_lib/refresh-engine.js", () => ({ queueComparisonRefresh: vi.fn() })
 vi.mock("../_lib/job-engine.js", () => ({ runComparisonJob: vi.fn() }));
 vi.mock("../_lib/db-auth.js", () => ({ canMutateComparison: vi.fn(async () => true) }));
 vi.mock("../_lib/analytics.js", () => ({ captureServerEvent: vi.fn() }));
+vi.mock("../_lib/subscription.js", () => ({ resolveSubscriptionState: vi.fn(async () => ({ plan: "pro" })) }));
 vi.mock("../_lib/log.js", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("../../src/db/index.js", () => ({ createDbClient: () => ({ select: deps.dbSelect }) }));
 vi.mock("@vercel/functions", () => ({ waitUntil: vi.fn() }));

@@ -32,7 +32,7 @@ import {
 describe("request admission limits", () => {
   beforeEach(() => { state.counts.clear(); state.plan = "free"; state.throwOnIncr = false; });
 
-  it.each([["refresh", 3], ["chat", 50]] as const)("enforces the %s quota", async (action, limit) => {
+  it.each([["refresh", 1], ["chat", 10]] as const)("enforces the %s quota", async (action, limit) => {
     for (let i = 0; i < limit; i++) {
       expect((await checkAndRecordUsage("user", "u1", action)).allowed).toBe(true);
     }
@@ -46,15 +46,29 @@ describe("request admission limits", () => {
     expect(results.every((result) => result.remaining >= 0)).toBe(true);
   });
 
-  it("reserves the daily budget before concurrent expensive handlers start", async () => {
-    const results = await Promise.all(Array.from({ length: 10 }, () => checkRouteLimit("u1", null, "comparison")));
-    expect(results.filter((result) => result.allowed)).toHaveLength(5);
+  it("caps Flow users at 1 comparison/month, 1 follow-up preview/month, and locks exports", async () => {
+    const results = await Promise.all(Array.from({ length: 5 }, () => checkRouteLimit("u1", null, "comparison")));
+    expect(results.filter((result) => result.allowed)).toHaveLength(1);
+    expect(results.find((result) => !result.allowed)).toMatchObject({
+      allowed: false,
+      planLimited: true,
+      limit: 1,
+      used: 1,
+    });
     expect((await getUsageStatus("user", "u1")).comparison.remaining).toBe(0);
+
+    const fu1 = await checkRouteLimit("u1", null, "followUp");
+    const fu2 = await checkRouteLimit("u1", null, "followUp");
+    expect(fu1.allowed).toBe(true);
+    expect(fu2).toMatchObject({ allowed: false, planLimited: true, limit: 1, used: 1 });
+
+    const exp = await checkRouteLimit("u1", null, "export");
+    expect(exp).toMatchObject({ allowed: false, planLimited: true, limit: 0, used: 0 });
   });
 
   it("enforces the reduced anonymous daily budget", async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => checkRouteLimit(null, "1.2.3.4", "comparison")));
-    expect(results.filter((result) => result.allowed)).toHaveLength(2);
+    expect(results.filter((result) => result.allowed)).toHaveLength(1);
   });
 
   it.each([
@@ -107,8 +121,8 @@ describe("request admission limits", () => {
     vi.resetModules();
     try {
       const limiter = await import("../rate-limit.js");
-      for (let i = 0; i < 5; i++) await limiter.checkAndRecordUsage("user", "config-user", "comparison");
-      expect(await limiter.checkAndRecordUsage("user", "config-user", "comparison")).toMatchObject({ allowed: false, limit: 5 });
+      expect((await limiter.checkAndRecordUsage("user", "config-user", "comparison")).allowed).toBe(true);
+      expect(await limiter.checkAndRecordUsage("user", "config-user", "comparison")).toMatchObject({ allowed: false, limit: 1 });
     } finally { vi.unstubAllEnvs(); }
   });
 

@@ -4,6 +4,9 @@ import { requireAuth } from "../_lib/auth.js";
 import { canAccessComparison } from "../_lib/db-auth.js";
 import { sendJson } from "../_lib/sideby.js";
 import { queueSnapSolveEvent } from "../_lib/snapsolve-core.js";
+import { resolveSubscriptionState } from "../_lib/subscription.js";
+import { sendPlanLimitReached } from "../_lib/plan-gating.js";
+import { canUseFeature } from "../../src/lib/snapsolve-plans.js";
 import { createDbClient } from "../../src/db/index.js";
 import { decisionMatrices } from "../../src/db/schema.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -82,6 +85,19 @@ export default async function handler(
     }
 
     if (request.method === "POST") {
+      const subscription = await resolveSubscriptionState({
+        userId: auth.userId,
+        orgId: auth.orgId,
+        feature: "comparison",
+      });
+      if (!canUseFeature(subscription.plan, "weightedSliders")) {
+        return sendPlanLimitReached(response, {
+          feature: "weightedSliders",
+          limit: 0,
+          used: 0,
+          requiredPlan: "pulse",
+        });
+      }
       const body = MatrixSchema.parse(request.body || {});
       if (body.comparisonId) {
         const hasAccess = await canAccessComparison(db, auth.userId, body.comparisonId);

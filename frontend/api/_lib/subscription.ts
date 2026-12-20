@@ -10,6 +10,11 @@ import {
 } from "./snapsolve-core.js";
 import { logger } from "./log.js";
 import { dailyLimitsFor } from "./plan-limits.js";
+import {
+  fromDbPlan,
+  resolveCanonicalPlanByProductId,
+  toDbPlan,
+} from "../../src/lib/snapsolve-plans.js";
 
 export type BillingPlan = "free" | "pro" | "team" | "business";
 export type SubscriptionSource =
@@ -96,11 +101,8 @@ export function getPlanLimits(plan: BillingPlan): SubscriptionLimits {
 }
 
 export function normalizePlan(productId?: string | null): BillingPlan {
-  if (!productId) return "free";
-  if (productId === process.env.DODO_PRO_PRODUCT_ID) return "pro";
-  if (productId === process.env.DODO_TEAM_PRODUCT_ID) return "team";
-  if (productId === process.env.DODO_ENTERPRISE_PRODUCT_ID) return "business";
-  return "free";
+  const canonical = resolveCanonicalPlanByProductId(productId);
+  return canonical ? toDbPlan(canonical) : "free";
 }
 
 export function isBillingConfigured() {
@@ -112,20 +114,7 @@ export function isBillingConfigured() {
 }
 
 export function mapSnapSolvePlan(plan: string | null | undefined): BillingPlan {
-  switch ((typeof plan === "string" ? plan : "").toLowerCase()) {
-    case "pulse":
-    case "pro":
-      return "pro";
-    case "core":
-    case "team":
-      return "team";
-    case "orbit":
-    case "enterprise":
-    case "business":
-      return "business";
-    default:
-      return "free";
-  }
+  return toDbPlan(fromDbPlan(plan));
 }
 
 const KNOWN_STATUSES = new Set<SubscriptionStatus>([

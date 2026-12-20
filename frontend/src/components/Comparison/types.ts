@@ -26,6 +26,7 @@ export type ComparisonFact = {
   freshness: "Fresh" | "Monitor" | "Stable";
   changed?: boolean;
   previousValue?: string;
+  citationLocked?: boolean;
 };
 
 export type Category = {
@@ -45,6 +46,8 @@ export type ComparisonSource = {
   confidence?: number;
   contentHash?: string;
   summary?: string;
+  locked?: boolean;
+  domain?: string;
 };
 
 export type ComparisonTelemetry = {

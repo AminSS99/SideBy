@@ -315,13 +315,27 @@ const executeFetch = async (
       if (!response.ok) {
         let message = `Request failed: ${response.status}`;
         let code: string | undefined;
+        let parsedBody: Record<string, unknown> | null = null;
 
         try {
-          const data = (await response.json()) as { error?: string; code?: string };
-          if (data.error) message = data.error;
-          if (data.code) code = data.code;
+          const data = (await response.json()) as Record<string, unknown>;
+          parsedBody = data;
+          if (typeof data.error === "string") message = data.error;
+          if (typeof data.code === "string") code = data.code;
         } catch {
           // Ignore parse errors
+        }
+
+        if (
+          response.status === 402 &&
+          code === "PLAN_LIMIT_REACHED" &&
+          typeof window !== "undefined"
+        ) {
+          window.dispatchEvent(
+            new CustomEvent("sideby:plan-limit-reached", {
+              detail: parsedBody ?? { code },
+            }),
+          );
         }
 
         const error = new ApiError(

@@ -8,6 +8,7 @@ import { MobileHandoffModal } from "@/components/mobile/MobileHandoffModal";
 import { animateAccentReveal, DURATION, EASE, runGsapMotion } from "@/lib/motion";
 import { ExportModal } from "./ExportModal";
 import { ComparisonEntityCards } from "./EntityCard";
+import { EntityMark } from "@/components/composer/EntityMark";
 import { OrizonteTrackerCta } from "./OrizonteTrackerCta";
 import type { ComparisonData } from "./types";
 import { formatDate, useI18n, type Lang, type TFunction } from "@/i18n";
@@ -67,6 +68,14 @@ export const ComparisonHeader = ({
           duration: 0.24,
           stagger: 0.03,
           ease: EASE.out,
+          clearProps: "transform",
+        });
+        gsap.from(".ch-mark", {
+          scale: 0.72,
+          rotate: -6,
+          duration: 0.42,
+          stagger: 0.08,
+          ease: EASE.pop,
           clearProps: "transform",
         });
         gsap.from(".ch-vs", {
@@ -158,18 +167,26 @@ export const ComparisonHeader = ({
       </div>
 
       <div className="mb-7 overflow-hidden py-2 perspective-1000 sm:mb-10 sm:py-4">
-        <h2 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-serif text-[clamp(2.15rem,10vw,5rem)] leading-[1.04] tracking-[-0.04em] text-[#fffaf1] sm:leading-[0.95] sm:tracking-[-0.045em] sm:gap-x-5">
-          <SplitTextChars 
-            text={result.entities.a.name} 
-            className="ch-entity-a break-words"
-          />
+        <h2 className="flex flex-wrap items-center gap-x-3 gap-y-2 font-serif text-[clamp(2.15rem,10vw,5rem)] leading-[1.04] tracking-[-0.04em] text-[#fffaf1] sm:leading-[0.95] sm:tracking-[-0.045em] sm:gap-x-5">
+          <span className="ch-entity-a inline-flex min-w-0 items-center gap-2.5 sm:gap-4">
+            <EntityMark
+              name={result.entities.a.name}
+              other={result.entities.b.name}
+              className="ch-mark h-9 w-9 rounded-xl border border-orange-300/25 shadow-[0_10px_30px_-10px_rgba(245,158,11,0.45)] transition-transform duration-300 hover:scale-105 hover:-rotate-2 sm:h-12 sm:w-12 md:h-14 md:w-14"
+            />
+            <SplitTextChars text={result.entities.a.name} className="break-words" />
+          </span>
           <span className="ch-vs inline-block font-serif text-2xl font-light italic text-orange-300/45 sm:text-4xl">
             vs
           </span>
-          <SplitTextChars 
-            text={result.entities.b.name} 
-            className="ch-entity-b break-words"
-          />
+          <span className="ch-entity-b inline-flex min-w-0 items-center gap-2.5 sm:gap-4">
+            <EntityMark
+              name={result.entities.b.name}
+              other={result.entities.a.name}
+              className="ch-mark h-9 w-9 rounded-xl border border-cyan-300/25 shadow-[0_10px_30px_-10px_rgba(6,182,212,0.45)] transition-transform duration-300 hover:scale-105 hover:rotate-2 sm:h-12 sm:w-12 md:h-14 md:w-14"
+            />
+            <SplitTextChars text={result.entities.b.name} className="break-words" />
+          </span>
         </h2>
       </div>
 

@@ -9,6 +9,8 @@ import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOptionalBilling } from "@/contexts/BillingContext";
+import { UpgradeGateOverlay } from "@/components/billing/UpgradeGateOverlay";
 import type { ComparisonData } from "./types";
 import { panelClass } from "./constants";
 import { useT } from "@/i18n";
@@ -33,6 +35,8 @@ export const DecisionMatrixPanel = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const { session } = useAuth();
+  const billing = useOptionalBilling();
+  const slidersLocked = Boolean(session && billing?.hasLoaded && !billing.features.weightedSliders);
   const t = useT();
   
   const [selectedDimension, setSelectedDimension] = useState<string | null>(null);
@@ -149,6 +153,10 @@ export const DecisionMatrixPanel = ({
   }, { dependencies: [scores.winner], scope: containerRef });
 
   const handleSliderChange = (subject: string, value: number) => {
+    if (slidersLocked) {
+      billing?.openUpgradeDrawer({ feature: "weightedSliders", recommendedPlan: "pulse" });
+      return;
+    }
     setWeights((prev) => ({
       ...prev,
       [subject]: value
@@ -271,12 +279,17 @@ export const DecisionMatrixPanel = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 border-b border-[#2a2a2a]">
         
         {/* Sliders Configuration */}
-        <div className="space-y-5 border-b border-white/[0.08] p-4 sm:p-6 md:p-8 lg:col-span-7 lg:border-b-0 lg:border-r">
+        <div className="relative space-y-5 border-b border-white/[0.08] p-4 sm:p-6 md:p-8 lg:col-span-7 lg:border-b-0 lg:border-r">
           <h4 className="text-xs font-bold uppercase tracking-widest text-[#fdfbf7]/60 flex items-center gap-2">
             <Sliders className="h-3.5 w-3.5 text-orange-500" /> {t("dm.configure")}
+            {slidersLocked && (
+              <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-amber-200">
+                <Lock className="h-2.5 w-2.5" /> Pulse
+              </span>
+            )}
           </h4>
           
-          <div className="space-y-5">
+          <div className={cn("space-y-5", slidersLocked && "pointer-events-none select-none blur-[3px] opacity-55")}>
             {result.dimensions.map((dim) => {
               const currentWeight = weights[dim.subject] ?? 3;
               return (
@@ -312,6 +325,7 @@ export const DecisionMatrixPanel = ({
                       min="1"
                       max="5"
                       step="1"
+                      disabled={slidersLocked}
                       value={currentWeight}
                       onChange={(e) => handleSliderChange(dim.subject, parseInt(e.target.value))}
                       aria-label={t("dm.importanceAria", { subject: dim.subject })}
@@ -323,6 +337,23 @@ export const DecisionMatrixPanel = ({
               );
             })}
           </div>
+          {slidersLocked && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 sm:p-6">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-16 space-y-3 opacity-35">
+                <div className="sb-slider-shimmer h-2 w-full rounded-full" />
+                <div className="sb-slider-shimmer h-2 w-4/5 rounded-full" />
+              </div>
+              <UpgradeGateOverlay
+                feature="weightedSliders"
+                title="Weighted criterion sliders are locked"
+                description="Re-weight priorities live and save custom decision matrices with Pulse."
+                onUpgrade={(feature, recommendedPlan) =>
+                  billing?.openUpgradeDrawer({ feature, recommendedPlan })
+                }
+                className="relative z-10 w-full max-w-md shadow-2xl"
+              />
+            </div>
+          )}
         </div>
 
         {/* Dynamic Matrix Outputs */}

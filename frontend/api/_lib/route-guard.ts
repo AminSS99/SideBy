@@ -6,6 +6,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authenticateRequest } from "./auth.js";
 import { checkRouteLimit, formatLimitError } from "./rate-limit.js";
 import type { RateLimitAction } from "./rate-limit.js";
+import { buildPlanLimitPayload, type PlanFeatureGate } from "../../src/lib/snapsolve-plans.js";
 import { sendJson } from "./sideby.js";
 import { assertRedisAvailable } from "./redis.js";
 import { checkEntityImageUserLimit } from "./entity-images/user-limit.js";
@@ -59,6 +60,41 @@ async function admitOrCapacity<T>(
   }
 }
 
+const RATE_ACTION_TO_PLAN_FEATURE: Partial<Record<RateLimitAction, PlanFeatureGate>> = {
+  comparison: "comparison",
+  followUp: "followUp",
+  export: "export",
+};
+
+function sendLimitDenied(
+  response: VercelResponse,
+  action: RateLimitAction | "entityImages",
+  limitResult: { limit: number; resetAt: number; window: string; used?: number; planLimited?: boolean },
+) {
+  response.setHeader("Retry-After", String(Math.max(1, Math.ceil((limitResult.resetAt - Date.now()) / 1000))));
+  response.setHeader("X-RateLimit-Limit", String(limitResult.limit));
+  response.setHeader("X-RateLimit-Remaining", "0");
+  response.setHeader("X-RateLimit-Reset", String(Math.floor(limitResult.resetAt / 1000)));
+
+  const planFeature = action !== "entityImages" ? RATE_ACTION_TO_PLAN_FEATURE[action] : undefined;
+  if (limitResult.planLimited && planFeature) {
+    const payload = buildPlanLimitPayload({
+      feature: planFeature,
+      limit: limitResult.limit,
+      used: limitResult.used ?? limitResult.limit,
+      requiredPlan: "pulse",
+    });
+    response.setHeader("X-Plan-Limit-Feature", planFeature);
+    return sendJson(response, payload, 402);
+  }
+
+  return sendJson(
+    response,
+    { error: formatLimitError({ ...limitResult, allowed: false, remaining: 0 }), code: "RATE_LIMITED" },
+    429,
+  );
+}
+
 export async function withRateLimit(
   request: VercelRequest,
   response: VercelResponse,
@@ -81,16 +117,9 @@ export async function withRateLimit(
       window: limitResult.window,
       limit: limitResult.limit,
       authenticated: Boolean(auth.userId),
+      plan_limited: Boolean("planLimited" in limitResult && limitResult.planLimited),
     });
-    response.setHeader("Retry-After", String(Math.max(1, Math.ceil((limitResult.resetAt - Date.now()) / 1000))));
-    response.setHeader("X-RateLimit-Limit", String(limitResult.limit));
-    response.setHeader("X-RateLimit-Remaining", "0");
-    response.setHeader("X-RateLimit-Reset", String(Math.floor(limitResult.resetAt / 1000)));
-    return sendJson(
-      response,
-      { error: formatLimitError(limitResult), code: "RATE_LIMITED" },
-      429,
-    );
+    return sendLimitDenied(response, action, limitResult);
   }
 
   // Set rate limit headers
@@ -116,15 +145,7 @@ export async function withApiKeyRateLimit(
   const limitResult = admission.result;
 
   if (!limitResult.allowed) {
-    response.setHeader("Retry-After", String(Math.max(1, Math.ceil((limitResult.resetAt - Date.now()) / 1000))));
-    response.setHeader("X-RateLimit-Limit", String(limitResult.limit));
-    response.setHeader("X-RateLimit-Remaining", "0");
-    response.setHeader("X-RateLimit-Reset", String(Math.floor(limitResult.resetAt / 1000)));
-    return sendJson(
-      response,
-      { error: formatLimitError(limitResult), code: "RATE_LIMITED" },
-      429,
-    );
+    return sendLimitDenied(response, action, limitResult);
   }
 
   // Set rate limit headers

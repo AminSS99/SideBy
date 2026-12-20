@@ -2,7 +2,7 @@
 
 import { useState, type ComponentType } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Home, LineChart, CreditCard, MessageCircle, Trophy, User } from "lucide-react";
+import { Home, LineChart, CreditCard, MessageCircle, Trophy, User } from "@/components/icons";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 

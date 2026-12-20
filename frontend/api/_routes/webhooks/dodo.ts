@@ -9,6 +9,11 @@ import {
 import { readRawBody, verifyDodoWebhookSignature } from "../../_lib/dodo.js";
 import { logger } from "../../_lib/log.js";
 import { sendBillingAlert } from "../../_lib/email.js";
+import {
+  resolveCanonicalPlanByProductId,
+  toDbPlan,
+  type PaidCanonicalPlan,
+} from "../../../src/lib/snapsolve-plans.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export const config = {
@@ -52,16 +57,17 @@ function normalizeStatus(status?: string): "active" | "canceled" | "past_due" | 
   return "trialing";
 }
 
-function normalizePlan(planName?: string, productId?: string): "free" | "pro" | "team" | "business" {
-  if (productId === process.env.DODO_PRO_PRODUCT_ID) return "pro";
-  if (productId === process.env.DODO_TEAM_PRODUCT_ID) return "team";
-  if (productId === process.env.DODO_ENTERPRISE_PRODUCT_ID) return "business";
-
-  const p = (planName || "").toLowerCase();
-  if (p === "team") return "team";
-  if (p === "enterprise" || p === "business") return "business";
-  if (p === "pro") return "pro";
-  return "free";
+/**
+ * Resolves a Dodo webhook payload strictly from its product ID against
+ * SnapSolve Core's canonical tiers (`pulse` / `core` / `orbit`).
+ * Fails closed (returns `null`) on missing or unknown product IDs — untrusted
+ * `metadata.plan` is never used to grant access.
+ */
+export function resolveDodoWebhookPlan(
+  productId?: string | null,
+  env: Record<string, string | undefined> = process.env,
+): PaidCanonicalPlan | null {
+  return resolveCanonicalPlanByProductId(productId, env);
 }
 
 /**
@@ -142,8 +148,15 @@ async function processDodoWebhook(payload: DodoWebhookPayload) {
   const userId = data.metadata?.user_id || null;
   const orgId = data.metadata?.org_id || null;
   const customerId = data.customer_id || null;
-  const productId = data.product_id || data.plan_id || "unknown";
-  const plan = normalizePlan(data.metadata?.plan, productId);
+  const productId = data.product_id || data.plan_id || null;
+  const canonicalPlan = resolveDodoWebhookPlan(productId);
+  if (!canonicalPlan || !productId) {
+    throw Object.assign(
+      new Error(`Rejected Dodo webhook: unknown product_id (${productId ?? "missing"}).`),
+      { statusCode: 400 },
+    );
+  }
+  const plan = toDbPlan(canonicalPlan);
   const newStatus = normalizeStatus(data.status);
   const periodStartStr = data.current_period_start || data.current_billing_period?.starts_at;
   const periodEndStr = data.current_period_end || data.current_billing_period?.ends_at;

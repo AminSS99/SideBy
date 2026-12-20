@@ -9,6 +9,9 @@ import { exportComparison } from "../../../_lib/export-engine.js";
 import { answerFollowUp } from "../../../_lib/followup-engine.js";
 import { captureServerEvent } from "../../../_lib/analytics.js";
 import { assertNoLikelySecrets } from "../../../_lib/secret-scan.js";
+import { resolveSubscriptionState } from "../../../_lib/subscription.js";
+import { sendPlanLimitReached } from "../../../_lib/plan-gating.js";
+import { canUseFeature } from "../../../../src/lib/snapsolve-plans.js";
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 
@@ -67,7 +70,21 @@ export default async function handler(
       });
     }
 
-    // Export
+    // Export — locked on Flow (free)
+    const subscription = await resolveSubscriptionState({
+      userId: auth.userId,
+      orgId: auth.orgId,
+      feature: "export",
+    });
+    if (!canUseFeature(subscription.plan, "export")) {
+      return sendPlanLimitReached(response, {
+        feature: "export",
+        limit: 0,
+        used: 0,
+        requiredPlan: "pulse",
+      });
+    }
+
     return await withRateLimit(request, response, "export", async () => {
       const format = body.format || "markdown";
       const result = await exportComparison(id, auth.userId, format);

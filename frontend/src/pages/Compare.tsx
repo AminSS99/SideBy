@@ -399,7 +399,7 @@ const Compare = () => {
                 <VerdictPanel result={result} />
                 <WatchlistPanel result={result} comparisonId={jobData.id} />
                 <EntityFactPanel result={result} facts={entityFacts} />
-                <SourcesPanel sources={result.sources} />
+                <SourcesPanel sources={result.sources} isPublicSeoView={jobData?.isPublic === true} />
                 <RunTelemetryPanel result={result} />
                 <FeedbackPanel />
                 <FollowUpPanel

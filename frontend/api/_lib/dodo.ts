@@ -1,5 +1,6 @@
 import { Webhook } from "svix";
 import type { VercelRequest } from "@vercel/node";
+import { LIVE_DODO_PRODUCT_IDS, type PaidCanonicalPlan } from "../../src/lib/snapsolve-plans.js";
 
 export function dodoBaseUrl() {
   return process.env.DODO_PAYMENTS_ENVIRONMENT === "live"
@@ -82,13 +83,13 @@ export function verifyDodoWebhookSignature(rawBody: string, headers: Record<stri
   });
 }
 
-export function getDodoProductId(plan: "pro" | "team" | "enterprise"): string {
-  const map = {
-    pro: process.env.DODO_PRO_PRODUCT_ID,
-    team: process.env.DODO_TEAM_PRODUCT_ID,
-    enterprise: process.env.DODO_ENTERPRISE_PRODUCT_ID,
+export function getDodoProductId(plan: PaidCanonicalPlan): string {
+  const envOverrides: Record<PaidCanonicalPlan, string | undefined> = {
+    pulse: process.env.DODO_PULSE_PRODUCT_ID?.trim(),
+    core: process.env.DODO_CORE_PRODUCT_ID?.trim(),
+    orbit: process.env.DODO_ORBIT_PRODUCT_ID?.trim(),
   };
-  const productId = map[plan];
+  const productId = envOverrides[plan] || LIVE_DODO_PRODUCT_IDS[plan];
   if (!productId) {
     throw Object.assign(new Error(`Dodo Payments product id is not configured for plan ${plan}.`), {
       statusCode: 503,

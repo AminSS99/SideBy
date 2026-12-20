@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CalendarDays, Check, MapPin, Plus, Video, X } from "lucide-react";
+import { CalendarDays, Check, MapPin, Plus, Video, X } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export type AgendaTone = "yellow" | "gray" | "emerald" | "rose" | "sky";

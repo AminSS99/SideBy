@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Radar } from "lucide-react";
+import { Radar } from "@/components/icons";
 import { TasksEventsTimeline, type AgendaItem } from "@/components/ui/tasks-events-timeline";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
