@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveDodoWebhookPlan, shouldAlertOnPastDue } from "../../_routes/webhooks/dodo.js";
-import { LIVE_DODO_PRODUCT_IDS } from "../../../src/lib/snapsolve-plans.js";
+import { normalizeStatus, resolveDodoWebhookPlan, shouldAlertOnPastDue } from "../../_routes/webhooks/dodo.js";
 
 describe("shouldAlertOnPastDue", () => {
   it("alerts on a genuine transition into past_due from active", () => {
@@ -34,11 +33,25 @@ describe("shouldAlertOnPastDue", () => {
   });
 });
 
+describe("normalizeStatus", () => {
+  it("fails closed to canceled for unrecognized, empty, or pending statuses", () => {
+    expect(normalizeStatus("active")).toBe("active");
+    expect(normalizeStatus("trialing")).toBe("trialing");
+    expect(normalizeStatus("on_hold")).toBe("past_due");
+    expect(normalizeStatus("paused")).toBe("paused");
+    expect(normalizeStatus("cancelled")).toBe("canceled");
+    expect(normalizeStatus("pending")).toBe("canceled");
+    expect(normalizeStatus("mystery_state")).toBe("canceled");
+    expect(normalizeStatus(undefined)).toBe("canceled");
+    expect(normalizeStatus("")).toBe("canceled");
+  });
+});
+
 describe("resolveDodoWebhookPlan", () => {
-  it("maps live SnapSolve Core product IDs to canonical tiers", () => {
-    expect(resolveDodoWebhookPlan(LIVE_DODO_PRODUCT_IDS.pulse)).toBe("pulse");
-    expect(resolveDodoWebhookPlan(LIVE_DODO_PRODUCT_IDS.core)).toBe("core");
-    expect(resolveDodoWebhookPlan(LIVE_DODO_PRODUCT_IDS.orbit)).toBe("orbit");
+  it("fails closed when env product IDs are unset (no hardcoded fallback)", () => {
+    expect(resolveDodoWebhookPlan("pdt_0Nrzf6obybKr33FbatC7E", {})).toBeNull();
+    expect(resolveDodoWebhookPlan("pdt_0Nrzf73Gpe7AI1SIhwero", {})).toBeNull();
+    expect(resolveDodoWebhookPlan("pdt_0NfcicJrWuxt3UI16T5Yk", {})).toBeNull();
   });
 
   it("supports canonical env overrides for staging/sandbox product IDs", () => {

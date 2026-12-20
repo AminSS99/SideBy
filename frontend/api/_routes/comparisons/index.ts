@@ -6,7 +6,7 @@ import { createComparisonJob, listComparisonHistory, sendJobError, sendJson } fr
 import { requireAuth } from "../../_lib/auth.js";
 import { canAccessWorkspace } from "../../_lib/db-auth.js";
 import { sendGlobalBudgetResponse, withRateLimit } from "../../_lib/route-guard.js";
-import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, incrementUsage, refundMonthlyUsage, refundUsage } from "../../_lib/rate-limit.js";
+import { checkGlobalDailyBudget, getGlobalComparisonsDailyCap, refundMonthlyUsage, refundUsage } from "../../_lib/rate-limit.js";
 import { RESEARCH_DEPTH, toResearchDepth } from "../../../src/lib/research.js";
 import { captureServerEvent } from "../../_lib/analytics.js";
 import {
@@ -223,29 +223,33 @@ export default async function handler(
         );
       }
 
+      // Reserve the full credit cost (base + deep research) atomically during admission.
+      const credits = RESEARCH_DEPTH[toResearchDepth(body.depth)].credits;
+
       return await withRateLimit(request, response, "comparison", async () => {
         const globalCap = getGlobalComparisonsDailyCap();
         const globalBudget = await checkGlobalDailyBudget("comparisons", globalCap);
         if (!globalBudget.allowed) {
-          await refundUsage("user", auth.userId, "comparison");
-          await refundMonthlyUsage(auth.userId, "comparison");
+          await refundUsage("user", auth.userId, "comparison", credits);
+          await refundMonthlyUsage(auth.userId, "comparison", credits);
           return sendGlobalBudgetResponse(response, globalBudget);
         }
 
-        // Deep research costs more, so it uses more of the daily allowance.
-        const extraCredits = RESEARCH_DEPTH[toResearchDepth(body.depth)].credits - 1;
-        if (extraCredits > 0) {
-          await incrementUsage("user", auth.userId, "comparison", extraCredits);
+        let result;
+        try {
+          result = await createComparisonJob({
+            query,
+            depth: body.depth,
+            userId: auth.userId,
+            orgId: auth.orgId,
+            workspaceId: body.workspaceId,
+            projectId: body.projectId,
+          }, waitUntil);
+        } catch (jobError) {
+          await refundUsage("user", auth.userId, "comparison", credits);
+          await refundMonthlyUsage(auth.userId, "comparison", credits);
+          throw jobError;
         }
-
-        const result = await createComparisonJob({
-          query,
-          depth: body.depth,
-          userId: auth.userId,
-          orgId: auth.orgId,
-          workspaceId: body.workspaceId,
-          projectId: body.projectId,
-        }, waitUntil);
 
         captureServerEvent(auth.userId, "comparison_created", {
           query,
@@ -255,7 +259,7 @@ export default async function handler(
         });
 
         return sendJson(response, result);
-      });
+      }, { cost: credits });
     } catch (error) {
       if (error instanceof z.ZodError) {
         return sendJson(

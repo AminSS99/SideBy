@@ -1,7 +1,7 @@
 /**
- * Single canonical source of truth for SnapSolve Core billing tiers, live
- * Dodo Payments product IDs, checkout/portal origin, plan limits, feature gates,
- * and structured PLAN_LIMIT_REACHED error payloads.
+ * Single canonical source of truth for SnapSolve Core billing tiers,
+ * checkout/portal origin, plan limits, feature gates, and structured
+ * PLAN_LIMIT_REACHED error payloads. Product IDs live in server env vars only.
  *
  * Pure TypeScript with zero runtime imports so it can be shared safely by both
  * Vite frontend code (`src/`) and Vercel Functions (`api/`).
@@ -19,18 +19,6 @@ export type LegacyDbPlan = "free" | "pro" | "team" | "business";
 export const SNAPSOLVE_CANONICAL_ORIGIN = "https://snapsolve.ink";
 export const SNAPSOLVE_BILLING_BASE_URL = `${SNAPSOLVE_CANONICAL_ORIGIN}/cockpit/#/subscription`;
 export const SNAPSOLVE_REFUND_POLICY_URL = `${SNAPSOLVE_CANONICAL_ORIGIN}/refund`;
-
-export const LIVE_DODO_PRODUCT_IDS: Record<PaidCanonicalPlan, string> = {
-  pulse: "pdt_0Nrzf6obybKr33FbatC7E",
-  core: "pdt_0Nrzf73Gpe7AI1SIhwero",
-  orbit: "pdt_0NfcicJrWuxt3UI16T5Yk",
-};
-
-const PRODUCT_ID_TO_PLAN: Record<string, PaidCanonicalPlan> = {
-  [LIVE_DODO_PRODUCT_IDS.pulse]: "pulse",
-  [LIVE_DODO_PRODUCT_IDS.core]: "core",
-  [LIVE_DODO_PRODUCT_IDS.orbit]: "orbit",
-};
 
 export function buildSnapSolveBillingUrl(plan?: PaidCanonicalPlan): string {
   const params = new URLSearchParams({ from: "sideby" });
@@ -72,10 +60,9 @@ export function fromDbPlan(plan: string | null | undefined): CanonicalPlan {
 }
 
 /**
- * Resolves a Dodo product ID strictly to a canonical SnapSolve tier.
- * Supports optional env overrides for staging/sandbox IDs while always
- * recognizing the live product IDs. Returns `null` for any unknown ID so
- * callers fail closed instead of granting access from untrusted metadata.
+ * Resolves a Dodo product ID strictly from server environment configuration.
+ * Returns `null` when env vars are unset or the ID is unknown so callers fail
+ * closed instead of falling back to hardcoded IDs or untrusted metadata.
  */
 export function resolveCanonicalPlanByProductId(
   productId: string | null | undefined,
@@ -83,10 +70,6 @@ export function resolveCanonicalPlanByProductId(
 ): PaidCanonicalPlan | null {
   const normalized = productId?.trim();
   if (!normalized || normalized === "unknown") return null;
-
-  if (normalized in PRODUCT_ID_TO_PLAN) {
-    return PRODUCT_ID_TO_PLAN[normalized];
-  }
 
   const pulseEnv = env.DODO_PULSE_PRODUCT_ID?.trim();
   if (pulseEnv && normalized === pulseEnv) return "pulse";
@@ -220,7 +203,7 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlan, PlanEntitlementMatrix> = {
     dbPlan: "business",
     name: "Orbit",
     priceMonthly: 39,
-    priceLabel: "$39",
+    priceLabel: "$39.99",
     trialDays: 0,
     badge: "Scale & API",
     tagline: "Maximum throughput, priority execution, and full API access.",

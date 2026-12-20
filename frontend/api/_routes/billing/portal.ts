@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { requireAuth } from "../../_lib/auth.js";
 import { sendJson } from "../../_lib/sideby.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -32,9 +33,13 @@ export default async function handler(
       error instanceof Error && "statusCode" in error
         ? (error as Error & { statusCode: number }).statusCode
         : 500;
+    const isClientError = status >= 400 && status < 500;
+    const requestId = randomUUID();
     return sendJson(
       response,
-      { error: error instanceof Error ? error.message : "Unable to create billing portal session." },
+      isClientError && error instanceof Error
+        ? { error: error.message, requestId }
+        : { error: "Unable to create billing portal session.", requestId },
       status,
     );
   }

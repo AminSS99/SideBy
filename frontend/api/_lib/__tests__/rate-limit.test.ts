@@ -183,5 +183,20 @@ describe("request admission limits", () => {
       await refundUsage("user", "u-refund-test", "comparison");
       expect((await getUsageStatus("user", "u-refund-test")).comparison.used).toBe(0);
     });
+
+    it("M-5: denies and refunds full multi-credit reservation when remaining quota is insufficient", async () => {
+      const denied = await checkAndRecordUsage("user", "u-deep-cap", "comparison", 2, 3);
+      expect(denied.allowed).toBe(false);
+      expect(denied.used).toBe(0);
+      expect((await getUsageStatus("user", "u-deep-cap")).comparison.used).toBe(0);
+
+      const allowed = await checkAndRecordUsage("user", "u-deep-cap", "comparison", 5, 3);
+      expect(allowed.allowed).toBe(true);
+      expect(allowed.used).toBe(3);
+      expect(allowed.remaining).toBe(2);
+
+      await refundUsage("user", "u-deep-cap", "comparison", 3);
+      expect((await getUsageStatus("user", "u-deep-cap")).comparison.used).toBe(0);
+    });
   });
 });

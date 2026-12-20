@@ -47,7 +47,7 @@ const isStoreUnavailable = (error: unknown): boolean =>
  * past routes that do not await or catch the wrapper (which surfaced as a 500
  * plus a Sentry event). Any other failure still propagates.
  */
-async function admitOrCapacity<T>(
+export async function admitOrCapacity<T>(
   response: VercelResponse,
   reserve: () => Promise<T>,
 ): Promise<{ ok: true; result: T } | { ok: false; sent: unknown }> {
@@ -100,13 +100,15 @@ export async function withRateLimit(
   response: VercelResponse,
   action: RateLimitAction | "entityImages",
   handler: () => Promise<unknown>,
+  options?: { cost?: number },
 ): Promise<unknown> {
   const auth = await authenticateRequest(request);
   const ip = getClientIp(request);
+  const cost = Math.max(1, Math.trunc(options?.cost ?? 1));
 
   const admission = await admitOrCapacity(response, () => action === "entityImages"
     ? checkEntityImageUserLimit(auth.userId)
-    : checkRouteLimit(auth.userId, ip, action, auth.orgId));
+    : checkRouteLimit(auth.userId, ip, action, auth.orgId, cost));
   if ("sent" in admission) return admission.sent;
   const limitResult = admission.result;
 

@@ -11,7 +11,7 @@ export const PRICING_TIERS = [
   { id: "flow", price: "free", suffix: false, featured: false, featureCount: 5, hasTerms: false, href: "/auth/sign-up", external: false },
   { id: "pulse", price: "$9", suffix: true, featured: true, featureCount: 6, hasTerms: true, href: brand.billingUrl, external: true },
   { id: "core", price: "$19", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: brand.billingUrl, external: true },
-  { id: "orbit", price: "$39", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: "/contact", external: false },
+  { id: "orbit", price: "$39.99", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: "/contact", external: false },
 ] as const;
 
 export const PRICING_FAQ_COUNT = 5;

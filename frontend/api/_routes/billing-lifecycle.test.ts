@@ -25,6 +25,24 @@ vi.mock("../_lib/auth.js", () => ({
 
 vi.mock("../_lib/route-guard.js", () => ({
   getClientIp: () => "127.0.0.1",
+  admitOrCapacity: async (res: VercelResponse, reserve: () => Promise<unknown>) => {
+    try {
+      await mocks.assertRedisAvailable();
+      return { ok: true, result: await reserve() };
+    } catch (error) {
+      if (error instanceof Error && (error as Error & { statusCode?: unknown }).statusCode === 503) {
+        res.setHeader("Retry-After", "30");
+        return {
+          ok: false,
+          sent: res.status(503).json({
+            error: "SideBy is at capacity right now. Please try again later.",
+            code: "AT_CAPACITY",
+          }),
+        };
+      }
+      throw error;
+    }
+  },
 }));
 
 vi.mock("../_lib/rate-limit.js", () => ({
@@ -371,5 +389,67 @@ describe("SideBy billing canonical origin, usage entitlement propagation, and li
       clerkUserId: "user_sideby_1",
       workspaceId: serverWorkspaceId,
     });
+  });
+
+  it("M-6: fails closed with 503 AT_CAPACITY when Redis fails on mutating lifecycle actions", async () => {
+    mocks.checkRateLimit.mockRejectedValue(new Error("redis connection lost"));
+
+    for (const action of ["cancel", "exit-feedback", "portal"] as const) {
+      const res = makeRes();
+      await lifecycleHandler(
+        {
+          method: "POST",
+          query: { action },
+          body: action === "exit-feedback" ? { reasonCode: "other" } : {},
+          headers: {},
+        } as unknown as VercelRequest,
+        res.res,
+      );
+      expect(res.status, action).toBe(503);
+      expect(res.body, action).toMatchObject({ code: "AT_CAPACITY" });
+    }
+    expect(mocks.cancelSnapSolveSubscription).not.toHaveBeenCalled();
+    expect(mocks.submitSnapSolveExitFeedback).not.toHaveBeenCalled();
+    expect(mocks.createSnapSolveLifecyclePortal).not.toHaveBeenCalled();
+  });
+
+  it("Low #7: sanitizes 5xx errors in portal and lifecycle and does not fall back to workspaces[0]", async () => {
+    mocks.requireAuth.mockRejectedValueOnce(new Error("secret database url leaked"));
+    const portalErr = makeRes();
+    await portalHandler(
+      { method: "POST", headers: {} } as unknown as VercelRequest,
+      portalErr.res,
+    );
+    expect(portalErr.status).toBe(500);
+    expect(portalErr.body).toMatchObject({ error: "Unable to create billing portal session." });
+    expect((portalErr.body as { error: string }).error).not.toContain("secret database");
+    expect((portalErr.body as { requestId?: string }).requestId).toBeTruthy();
+
+    mocks.getSnapSolveLifecycleState.mockRejectedValueOnce(
+      new (await import("../_lib/snapsolve-core.js")).SnapSolveCoreHttpError("/lifecycle", 502, "upstream postgres error"),
+    );
+    const coreErr = makeRes();
+    await lifecycleHandler(
+      { method: "GET", query: { action: "state" }, headers: {} } as unknown as VercelRequest,
+      coreErr.res,
+    );
+    expect(coreErr.status).toBe(503);
+    expect(coreErr.body).toMatchObject({ error: "SnapSolve Core is unavailable." });
+    expect((coreErr.body as { error: string }).error).not.toContain("upstream postgres");
+    expect((coreErr.body as { requestId?: string }).requestId).toBeTruthy();
+
+    mocks.resolveSnapSolveWorkspaceSession.mockResolvedValueOnce({
+      snapsolve_user_id: "ss_sideby_1",
+      default_workspace_id: null,
+      workspaces: [
+        { workspace_id: "22222222-2222-4222-8222-222222222222", name: "Member Only", slug: "m", role: "member", plan: "pulse", product_enabled: true },
+      ],
+    });
+    const noOwnerRes = makeRes();
+    await lifecycleHandler(
+      { method: "GET", query: { action: "state" }, headers: {} } as unknown as VercelRequest,
+      noOwnerRes.res,
+    );
+    expect(noOwnerRes.status).toBe(409);
   });
 });

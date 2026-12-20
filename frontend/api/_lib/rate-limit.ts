@@ -149,24 +149,27 @@ export async function checkAndRecordUsage(
   keyValue: string,
   action: RateLimitAction,
   limit = getActionLimit(action),
+  quantity = 1,
 ): Promise<RateLimitResult> {
+  const cost = Math.max(1, Math.trunc(quantity));
   const key = dailyKey(keyType, keyValue, action);
   const ttl = getSecondsUntilMidnightUTC();
 
-  const newCount = await redisIncrement(key, 1, ttl);
+  const newCount = await redisIncrement(key, cost, ttl);
   const tomorrow = new Date();
   tomorrow.setUTCHours(24, 0, 0, 0);
   const resetAt = tomorrow.getTime();
 
   if (newCount > limit) {
-    logger.warn("Usage limit exceeded", { keyType, keyValue, action, current: newCount, limit });
+    await redisIncrement(key, -cost, ttl).catch(() => undefined);
+    logger.warn("Usage limit exceeded", { keyType, keyValue, action, current: newCount, limit, cost });
     return {
       allowed: false,
       limit,
       remaining: 0,
       resetAt,
       window: "daily",
-      used: Math.max(0, Math.min(newCount - 1, limit)),
+      used: Math.max(0, Math.min(newCount - cost, limit)),
     };
   }
 
@@ -196,9 +199,11 @@ export async function refundUsage(
   keyType: "user" | "ip" | "org",
   keyValue: string,
   action: RateLimitAction,
+  quantity = 1,
 ): Promise<void> {
+  const cost = Math.max(1, Math.trunc(quantity));
   try {
-    await incrementUsage(keyType, keyValue, action, -1);
+    await incrementUsage(keyType, keyValue, action, -cost);
   } catch (error) {
     logger.warn("Unable to refund usage", { action, error: error instanceof Error ? error.message : String(error) });
   }
@@ -237,19 +242,23 @@ export async function checkAndRecordMonthlyUsage(
   userId: string,
   action: RateLimitAction,
   limit: number,
+  quantity = 1,
 ): Promise<RateLimitResult> {
+  const cost = Math.max(1, Math.trunc(quantity));
   const resetAt = nextMonthStartUTC();
   const ttl = Math.max(60, Math.ceil((resetAt - Date.now()) / 1000));
-  const count = await redisIncrement(monthKey(userId, action), 1, ttl);
+  const key = monthKey(userId, action);
+  const count = await redisIncrement(key, cost, ttl);
   if (count > limit) {
-    logger.warn("Monthly usage limit exceeded", { userId, action, current: count, limit });
+    await redisIncrement(key, -cost, ttl).catch(() => undefined);
+    logger.warn("Monthly usage limit exceeded", { userId, action, current: count, limit, cost });
     return {
       allowed: false,
       limit,
       remaining: 0,
       resetAt,
       window: "monthly",
-      used: Math.max(0, Math.min(count - 1, limit)),
+      used: Math.max(0, Math.min(count - cost, limit)),
     };
   }
   return { allowed: true, limit, remaining: limit - count, resetAt, window: "monthly", used: count };
@@ -258,11 +267,13 @@ export async function checkAndRecordMonthlyUsage(
 export async function refundMonthlyUsage(
   userId: string,
   action: RateLimitAction,
+  quantity = 1,
 ): Promise<void> {
+  const cost = Math.max(1, Math.trunc(quantity));
   try {
     const resetAt = nextMonthStartUTC();
     const ttl = Math.max(60, Math.ceil((resetAt - Date.now()) / 1000));
-    await redisIncrement(monthKey(userId, action), -1, ttl);
+    await redisIncrement(monthKey(userId, action), -cost, ttl);
   } catch (error) {
     logger.warn("Unable to refund monthly usage", { action, error: error instanceof Error ? error.message : String(error) });
   }
@@ -323,7 +334,9 @@ export async function checkRouteLimit(
   ip: string | null,
   action: RateLimitAction,
   orgId: string | null = null,
+  quantity = 1,
 ): Promise<RateLimitResult> {
+  const cost = Math.max(1, Math.trunc(quantity));
   const plan = await getEffectiveBillingPlan(userId, orgId, action);
   if (plan !== "free") {
     // Paid tiers are finite too: burst guard, then a per-tier daily cap and,
@@ -332,14 +345,14 @@ export async function checkRouteLimit(
     const burst = await checkRateLimit("user", userId, action, 60);
     if (!burst.allowed) return burst;
 
-    const daily = await checkAndRecordUsage("user", userId, action, dailyLimitFor(plan, action));
+    const daily = await checkAndRecordUsage("user", userId, action, dailyLimitFor(plan, action), cost);
     if (!daily.allowed) return daily;
 
     const monthlyCap = monthlyLimitFor(plan, action);
     if (monthlyCap !== null) {
-      const monthly = await checkAndRecordMonthlyUsage(userId, action, monthlyCap);
+      const monthly = await checkAndRecordMonthlyUsage(userId, action, monthlyCap, cost);
       if (!monthly.allowed) {
-        await incrementUsage("user", userId, action, -1);
+        await refundUsage("user", userId, action, cost);
         return monthly;
       }
     }
@@ -369,13 +382,13 @@ export async function checkRouteLimit(
 
     // Reserve monthly cap first when configured so Flow users cannot exceed 1/mo across UTC days.
     if (monthlyCap !== null) {
-      const monthly = await checkAndRecordMonthlyUsage(userId, action, monthlyCap);
+      const monthly = await checkAndRecordMonthlyUsage(userId, action, monthlyCap, cost);
       if (!monthly.allowed) {
         return { ...monthly, planLimited: true, plan: "free" };
       }
-      const daily = await checkAndRecordUsage("user", userId, action, dailyCap);
+      const daily = await checkAndRecordUsage("user", userId, action, dailyCap, cost);
       if (!daily.allowed) {
-        await refundMonthlyUsage(userId, action);
+        await refundMonthlyUsage(userId, action, cost);
         return { ...daily, planLimited: true, plan: "free" };
       }
       return {
@@ -387,7 +400,7 @@ export async function checkRouteLimit(
     }
 
     // Reserve before starting work, so simultaneous jobs cannot overspend the cap.
-    const daily = await checkAndRecordUsage("user", userId, action, dailyCap);
+    const daily = await checkAndRecordUsage("user", userId, action, dailyCap, cost);
     return daily.allowed ? { ...daily, plan: "free" } : { ...daily, planLimited: true, plan: "free" };
   }
 
@@ -410,7 +423,7 @@ export async function checkRouteLimit(
     if (!burstLimit.allowed) return { ...burstLimit, plan: "free" };
 
     const ipCap = Math.max(1, Math.floor(dailyCap / 2));
-    const daily = await checkAndRecordUsage("ip", ip, action, ipCap);
+    const daily = await checkAndRecordUsage("ip", ip, action, ipCap, cost);
     return daily.allowed ? { ...daily, plan: "free" } : { ...daily, planLimited: true, plan: "free" };
   }
 

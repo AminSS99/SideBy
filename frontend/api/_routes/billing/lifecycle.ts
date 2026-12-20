@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createDbClient } from "../../../src/db/index.js";
@@ -5,6 +6,7 @@ import { users } from "../../../src/db/schema.js";
 import { requireAuth } from "../../_lib/auth.js";
 import { lookupClerkEmailVerification } from "../../_lib/clerk-email.js";
 import { checkRateLimit } from "../../_lib/rate-limit.js";
+import { admitOrCapacity } from "../../_lib/route-guard.js";
 import { sendJson } from "../../_lib/sideby.js";
 import {
   cancelSnapSolveSubscription,
@@ -93,8 +95,7 @@ async function resolveServerWorkspaceId(userId: string): Promise<string | null> 
     const v2 = session as SnapSolveCoreV2WorkspaceResolution;
     const picked =
       v2.workspaces.find((ws) => ws.workspace_id === v2.default_workspace_id)
-      ?? v2.workspaces.find((ws) => ws.role === "owner")
-      ?? v2.workspaces[0];
+      ?? v2.workspaces.find((ws) => ws.role === "owner");
     return picked?.workspace_id ?? null;
   }
   return "workspace" in session ? session.workspace?.id ?? null : null;
@@ -128,14 +129,21 @@ export default async function handler(
     }
 
     if (action !== "state") {
-      try {
-        const burst = await checkRateLimit("user", auth.userId, "billing", 10);
-        if (!burst.allowed) {
-          response.setHeader("Retry-After", String(Math.max(1, Math.ceil((burst.resetAt - Date.now()) / 1000))));
-          return sendJson(response, { error: "Too many billing requests. Please wait a moment." }, 429);
+      const admission = await admitOrCapacity(response, async () => {
+        try {
+          return await checkRateLimit("user", auth.userId, "billing", 10);
+        } catch (storeErr) {
+          throw Object.assign(new Error("Counter store unavailable."), {
+            statusCode: 503,
+            cause: storeErr,
+          });
         }
-      } catch {
-        // Fail open when runtime counter store is unavailable.
+      });
+      if ("sent" in admission) return admission.sent;
+      const burst = admission.result;
+      if (!burst.allowed) {
+        response.setHeader("Retry-After", String(Math.max(1, Math.ceil((burst.resetAt - Date.now()) / 1000))));
+        return sendJson(response, { error: "Too many billing requests. Please wait a moment." }, 429);
       }
     }
 
@@ -209,9 +217,12 @@ export default async function handler(
     }
     return sendJson(response, cancelResult);
   } catch (error) {
+    const requestId = randomUUID();
     if (error instanceof SnapSolveCoreHttpError) {
-      const status = error.status >= 400 && error.status < 500 ? error.status : 503;
-      return sendJson(response, { error: error.message }, status);
+      if (error.status >= 400 && error.status < 500) {
+        return sendJson(response, { error: error.message, requestId }, error.status);
+      }
+      return sendJson(response, { error: "SnapSolve Core is unavailable.", requestId }, 503);
     }
     const status =
       error instanceof Error && "statusCode" in error
@@ -219,7 +230,9 @@ export default async function handler(
         : 500;
     return sendJson(
       response,
-      { error: status < 500 && error instanceof Error ? error.message : "Unable to process subscription lifecycle request." },
+      status < 500 && error instanceof Error
+        ? { error: error.message, requestId }
+        : { error: "Unable to process subscription lifecycle request.", requestId },
       status,
     );
   }

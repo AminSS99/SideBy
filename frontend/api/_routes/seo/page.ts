@@ -55,7 +55,7 @@ const STATIC_META: Record<string, { title: string; description: string; bodyHtml
     description:
       "See the shared Flow, Pulse, Core, and Orbit plans that cover SideBy and the SnapSolve product ecosystem.",
     bodyHtml:
-      "<h1>SnapSolve Ecosystem Pricing</h1><p>Start free on Flow ($0) or upgrade across Pulse ($9/mo), Core ($19/mo), and Orbit ($39/mo).</p>",
+      "<h1>SnapSolve Ecosystem Pricing</h1><p>Start free on Flow ($0) or upgrade across Pulse ($9/mo), Core ($19/mo), and Orbit ($39.99/mo).</p>",
   },
   "/docs": {
     title: "Documentation | SideBy",

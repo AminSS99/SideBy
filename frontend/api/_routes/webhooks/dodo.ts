@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createDbClient } from "../../../src/db/index.js";
 import {
   organizations,
@@ -47,14 +47,14 @@ type DodoWebhookPayload = {
   };
 };
 
-function normalizeStatus(status?: string): "active" | "canceled" | "past_due" | "paused" | "trialing" {
+export function normalizeStatus(status?: string): "active" | "canceled" | "past_due" | "paused" | "trialing" {
   const s = (status || "").toLowerCase();
   if (s === "active") return "active";
   if (s === "trialing") return "trialing";
   if (s === "on_hold" || s === "past_due") return "past_due";
   if (s === "paused") return "paused";
   if (s === "cancelled" || s === "canceled" || s === "expired" || s === "failed") return "canceled";
-  return "trialing";
+  return "canceled";
 }
 
 /**
@@ -88,6 +88,13 @@ function parseDate(value?: string | null) {
   return value ? new Date(value) : null;
 }
 
+function readWebhookId(headers: Record<string, string | string[] | undefined>): string | null {
+  const value = headers["webhook-id"];
+  const first = Array.isArray(value) ? value[0] : value;
+  const trimmed = first?.trim();
+  return trimmed ? trimmed : null;
+}
+
 export default async function handler(
   request: VercelRequest,
   response: VercelResponse,
@@ -96,54 +103,113 @@ export default async function handler(
     return response.status(405).json({ error: "Method not allowed" });
   }
 
-  const db = createDbClient();
   let rawBody = "";
-  let payload: DodoWebhookPayload | null = null;
-
   try {
     rawBody = await readRawBody(request);
     verifyDodoWebhookSignature(rawBody, request.headers);
-    payload = JSON.parse(rawBody) as DodoWebhookPayload;
-
-    await db.insert(webhookEvents).values({
+  } catch (error) {
+    logger.warn("Dodo webhook signature rejected", {
       provider: "dodo",
-      eventType: payload.type,
-      payload,
-      signatureValid: true,
-      processedAt: new Date(),
+      errorName: error instanceof Error ? error.name : "Error",
+    });
+    // Never persist unauthenticated/invalid-signature payloads or echo raw verifier errors.
+    return response.status(401).json({ error: "Invalid webhook signature." });
+  }
+
+  const webhookId = readWebhookId(request.headers);
+  if (!webhookId) {
+    return response.status(400).json({ error: "Missing webhook-id header." });
+  }
+
+  let payload: DodoWebhookPayload;
+  try {
+    payload = JSON.parse(rawBody) as DodoWebhookPayload;
+  } catch {
+    return response.status(400).json({ error: "Invalid webhook payload." });
+  }
+
+  try {
+    const db = createDbClient();
+    const outcome = await db.transaction(async (tx) => {
+      // Serialize deliveries of the same webhook-id so concurrent retries cannot double-apply.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`dodo_webhook:${webhookId}`}))`);
+
+      const [existingEvent] = await tx
+        .select({ id: webhookEvents.id })
+        .from(webhookEvents)
+        .where(
+          and(
+            eq(webhookEvents.provider, "dodo"),
+            eq(webhookEvents.signatureValid, true),
+            sql`${webhookEvents.payload}->>'_webhookId' = ${webhookId}`,
+          ),
+        )
+        .limit(1);
+
+      if (existingEvent) {
+        return { duplicate: true as const, alertUserId: null as string | null };
+      }
+
+      const alertUserId = await processDodoWebhookInTx(tx, payload);
+
+      await tx.insert(webhookEvents).values({
+        provider: "dodo",
+        eventType: payload.type || "unknown",
+        payload: { ...payload, _webhookId: webhookId },
+        signatureValid: true,
+        processedAt: new Date(),
+      });
+
+      return { duplicate: false as const, alertUserId };
     });
 
-    await processDodoWebhook(payload);
+    if (outcome.duplicate) {
+      return response.status(200).json({ received: true, duplicate: true });
+    }
+
+    if (outcome.alertUserId) {
+      await sendBillingAlert({
+        userId: outcome.alertUserId,
+        subject: "SideBy billing needs attention",
+        message: "Your SideBy subscription is past due. Please update your payment method in the billing portal.",
+      }).catch((error) => {
+        logger.warn("Billing alert email failed", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      });
+    }
+
     return response.status(200).json({ received: true });
   } catch (error) {
-    logger.error("Dodo webhook failed", error instanceof Error ? error : undefined, {
+    const statusCode =
+      error instanceof Error && "statusCode" in error
+        ? Number((error as Error & { statusCode?: unknown }).statusCode)
+        : 500;
+    const status = statusCode >= 400 && statusCode < 500 ? statusCode : 500;
+    logger.error("Dodo webhook processing failed", error instanceof Error ? error : undefined, {
       provider: "dodo",
+      webhookId,
+      status,
     });
 
-    await db.insert(webhookEvents).values({
-      provider: "dodo",
-      eventType: payload?.type || "unknown",
-      payload: payload || (rawBody ? { rawBody: rawBody.slice(0, 4000) } : null),
-      signatureValid: false,
-      processedAt: new Date(),
-      errorMessage: error instanceof Error ? error.message : "Webhook processing failed",
-    }).catch((dbErr) => {
-      logger.error("Failed to log webhook error event", dbErr instanceof Error ? dbErr : undefined);
-    });
-
-    return response.status(400).json({
-      error: error instanceof Error ? error.message : "Webhook processing failed",
+    return response.status(status).json({
+      error: status === 400 ? "Webhook event rejected." : "Webhook processing failed.",
     });
   }
 }
 
-async function processDodoWebhook(payload: DodoWebhookPayload) {
+type DbTransaction = Parameters<Parameters<ReturnType<typeof createDbClient>["transaction"]>[0]>[0];
+
+async function processDodoWebhookInTx(
+  tx: DbTransaction,
+  payload: DodoWebhookPayload,
+): Promise<string | null> {
   const eventType = payload.type;
-  if (!eventType.startsWith("subscription.")) return;
+  if (!eventType || !eventType.startsWith("subscription.")) return null;
 
   const data = payload.data;
-  const subscriptionId = data.subscription_id;
-  if (!subscriptionId) return;
+  const subscriptionId = data?.subscription_id;
+  if (!subscriptionId) return null;
 
   const userId = data.metadata?.user_id || null;
   const orgId = data.metadata?.org_id || null;
@@ -161,81 +227,61 @@ async function processDodoWebhook(payload: DodoWebhookPayload) {
   const periodStartStr = data.current_period_start || data.current_billing_period?.starts_at;
   const periodEndStr = data.current_period_end || data.current_billing_period?.ends_at;
 
-  const db = createDbClient();
+  // Lock the existing subscription row (if any) so concurrent deliveries for
+  // the same subscription cannot both observe "not yet past_due" and each fire
+  // an alert. The advisory lock also covers the first delivery.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${subscriptionId}))`);
 
-  // Wrap the read-compare-write in a transaction. We lock the existing
-  // subscription row (if any) so concurrent duplicate deliveries from the
-  // provider cannot both observe "not yet past_due" and each fire an alert.
-  // The advisory lock also covers the first delivery, before a subscription
-  // row exists for SELECT ... FOR UPDATE to lock.
-  // The alert is only sent on a genuine transition *into* past_due, which
-  // makes the handler idempotent under retries and replays.
-  const shouldSendPastDueAlert = await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${subscriptionId}))`);
+  const [existing] = await tx
+    .select({ status: subscriptions.status })
+    .from(subscriptions)
+    .where(eq(subscriptions.providerSubscriptionId, subscriptionId))
+    .for("update");
 
-    const [existing] = await tx
-      .select({ status: subscriptions.status })
-      .from(subscriptions)
-      .where(eq(subscriptions.providerSubscriptionId, subscriptionId))
-      .for("update");
-
-    if (customerId && userId) {
-      await tx
-        .update(users)
-        .set({ providerCustomerId: customerId, updatedAt: new Date() })
-        .where(eq(users.id, userId));
-    }
-
-    if (customerId && orgId) {
-      await tx
-        .update(organizations)
-        .set({
-          providerCustomerId: customerId,
-          plan,
-          updatedAt: new Date(),
-        })
-        .where(eq(organizations.id, orgId));
-    }
-
+  if (customerId && userId) {
     await tx
-      .insert(subscriptions)
-      .values({
+      .update(users)
+      .set({ providerCustomerId: customerId, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  if (customerId && orgId) {
+    await tx
+      .update(organizations)
+      .set({
+        providerCustomerId: customerId,
+        plan,
+        updatedAt: new Date(),
+      })
+      .where(eq(organizations.id, orgId));
+  }
+
+  await tx
+    .insert(subscriptions)
+    .values({
+      organizationId: orgId,
+      userId,
+      providerSubscriptionId: subscriptionId,
+      providerPlanId: productId,
+      status: newStatus,
+      currentPeriodStart: parseDate(periodStartStr),
+      currentPeriodEnd: parseDate(periodEndStr),
+      canceledAt: parseDate(data.canceled_at),
+    })
+    .onConflictDoUpdate({
+      target: subscriptions.providerSubscriptionId,
+      set: {
         organizationId: orgId,
         userId,
-        providerSubscriptionId: subscriptionId,
         providerPlanId: productId,
         status: newStatus,
         currentPeriodStart: parseDate(periodStartStr),
         currentPeriodEnd: parseDate(periodEndStr),
         canceledAt: parseDate(data.canceled_at),
-      })
-      .onConflictDoUpdate({
-        target: subscriptions.providerSubscriptionId,
-        set: {
-          organizationId: orgId,
-          userId,
-          providerPlanId: productId,
-          status: newStatus,
-          currentPeriodStart: parseDate(periodStartStr),
-          currentPeriodEnd: parseDate(periodEndStr),
-          canceledAt: parseDate(data.canceled_at),
-          updatedAt: new Date(),
-        },
-      });
-
-    const previousStatus = existing?.status ?? null;
-    return shouldAlertOnPastDue(previousStatus, newStatus) && Boolean(userId);
-  });
-
-  if (shouldSendPastDueAlert) {
-    await sendBillingAlert({
-      userId: userId!,
-      subject: "SideBy billing needs attention",
-      message: "Your SideBy subscription is past due. Please update your payment method in the billing portal.",
-    }).catch((error) => {
-      logger.warn("Billing alert email failed", {
-        error: error instanceof Error ? error.message : String(error),
-      });
+        updatedAt: new Date(),
+      },
     });
-  }
+
+  const previousStatus = existing?.status ?? null;
+  return shouldAlertOnPastDue(previousStatus, newStatus) && Boolean(userId) ? userId : null;
 }

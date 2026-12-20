@@ -4,7 +4,7 @@
  * assume SideBy is its only cost. Daily caps reset at 00:00 UTC; monthly caps
  * (expensive actions only) reset on the 1st (UTC).
  *
- * Tiers: free = Flow, pro = Pulse ($9), team = Core ($19), business = Orbit ($39).
+ * Tiers: free = Flow, pro = Pulse ($9), team = Core ($19), business = Orbit ($39.99).
  */
 import type { BillingPlan } from "./subscription.js";
 
@@ -53,7 +53,7 @@ const PAID_DAILY: Record<Exclude<BillingPlan, "free">, DailyTable> = {
   pro: { comparison: 10, followUp: 30, refresh: 10, export: 20, watchlist: 10, chat: 100, contextImport: 20, webSearch: 10 },
   // Core: $19.
   team: { comparison: 25, followUp: 80, refresh: 25, export: 50, watchlist: 25, chat: 250, contextImport: 50, webSearch: 25 },
-  // Orbit: $39, the highest tier.
+  // Orbit: $39.99, the highest tier.
   business: { comparison: 60, followUp: 200, refresh: 60, export: 120, watchlist: 60, chat: 600, contextImport: 120, webSearch: 60 },
 };
 
