@@ -2,7 +2,7 @@
  * SideBy Cloudflare Cron Worker
  *
  * Bridges Vercel Hobby's once-per-day cron limitation by triggering:
- *  - Every 2 minutes (`*\/2 * * * *`): POST /api/jobs/drain (reclaims orphaned jobs & drains queued comparisons)
+ *  - Every 15 minutes (`*\/15 * * * *`): POST /api/jobs/drain (reclaims orphaned jobs & drains queued comparisons)
  *  - Every 15 minutes (`*\/15 * * * *`): POST /api/jobs/engagement (push engagement cycle: welcome /
  *    suggestion / win-back nudges and "your comparison is waiting" reminders)
  *  - Every hour (`0 * * * *`): POST /api/watchlists-run (executes due watchlist refreshes)
@@ -79,13 +79,11 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const tasks: Array<Promise<unknown>> = [];
 
-    // The drain runs on every tick except the dedicated 15-minute engagement cron,
-    // so it keeps its 2-minute cadence without being fired twice on shared minutes.
-    if (controller.cron !== "*/15 * * * *") {
-      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/drain").then(log("cron.drain", controller)));
-    }
-
+    // Share the existing engagement tick so an empty recovery check does not
+    // continuously reset Neon’s default five-minute idle window. Ignore
+    // legacy/unrecognized ticks, including during trigger propagation.
     if (controller.cron === "*/15 * * * *") {
+      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/drain").then(log("cron.drain", controller)));
       tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/engagement").then(log("cron.engagement", controller)));
     }
 
