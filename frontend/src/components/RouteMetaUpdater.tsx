@@ -53,7 +53,10 @@ export function RouteMetaUpdater() {
                   "Browse a public collection of source-backed SideBy comparisons, scored criteria, and cited evidence.",
               }
             : undefined);
-    const isIndexable = Boolean(metadata);
+    // The server marks comparisons that failed the public-eligibility check.
+    const blockedByServer =
+      document.head.querySelector('meta[name="robots"]')?.getAttribute("data-noindex-path") === canonicalPath;
+    const isIndexable = Boolean(metadata) && !blockedByServer;
     const canonicalUrl = `${canonicalOrigin}${isIndexable ? canonicalPath : "/"}`;
     const ogType = isComparison || canonicalPath === "/blog" ? "article" : "website";
 
