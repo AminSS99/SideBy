@@ -12,6 +12,7 @@ import {
   X,
 } from "@/components/icons";
 import { BorderBeam } from "@/components/ui/border-beam";
+import { ManageCancelControl, NoRefundPolicyBanner } from "@/components/billing/BillingPolicyDisclosure";
 import { SpotlightCard } from "@/components/billing/SpotlightCard";
 import { MagneticCtaButton } from "@/components/billing/MagneticCtaButton";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
@@ -19,6 +20,7 @@ import {
   PAID_PLAN_ORDER,
   PLAN_ENTITLEMENTS,
   buildSnapSolveBillingUrl,
+  formatPlanPrice,
   type PaidCanonicalPlan,
   type PlanFeatureGate,
 } from "@/lib/snapsolve-plans";
@@ -114,7 +116,7 @@ export function UpgradeDrawer({
   };
 
   const priceFor = (monthly: number) =>
-    billingCycle === "annual" ? Math.round(monthly * 0.8) : monthly;
+    billingCycle === "annual" ? Number((monthly * 0.8).toFixed(2)) : monthly;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -163,7 +165,7 @@ export function UpgradeDrawer({
                     type="button"
                     onClick={() => setBillingCycle("monthly")}
                     className={cn(
-                      "rounded-md px-2 py-0.5 transition-colors",
+                      "min-h-11 rounded-md px-3 py-1 transition-colors",
                       billingCycle === "monthly" ? "bg-amber-400/20 text-amber-200" : "text-white/50 hover:text-white/80",
                     )}
                   >
@@ -173,7 +175,7 @@ export function UpgradeDrawer({
                     type="button"
                     onClick={() => setBillingCycle("annual")}
                     className={cn(
-                      "rounded-md px-2 py-0.5 transition-colors",
+                      "min-h-11 rounded-md px-3 py-1 transition-colors",
                       billingCycle === "annual" ? "bg-amber-400/20 text-amber-200" : "text-white/50 hover:text-white/80",
                     )}
                   >
@@ -188,7 +190,7 @@ export function UpgradeDrawer({
               </kbd>
               <Dialog.Close
                 aria-label="Close upgrade drawer"
-                className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Dialog.Close>
@@ -245,7 +247,7 @@ export function UpgradeDrawer({
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="font-serif text-2xl tabular-nums text-[#fffaf1]">
-                        $<AnimatedNumber value={displayPrice} />
+                        $<AnimatedNumber value={displayPrice} format={formatPlanPrice} />
                       </p>
                       <p className="text-[10px] uppercase tracking-wider text-white/50">/mo</p>
                     </div>
@@ -314,8 +316,10 @@ export function UpgradeDrawer({
               );
             })}
 
+            <NoRefundPolicyBanner compact />
+            <ManageCancelControl compact />
             <p className="pt-1 text-center text-[11px] leading-relaxed text-white/50">
-              One subscription powers SideBy, SnapSolve, Orizonte, and Rallia. Cancel anytime.
+              One subscription powers SideBy, SnapSolve, Orizonte, and Rallia. Cancel anytime with email confirmation.
             </p>
           </div>
         </Dialog.Content>

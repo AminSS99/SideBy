@@ -12,6 +12,7 @@ import {
   X,
 } from "@/components/icons";
 import { BorderBeam } from "@/components/ui/border-beam";
+import { ManageCancelControl, NoRefundPolicyBanner } from "@/components/billing/BillingPolicyDisclosure";
 import { SpotlightCard } from "@/components/billing/SpotlightCard";
 import { MagneticCtaButton } from "@/components/billing/MagneticCtaButton";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
@@ -19,6 +20,7 @@ import {
   PAID_PLAN_ORDER,
   PLAN_ENTITLEMENTS,
   buildSnapSolveBillingUrl,
+  formatPlanPrice,
   type PaidCanonicalPlan,
 } from "@/lib/snapsolve-plans";
 import { cn } from "@/lib/utils";
@@ -80,7 +82,7 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
   );
 
   const priceFor = (monthly: number) =>
-    billingCycle === "annual" ? Math.round(monthly * 0.8) : monthly;
+    billingCycle === "annual" ? Number((monthly * 0.8).toFixed(2)) : monthly;
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => { if (!next) onDismiss(); }}>
@@ -128,7 +130,7 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
               </kbd>
               <Dialog.Close
                 aria-label="Close plan chooser"
-                className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-white/70 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </Dialog.Close>
@@ -156,7 +158,7 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
                   aria-selected={billingCycle === "monthly"}
                   onClick={() => setBillingCycle("monthly")}
                   className={cn(
-                    "relative z-10 min-h-8 rounded-lg px-4 text-xs font-semibold transition-colors",
+                    "relative z-10 min-h-11 rounded-lg px-4 text-xs font-semibold transition-colors",
                     billingCycle === "monthly" ? "text-amber-100" : "text-white/55 hover:text-white/80",
                   )}
                 >
@@ -168,7 +170,7 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
                   aria-selected={billingCycle === "annual"}
                   onClick={() => setBillingCycle("annual")}
                   className={cn(
-                    "relative z-10 flex min-h-8 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors",
+                    "relative z-10 flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors",
                     billingCycle === "annual" ? "text-amber-100" : "text-white/55 hover:text-white/80",
                   )}
                 >
@@ -230,12 +232,12 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
                       <h3 className="font-serif text-2xl text-[#fffaf1]">{plan.name}</h3>
                       <div className="mt-1 flex items-baseline gap-1.5">
                         <span className="font-serif text-4xl tabular-nums text-[#fffaf1]">
-                          $<AnimatedNumber value={displayPrice} />
+                          $<AnimatedNumber value={displayPrice} format={formatPlanPrice} />
                         </span>
                         <span className="text-xs text-white/55">/ month</span>
                         {billingCycle === "annual" && (
                           <span className="ml-1 text-xs text-white/35 line-through tabular-nums">
-                            ${plan.priceMonthly}
+                            ${formatPlanPrice(plan.priceMonthly)}
                           </span>
                         )}
                       </div>
@@ -321,6 +323,12 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
               )}
             </div>
 
+            {/* Visible pre-checkout No Refund Policy + Cancel handoff */}
+            <div className="mt-5 space-y-3">
+              <NoRefundPolicyBanner compact />
+              <ManageCancelControl compact />
+            </div>
+
             {/* Trust strip & subtle dismiss */}
             <div className="pc-trust mt-5 flex flex-col items-center gap-2 text-center">
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-white/50">
@@ -329,14 +337,14 @@ export function PlanChooserModal({ open, onDismiss }: PlanChooserModalProps) {
                   SnapSolve · SideBy · Orizonte · Rallia
                 </span>
                 <span aria-hidden="true" className="hidden text-white/25 sm:inline">·</span>
-                <span>Cancel anytime</span>
+                <span>Cancel anytime (email confirmation)</span>
                 <span aria-hidden="true" className="hidden text-white/25 sm:inline">·</span>
                 <span>Public /explore stays free</span>
               </div>
               <button
                 type="button"
                 onClick={onDismiss}
-                className="min-h-10 rounded-lg px-4 text-xs font-medium text-white/60 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                className="min-h-11 rounded-lg px-4 text-xs font-medium text-white/60 underline underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
                 Continue with 1 free comparison/mo
               </button>

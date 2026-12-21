@@ -3,15 +3,16 @@
  * prerender, so both publish the same facts under the same script ids.
  */
 import { brand } from "../config/brand.js";
+import { buildSnapSolveBillingUrl } from "./snapsolve-plans.js";
 import type { MessageKey } from "../i18n/locales/en.js";
 
 type Translate = (key: MessageKey) => string;
 
 export const PRICING_TIERS = [
   { id: "flow", price: "free", suffix: false, featured: false, featureCount: 5, hasTerms: false, href: "/auth/sign-up", external: false },
-  { id: "pulse", price: "$9", suffix: true, featured: true, featureCount: 6, hasTerms: true, href: brand.billingUrl, external: true },
-  { id: "core", price: "$19", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: brand.billingUrl, external: true },
-  { id: "orbit", price: "$39.99", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: "/contact", external: false },
+  { id: "pulse", price: "$9", suffix: true, featured: true, featureCount: 6, hasTerms: true, href: buildSnapSolveBillingUrl("pulse"), external: true },
+  { id: "core", price: "$19", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: buildSnapSolveBillingUrl("core"), external: true },
+  { id: "orbit", price: "$39.99", suffix: true, featured: false, featureCount: 7, hasTerms: true, href: buildSnapSolveBillingUrl("orbit"), external: true },
 ] as const;
 
 export const PRICING_FAQ_COUNT = 5;

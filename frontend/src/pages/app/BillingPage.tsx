@@ -7,6 +7,8 @@ import { useGSAP } from "@gsap/react";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { brand } from "@/config/brand";
+import { ManageCancelControl, NoRefundPolicyBanner } from "@/components/billing/BillingPolicyDisclosure";
+import { buildSnapSolveBillingUrl } from "@/lib/snapsolve-plans";
 import { toast } from "sonner";
 import LiquidGauge from "@/components/kokonutui/liquid-gauge";
 import { useT, type MessageKey } from "@/i18n";
@@ -187,7 +189,7 @@ const BillingPage = () => {
   const isSnapSolveSourced = usage?.subscription?.source.startsWith("snapsolve_");
 
   return (
-    <div ref={containerRef} className="space-y-8 max-w-6xl">
+    <div ref={containerRef} className="space-y-8 max-w-6xl pb-[calc(2rem+env(safe-area-inset-bottom,0px))] overflow-x-clip">
       <div className="bill-header">
         <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">
           {t("billing.header.eyebrow")}
@@ -233,7 +235,7 @@ const BillingPage = () => {
                 <button
                   type="button"
                   onClick={() => void loadUsage()}
-                  className="mt-3 inline-flex min-h-10 items-center rounded-sm border border-amber-400/30 px-3.5 text-[10px] font-bold uppercase tracking-widest text-amber-200 transition-colors hover:bg-amber-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                  className="mt-3 inline-flex min-h-11 items-center rounded-sm border border-amber-400/30 px-4 text-[10px] font-bold uppercase tracking-widest text-amber-200 transition-colors hover:bg-amber-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
                 >
                   {t("billing.error.retry")}
                 </button>
@@ -394,8 +396,10 @@ const BillingPage = () => {
                 )}
                 {isSnapSolveManaged ? (
                   <a
-                    href={brand.billingUrl}
-                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600"
+                    href={buildSnapSolveBillingUrl(undefined, { workspaceId: usage?.subscription?.snapsolveWorkspace?.id ?? null })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex min-h-11 items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {t("billing.sidebar.manageInSnapSolve")}
@@ -404,7 +408,7 @@ const BillingPage = () => {
                   <button
                     onClick={manageSubscription}
                     disabled={portalLoading}
-                    className="w-full flex items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600 disabled:opacity-50"
+                    className="w-full flex min-h-11 items-center justify-center gap-2 rounded-sm bg-orange-700 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-white transition-colors hover:bg-orange-600 disabled:opacity-50"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {portalLoading ? t("billing.sidebar.opening") : t("billing.sidebar.customerPortal")}
@@ -417,8 +421,10 @@ const BillingPage = () => {
                   {t("billing.sidebar.freeDesc")}
                 </p>
                 <a
-                  href={brand.billingUrl}
-                  className="flex items-center justify-center gap-2 rounded-sm bg-[#fdfbf7] px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#0a0a0a] transition-colors hover:bg-[#e0e0e0]"
+                  href={buildSnapSolveBillingUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-11 items-center justify-center gap-2 rounded-sm bg-[#fdfbf7] px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#0a0a0a] transition-colors hover:bg-[#e0e0e0]"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   {t("billing.sidebar.openPlans")}
@@ -426,6 +432,12 @@ const BillingPage = () => {
               </div>
             )}
           </div>
+
+          <NoRefundPolicyBanner compact />
+          <ManageCancelControl
+            compact
+            workspaceId={usage?.subscription?.snapsolveWorkspace?.id ?? null}
+          />
 
           {/* Plan Inclusion List */}
           <div className="rounded-sm border border-[#2a2a2a] bg-[#111] p-8">

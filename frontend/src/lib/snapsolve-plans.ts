@@ -19,11 +19,63 @@ export type LegacyDbPlan = "free" | "pro" | "team" | "business";
 export const SNAPSOLVE_CANONICAL_ORIGIN = "https://snapsolve.ink";
 export const SNAPSOLVE_BILLING_BASE_URL = `${SNAPSOLVE_CANONICAL_ORIGIN}/cockpit/#/subscription`;
 export const SNAPSOLVE_REFUND_POLICY_URL = `${SNAPSOLVE_CANONICAL_ORIGIN}/refund`;
+const ALLOWED_SNAPSOLVE_HOSTNAMES = new Set(["snapsolve.ink", "www.snapsolve.ink"]);
 
-export function buildSnapSolveBillingUrl(plan?: PaidCanonicalPlan): string {
+function parseSafeSnapSolveUrl(rawBase: string | null | undefined, fallbackUrl: string): URL {
+  const candidate = rawBase?.trim();
+  if (candidate) {
+    try {
+      const parsed = new URL(candidate);
+      if (
+        parsed.protocol === "https:" &&
+        !parsed.username &&
+        !parsed.password &&
+        ALLOWED_SNAPSOLVE_HOSTNAMES.has(parsed.hostname.toLowerCase())
+      ) {
+        return parsed;
+      }
+    } catch {
+      // Fall back to trusted apex URL below.
+    }
+  }
+  return new URL(fallbackUrl);
+}
+
+function appendParamsToSnapSolveUrl(url: URL, params: URLSearchParams): string {
+  const hash = url.hash || "";
+  if (hash.startsWith("#/") && !hash.includes("?") && !url.search) {
+    return `${url.origin}${url.pathname}${hash}?${params.toString()}`;
+  }
+  params.forEach((value, key) => {
+    url.searchParams.set(key, value);
+  });
+  return url.toString();
+}
+
+export function buildSnapSolveBillingUrl(
+  plan?: PaidCanonicalPlan,
+  options?: { baseUrl?: string | null; workspaceId?: string | null },
+): string {
+  const safeUrl = parseSafeSnapSolveUrl(options?.baseUrl, SNAPSOLVE_BILLING_BASE_URL);
   const params = new URLSearchParams({ from: "sideby" });
   if (plan) params.set("plan", plan);
-  return `${SNAPSOLVE_BILLING_BASE_URL}?${params.toString()}`;
+  if (options?.workspaceId) params.set("workspace", options.workspaceId);
+  return appendParamsToSnapSolveUrl(safeUrl, params);
+}
+
+export function buildSnapSolveCancelUrl(options?: {
+  baseUrl?: string | null;
+  workspaceId?: string | null;
+}): string {
+  const safeUrl = parseSafeSnapSolveUrl(options?.baseUrl, SNAPSOLVE_BILLING_BASE_URL);
+  const params = new URLSearchParams({ from: "sideby", action: "cancel" });
+  if (options?.workspaceId) params.set("workspace", options.workspaceId);
+  return appendParamsToSnapSolveUrl(safeUrl, params);
+}
+
+export function formatPlanPrice(price: number): string {
+  if (!Number.isFinite(price)) return "0";
+  return Number.isInteger(price) ? String(price) : price.toFixed(2);
 }
 
 export function toDbPlan(plan: CanonicalPlan): LegacyDbPlan {
@@ -202,7 +254,7 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlan, PlanEntitlementMatrix> = {
     id: "orbit",
     dbPlan: "business",
     name: "Orbit",
-    priceMonthly: 39,
+    priceMonthly: 39.99,
     priceLabel: "$39.99",
     trialDays: 0,
     badge: "Scale & API",

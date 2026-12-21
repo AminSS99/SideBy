@@ -84,7 +84,7 @@ export function SpotlightCard({
       {/* Radial mouse spotlight */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100 motion-reduce:hidden"
+        className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity duration-300 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover/spot:opacity-100 motion-reduce:hidden"
         style={{
           background:
             "radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 0%), var(--spot-color), transparent 68%)",
@@ -93,7 +93,7 @@ export function SpotlightCard({
       {/* Tight crisp inner glow rim */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover/spot:opacity-100 motion-reduce:hidden"
+        className="pointer-events-none absolute inset-0 hidden rounded-2xl opacity-0 transition-opacity duration-300 [@media(hover:hover)_and_(pointer:fine)]:block [@media(hover:hover)_and_(pointer:fine)]:group-hover/spot:opacity-100 motion-reduce:hidden"
         style={{
           background:
             "radial-gradient(180px circle at var(--spot-x, 50%) var(--spot-y, 0%), rgba(255,250,235,0.08), transparent 72%)",

@@ -17,6 +17,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { MarketingNav } from "@/components/brand/MarketingNav";
 import { MarketingFooter } from "@/components/brand/MarketingFooter";
+import { ManageCancelControl, NoRefundPolicyBanner } from "@/components/billing/BillingPolicyDisclosure";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { brand } from "@/config/brand";
 import BackgroundPaths from "@/components/kokonutui/background-paths";
@@ -42,14 +43,14 @@ const Pricing = () => {
 
   useGSAP(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.timeline()
-      .from(".pricing-header", { y: 24, duration: 0.7, ease: "power3.out" })
-      .from(".pricing-control", { y: 16, duration: 0.5, ease: "power2.out" }, "-=0.35")
-      .from(".pricing-card", { y: 28, stagger: 0.1, duration: 0.65, ease: "power3.out" }, "-=0.25");
+    gsap.timeline({ defaults: { clearProps: "transform,opacity" } })
+      .from(".pricing-header", { y: 24, opacity: 0, duration: 0.65, ease: "power3.out" })
+      .from(".pricing-control", { y: 16, opacity: 0, duration: 0.45, ease: "power2.out" }, "-=0.35")
+      .from(".pricing-card", { y: 24, opacity: 0, stagger: 0.08, duration: 0.58, ease: "power3.out" }, "-=0.22");
   }, { scope: pageRef });
 
   return (
-    <div ref={pageRef} className="relative min-h-screen overflow-hidden bg-[#070605] text-[#fdfbf7] selection:bg-orange-500/30">
+    <div ref={pageRef} className="relative min-h-screen overflow-x-clip bg-[#070605] text-[#fdfbf7] selection:bg-orange-500/30">
       <JsonLd id="jsonld-pricing" data={pricingSchema} />
       <div className="pointer-events-none fixed inset-0 opacity-[0.035] [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:72px_72px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
       <div className="pointer-events-none absolute -left-40 top-32 h-[420px] w-[420px] rounded-full bg-orange-500/10 blur-[120px]" />
@@ -66,7 +67,7 @@ const Pricing = () => {
       </div>
       <MarketingNav />
 
-      <main className="relative z-10 mx-auto max-w-7xl px-4 pb-20 pt-12 sm:px-6 sm:pb-28 sm:pt-20">
+      <main className="relative z-10 mx-auto max-w-7xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-12 sm:px-6 sm:pb-[calc(7rem+env(safe-area-inset-bottom,0px))] sm:pt-20">
         <header className="pricing-header mx-auto max-w-4xl text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-orange-300/20 bg-orange-400/[0.08] px-3.5 py-2 text-[9px] font-bold uppercase tracking-[0.18em] text-orange-200">
             <CircleDollarSign className="h-3.5 w-3.5" />{" "}
@@ -84,7 +85,9 @@ const Pricing = () => {
           {t("pricing.strip")}
         </div>
 
-        <section className="mx-auto mt-10 grid max-w-7xl gap-4 md:grid-cols-2 lg:mt-14 xl:grid-cols-4 xl:items-stretch">
+        <NoRefundPolicyBanner className="mx-auto mt-6 max-w-7xl" />
+
+        <section className="mx-auto mt-8 grid max-w-7xl gap-4 md:grid-cols-2 lg:mt-10 xl:grid-cols-4 xl:items-stretch">
           {TIERS.map((tier) => {
             const isFeatured = Boolean(tier.featured);
             const ctaClass = `group mt-7 flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-5 text-center text-[10px] font-bold uppercase tracking-[0.16em] transition hover:brightness-110 ${isFeatured ? "bg-gradient-to-r from-orange-500 via-amber-500 to-fuchsia-500 text-black" : "border border-white/10 bg-white/[0.04] text-white/70"}`;
@@ -108,7 +111,7 @@ const Pricing = () => {
                   <p className="mt-2 min-h-12 text-sm leading-6 text-white/45">{t(key(tier.id, "desc"))}</p>
                 </div>
                 <div className="mt-6 flex items-end gap-1.5">
-                  <span className="font-serif text-5xl tracking-tight text-white">{tier.price === "free" ? t("pricing.free") : tier.price}</span>
+                  <span className="font-serif text-5xl tabular-nums tracking-tight text-white">{tier.price === "free" ? t("pricing.free") : tier.price}</span>
                   {tier.suffix && <span className="mb-1.5 text-sm text-white/35">{t("pricing.perMonth")}</span>}
                 </div>
                 {tier.hasTerms && <p data-billing-terms className="mt-3 text-xs leading-5 text-white/55">{t(key(tier.id, "terms"))}</p>}
@@ -128,7 +131,7 @@ const Pricing = () => {
                     {t(key(tier.id, "cta"))} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </ParticleButton>
                 ) : tier.external ? (
-                  <a href={tier.href} className={ctaClass}>
+                  <a href={tier.href} target="_blank" rel="noopener noreferrer" className={ctaClass}>
                     {t(key(tier.id, "cta"))} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                   </a>
                 ) : (
@@ -147,6 +150,8 @@ const Pricing = () => {
             );
           })}
         </section>
+
+        <ManageCancelControl className="mx-auto mt-6 max-w-7xl" />
 
         <section className="mx-auto mt-8 grid max-w-6xl grid-cols-3 gap-2 sm:mt-10 sm:gap-4">
           {([[ShieldCheck, "pricing.trust1"], [Zap, "pricing.trust2"], [Orbit, "pricing.trust3"]] as const).map(([TrustIcon, base]) => (

@@ -10,6 +10,7 @@ export function AnimatedNumber({ value, format = (v: number) => String(Math.roun
   format?: (value: number) => string;
   className?: string;
 }) {
+  const safeValue = Number.isFinite(value) ? value : 0;
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef<number | null>(null);
   const formatRef = useRef(format);
@@ -19,8 +20,8 @@ export function AnimatedNumber({ value, format = (v: number) => String(Math.roun
     const element = ref.current;
     if (!element) return;
     const settle = () => {
-      shown.current = value;
-      element.textContent = formatRef.current(value);
+      shown.current = safeValue;
+      element.textContent = formatRef.current(safeValue);
     };
     if (prefersReducedMotion() || typeof IntersectionObserver === "undefined") {
       settle();
@@ -30,22 +31,22 @@ export function AnimatedNumber({ value, format = (v: number) => String(Math.roun
     const observer = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
       observer.disconnect();
-      const from = shown.current ?? 0;
-      shown.current = value;
-      tween = animateCountUp(element, from, value, formatRef.current);
+      const from = shown.current !== null && Number.isFinite(shown.current) ? shown.current : 0;
+      shown.current = safeValue;
+      tween = animateCountUp(element, from, safeValue, formatRef.current);
     });
     observer.observe(element);
     return () => {
       observer.disconnect();
       tween?.kill();
       // An interrupted count must never leave a number that was not measured.
-      element.textContent = formatRef.current(value);
+      element.textContent = formatRef.current(safeValue);
     };
-  }, [value]);
+  }, [safeValue]);
 
   return (
     <span ref={ref} className={className}>
-      {format(value)}
+      {format(safeValue)}
     </span>
   );
 }
