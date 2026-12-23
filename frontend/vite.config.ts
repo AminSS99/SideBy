@@ -53,6 +53,7 @@ export default defineConfig(({ mode, command }) => {
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         globIgnores: [
           "**/snapsolve*.png",
+          "**/snapfamily/*.png",
           "**/placeholder.svg",
           "**/sw.js",
           "**/vendor-observability-*.js",

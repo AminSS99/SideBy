@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -14,6 +14,11 @@ import {
 } from "@/lib/snapsolve-plans";
 import { UpgradeDrawer } from "@/components/billing/UpgradeDrawer";
 import { PlanChooserModal } from "@/components/billing/PlanChooserModal";
+import { claimPlanCelebration } from "@/components/snapfamily/plan-celebration";
+import type { SnapFamilyPlan } from "@/components/snapfamily/snapfamily-copy";
+import { useI18n } from "@/i18n";
+
+const SnapFamilyWelcome = lazy(() => import("@/components/snapfamily/SnapFamilyWelcome"));
 
 export type QuotaSnapshot = {
   used: number;
@@ -69,6 +74,7 @@ const chooserStorageKey = (userId: string) => `sideby.plan-chooser.seen:${userId
 export function BillingProvider({ children }: { children: React.ReactNode }) {
   const { user, session } = useAuth();
   const location = useLocation();
+  const { lang } = useI18n();
   const [hasLoaded, setHasLoaded] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState<CanonicalPlan>("flow");
   const [comparisonQuota, setComparisonQuota] = useState<QuotaSnapshot>({
@@ -96,6 +102,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   });
 
   const [chooserOpen, setChooserOpen] = useState(false);
+  const [celebratedPlan, setCelebratedPlan] = useState<SnapFamilyPlan | null>(null);
 
   const refreshUsage = useCallback(async () => {
     if (!session?.userId) {
@@ -104,6 +111,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       setComparisonQuota({ used: 0, limit: 1, remaining: 1, window: "monthly" });
       setFollowUpQuota({ used: 0, limit: 1, remaining: 1, window: "monthly" });
       setHasLoaded(false);
+      setCelebratedPlan(null);
       return;
     }
 
@@ -115,6 +123,12 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       const ent = getPlanEntitlements(nextPlan);
       setCanonicalPlan(nextPlan);
       setFeatureOverride(data.features ?? null);
+      // Only a plan the server just reported counts, so a failed request never gets here.
+      if (claimPlanCelebration(session.userId, nextPlan)) {
+        setChooserOpen(false);
+        setDrawerState((prev) => ({ ...prev, open: false }));
+        setCelebratedPlan(nextPlan);
+      }
 
       const cmpMonthly = data.monthly?.comparison;
       const cmpDaily = data.usage?.comparison;
@@ -290,6 +304,16 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         currentPlan={canonicalPlan}
       />
       <PlanChooserModal open={chooserOpen} onDismiss={dismissPlanChooser} />
+      {celebratedPlan && (
+        <Suspense fallback={null}>
+          <SnapFamilyWelcome
+            app="sideby"
+            lang={lang}
+            planId={celebratedPlan}
+            onClose={() => setCelebratedPlan(null)}
+          />
+        </Suspense>
+      )}
     </BillingContext.Provider>
   );
 }

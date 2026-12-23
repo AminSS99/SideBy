@@ -73,6 +73,7 @@ const PreferencesPage = lazy(() => import("./pages/app/PreferencesPage"));
 const ComparisonReportPage = lazy(() => import("./pages/app/ComparisonReportPage"));
 const PublicCollection = lazy(() => import("./pages/PublicCollection"));
 const DemoOne = lazy(() => import("./components/ui/demo"));
+const SnapFamilyPreview = import.meta.env.DEV ? lazy(() => import("./components/snapfamily/SnapFamilyPreview")) : null;
 
 /**
  * Production-grade QueryClient configuration:
@@ -176,6 +177,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                     <Route path="/collections/:slug" element={<PublicCollection />} />
                     {/* Component showcase with placeholder buttons: development only. */}
                     {import.meta.env.DEV && <Route path="/demo" element={<DemoOne />} />}
+                    {SnapFamilyPreview && <Route path="/dev/snapfamily" element={<SnapFamilyPreview />} />}
 
                     {/* Auth pages — reverse protected so signed-in users get redirected */}
                     <Route
