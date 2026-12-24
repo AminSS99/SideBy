@@ -2,6 +2,7 @@ import type { VercelResponse } from "@vercel/node";
 import { stripQueryParams } from "./sentry-scrub.js";
 import { z } from "zod";
 import { eq, desc, and, asc, or, sql, gt, isNull, inArray } from "drizzle-orm";
+import { currentDatabaseOutage } from "../../src/db/availability.js";
 import { createDbClient } from "../../src/db/index.js";
 import { comparisons, aiRuns, aiRunSteps, comparisonEntities, comparisonFacts, comparisonSources, queryAnalytics } from "../../src/db/schema.js";
 import { RESEARCH_STOPPED_MESSAGE, toResearchDepth, type ResearchDepth } from "../../src/lib/research.js";
@@ -276,9 +277,23 @@ export const sanitizeErrorPayload = (payload: unknown, status: number): unknown 
   return { ...record, error: "Something went wrong on our side. Please try again in a moment." };
 };
 
+/**
+ * A database that refuses every query is not a bug in one route. Say so with
+ * 503, a stable code and a wait, so clients can explain it and stop retrying.
+ * The wait is above the client's 30s limit on purpose: it fails at once
+ * instead of holding the person in a loading state.
+ */
+export const DATABASE_UNAVAILABLE_CODE = "DATABASE_UNAVAILABLE";
+export const DATABASE_UNAVAILABLE_MESSAGE = "SideBy cannot reach its database right now. Please try again in a few minutes.";
+const DATABASE_RETRY_AFTER_SECONDS = 60;
+
 export const sendJson = (response: VercelResponse, payload: unknown, status = 200) => {
   if (!response.hasHeader("Cache-Control")) {
     response.setHeader("Cache-Control", "no-store");
+  }
+  if (status === 500 && currentDatabaseOutage()) {
+    response.setHeader("Retry-After", String(DATABASE_RETRY_AFTER_SECONDS));
+    return response.status(503).json({ error: DATABASE_UNAVAILABLE_MESSAGE, code: DATABASE_UNAVAILABLE_CODE });
   }
   return response.status(status).json(sanitizeErrorPayload(payload, status));
 };

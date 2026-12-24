@@ -3,6 +3,8 @@ import type { MessageKey, TFunction } from "./index";
 const EXACT_SERVER_MESSAGES: Record<string, MessageKey> = {
   "Team management requires an organization workspace.": "server.team.orgRequired",
   "Workspace not found.": "server.workspace.notFound",
+  "SideBy cannot reach its database right now. Please try again in a few minutes.": "server.database.unavailable",
+  "Something went wrong on our side. Please try again in a moment.": "server.generic.ourSide",
   "Project not found.": "server.project.notFound",
   "Comparison not found.": "server.comparison.notFound",
   "Unable to load comparison.": "server.comparison.loadFailed",

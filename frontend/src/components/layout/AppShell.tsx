@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from "react";
 import { Link, NavLink, Outlet, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { BottomNavBar } from "@/components/ui/bottom-nav-bar";
 import { ResearchIsland } from "@/components/layout/ResearchIsland";
+import { WorkspaceStaleNotice, WorkspaceUnavailable } from "@/components/layout/WorkspaceUnavailable";
 import { ConnectionStatus } from "@/components/layout/ConnectionStatus";
 import { ResearchNav, SidebarResearch } from "@/components/layout/ResearchNav";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -23,6 +24,7 @@ import { DiscoveryToastHost } from "@/components/discoveries/DiscoveryToastHost"
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useCrossDeviceSync } from "@/hooks/useCrossDeviceSync";
 import { QuotaPill } from "@/components/billing/QuotaPill";
+import { rememberPendingQuestion } from "@/lib/pendingQuestion";
 import { readOnboardingAttribution } from "@/lib/onboardingAttribution";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ExpandableSidebar, SidebarNavLink, SidebarSection, SIDEBAR_COLLAPSED, SIDEBAR_EXPANDED } from "@/components/ui/expandable-sidebar";
@@ -74,13 +76,13 @@ const AppShell = () => {
   const t = useT();
   usePageTitle(t(routeTitle(location.pathname)));
   const { signOut, user } = useAuth();
-  useCrossDeviceSync(Boolean(user));
   const {
     activeWorkspace,
-    error: workspaceError,
     isLoading: workspaceLoading,
     needsOnboarding,
+    status: workspaceStatus,
   } = useWorkspace();
+  useCrossDeviceSync(Boolean(user) && workspaceStatus !== "unavailable");
   const shellRef = useRef<HTMLDivElement>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -123,10 +125,18 @@ const AppShell = () => {
     }
   };
 
+  // A question typed before signing up waits until the workspace exists.
+  useEffect(() => {
+    if (needsOnboarding) rememberPendingQuestion(user?.id, new URLSearchParams(location.search).get("q"));
+  }, [needsOnboarding, location.search, user?.id]);
+
   // Redirect new users without workspaces to onboarding
   if (needsOnboarding) {
     return <Navigate to={readOnboardingAttribution(user?.id) ? "/onboarding" : "/onboarding/discovery"} replace />;
   }
+
+  // An outage is not a new account: stay on this address and say what is wrong.
+  if (workspaceStatus === "unavailable") return <WorkspaceUnavailable />;
 
   return (
     <div ref={shellRef} className="relative flex min-h-screen flex-col overflow-x-clip bg-[#070605] text-white selection:bg-orange-500/30">
@@ -322,11 +332,7 @@ const AppShell = () => {
         </ExpandableSidebar>
 
         <main className="shell-main flex min-w-0 w-full flex-1 flex-col rounded-2xl border border-white/[0.09] bg-[#0b0a09]/80 p-4 sm:p-8 md:p-10 lg:pb-10 shadow-[0_30px_100px_rgba(0,0,0,.35)] backdrop-blur-xl">
-          {workspaceError && (
-            <div className="mb-6 rounded-sm border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-100">
-              {workspaceError}
-            </div>
-          )}
+          <WorkspaceStaleNotice />
 
           <Outlet />
           <DiscoveryToastHost />

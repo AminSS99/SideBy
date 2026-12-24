@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 
 const ACTIVE_WORKSPACE_KEY = "sideby.activeWorkspaceId";
@@ -32,12 +32,32 @@ export interface WorkspaceRecord {
   updatedAt: string;
 }
 
+/** Why workspaces could not be loaded. Drives the words and the way out. */
+export type WorkspaceFailure = "offline" | "signed-out" | "service";
+
+/**
+ * What the server's last answer says about this person:
+ * - loading: no answer yet
+ * - ready: workspaces are known (from the server, or last known from this device)
+ * - empty: the server confirmed there are none, so this is a new user
+ * - unavailable: the server could not answer. Says nothing about the account.
+ */
+export type WorkspaceStatus = "loading" | "ready" | "empty" | "unavailable";
+
 interface WorkspaceContextValue {
   workspaces: WorkspaceRecord[];
   activeWorkspace: WorkspaceRecord | null;
   isLoading: boolean;
   error: string | null;
-  refresh: () => Promise<void>;
+  status: WorkspaceStatus;
+  /** Set while the latest load failed, including when last known workspaces are shown. */
+  failure: WorkspaceFailure | null;
+  /** When the next automatic check runs (epoch ms), or null when none is planned. */
+  retryAt: number | null;
+  /** Resolves with the fresh list, or null when the server could not answer. */
+  refresh: () => Promise<WorkspaceRecord[] | null>;
+  /** Record a workspace the server just returned, without needing another read. */
+  adoptWorkspace: (workspace: WorkspaceRecord) => void;
   setActiveWorkspaceId: (id: string | null) => void;
   needsOnboarding: boolean;
 }
@@ -64,7 +84,12 @@ function storeWorkspaceId(id: string | null) {
   }
 }
 
-function readCachedWorkspaces(userId: string | null): WorkspaceRecord[] | null {
+/**
+ * Workspaces remembered on this device for this user. A fresh copy skips the
+ * loading state. An older one (`allowStale`) is used only when the server
+ * cannot answer, so an outage never makes an existing account look new.
+ */
+function readCachedWorkspaces(userId: string | null, allowStale = false): WorkspaceRecord[] | null {
   if (!userId) return null;
   try {
     const raw = localStorage.getItem(WORKSPACE_CACHE_KEY);
@@ -74,11 +99,10 @@ function readCachedWorkspaces(userId: string | null): WorkspaceRecord[] | null {
       localStorage.removeItem(WORKSPACE_CACHE_KEY);
       return null;
     }
-    if (!parsed.timestamp || Date.now() - parsed.timestamp > WORKSPACE_CACHE_TTL_MS) {
-      localStorage.removeItem(WORKSPACE_CACHE_KEY);
+    if (!allowStale && (!parsed.timestamp || Date.now() - parsed.timestamp > WORKSPACE_CACHE_TTL_MS)) {
       return null;
     }
-    return Array.isArray(parsed.workspaces) ? parsed.workspaces : null;
+    return Array.isArray(parsed.workspaces) && parsed.workspaces.length > 0 ? parsed.workspaces : null;
   } catch {
     return null;
   }
@@ -114,7 +138,20 @@ function clearCachedWorkspaces() {
   }
 }
 
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The server says its database is refusing queries, so every other screen would fail too. */
+const DATABASE_UNAVAILABLE = "DATABASE_UNAVAILABLE";
+const RETRY_BASE_MS = 15_000;
+const RETRY_MAX_MS = 120_000;
+
+function classifyFailure(error: unknown): WorkspaceFailure {
+  if (error instanceof ApiError && error.status === 401) return "signed-out";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+  return "service";
+}
+
+type Settled =
+  | { userId: string; outcome: "confirmed" }
+  | { userId: string; outcome: "failed"; failure: WorkspaceFailure; blocking: boolean; attempt: number };
 
 export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) => {
   const { session, isLoading: authLoading } = useAuth();
@@ -126,14 +163,22 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
   const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string | null>(() =>
     sessionUserId ? readStoredWorkspaceId() : null,
   );
-  const [isLoading, setIsLoading] = useState(!initialCachedWorkspaces);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fetchAttemptRef = useRef(0);
+  // The last answer, tied to the user it was about. Until one exists for the
+  // current user nothing may be concluded, least of all that they are new.
+  const [settled, setSettled] = useState<Settled | null>(null);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const requestRef = useRef(0);
   const prevUserIdRef = useRef<string | null>(sessionUserId);
 
   useEffect(() => {
     if (prevUserIdRef.current === sessionUserId) return;
     prevUserIdRef.current = sessionUserId;
+    requestRef.current += 1;
+    setSettled(null);
+    setError(null);
+    setRetryAt(null);
     if (!sessionUserId) {
       setWorkspaces([]);
       setActiveWorkspaceIdState(null);
@@ -168,80 +213,113 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     }
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (!sessionUserId) {
-      setWorkspaces([]);
-      setError(null);
-      setIsLoading(false);
-      clearCachedWorkspaces();
-      return;
-    }
+  const load = useCallback(
+    async (retries: number): Promise<WorkspaceRecord[] | null> => {
+      if (!sessionUserId) return null;
+      const request = ++requestRef.current;
+      setIsFetching(true);
+      setRetryAt(null);
 
-    try {
-      setIsLoading(true);
-      setError(null);
+      try {
+        const res = await apiFetch(buildApiUrl("/api/workspaces"), {}, { retries, retryDelay: 800 });
+        const data = (await res.json()) as { workspaces: WorkspaceRecord[] };
+        if (!Array.isArray(data?.workspaces)) throw new Error("Unexpected workspace response.");
+        if (request !== requestRef.current) return null;
+        setError(null);
+        setSettled({ userId: sessionUserId, outcome: "confirmed" });
+        applyWorkspaceData(data.workspaces, sessionUserId);
+        return data.workspaces;
+      } catch (err) {
+        if (request !== requestRef.current) return null;
+        setError(err instanceof Error ? err.message : "Failed to load workspaces.");
+        const lastKnown = readCachedWorkspaces(sessionUserId, true);
+        if (lastKnown) {
+          setWorkspaces((current) => (current.length > 0 ? current : lastKnown));
+          setActiveWorkspaceIdState((current) =>
+            current && lastKnown.some((item) => item.id === current)
+              ? current
+              : (lastKnown.find((item) => item.id === readStoredWorkspaceId()) ?? lastKnown[0]).id,
+          );
+        }
+        setSettled((previous) => {
+          // A confirmed answer outlives a later failed refresh: the person keeps
+          // the page they are working on.
+          if (previous?.userId === sessionUserId && previous.outcome === "confirmed") return previous;
+          return {
+            userId: sessionUserId,
+            outcome: "failed",
+            failure: classifyFailure(err),
+            blocking: err instanceof ApiError && err.code === DATABASE_UNAVAILABLE,
+            attempt: previous?.userId === sessionUserId && previous.outcome === "failed" ? previous.attempt + 1 : 1,
+          };
+        });
+        return null;
+      } finally {
+        if (request === requestRef.current) setIsFetching(false);
+      }
+    },
+    [sessionUserId, applyWorkspaceData],
+  );
 
-      // Keep workspace retry behavior at the provider level to avoid request amplification.
-      const res = await apiFetch(buildApiUrl("/api/workspaces"), {}, { retries: 0 });
-      const data = (await res.json()) as { workspaces: WorkspaceRecord[] };
-      applyWorkspaceData(data.workspaces, sessionUserId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load workspaces.");
-      setWorkspaces([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [sessionUserId, applyWorkspaceData]);
+  // One attempt only: the button that calls this shows its own result.
+  const refresh = useCallback(() => load(0), [load]);
+
+  const adoptWorkspace = useCallback(
+    (workspace: WorkspaceRecord) => {
+      if (!sessionUserId) return;
+      // Any read still in flight started before this workspace existed.
+      requestRef.current += 1;
+      setIsFetching(false);
+      setError(null);
+      setRetryAt(null);
+      setSettled({ userId: sessionUserId, outcome: "confirmed" });
+      storeWorkspaceId(workspace.id);
+      applyWorkspaceData([...workspaces.filter((item) => item.id !== workspace.id), workspace], sessionUserId);
+    },
+    [sessionUserId, applyWorkspaceData, workspaces],
+  );
 
   useEffect(() => {
     if (authLoading) return;
     if (!sessionUserId) {
       setWorkspaces([]);
-      setIsLoading(false);
       clearCachedWorkspaces();
       return;
     }
-    if (!shouldLoadWorkspaces) {
-      // Workspace data is only needed by authenticated app/onboarding routes.
-      setIsLoading(false);
-      setError(null);
-      return;
-    }
+    // Workspace data is only needed by authenticated app/onboarding routes.
+    if (!shouldLoadWorkspaces) return;
 
-    let cancelled = false;
-
-    const fetchWorkspaces = async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const res = await apiFetch(
-          buildApiUrl("/api/workspaces"),
-          {},
-          { retries: 3, retryDelay: 800 }
-        );
-        const data = (await res.json()) as { workspaces: WorkspaceRecord[] };
-
-        if (cancelled) return;
-
-        applyWorkspaceData(data.workspaces, sessionUserId);
-      } catch (err) {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load workspaces.");
-        setWorkspaces([]);
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    void fetchWorkspaces();
-
+    void load(3);
     return () => {
-      cancelled = true;
+      requestRef.current += 1;
+      setIsFetching(false);
     };
-  }, [sessionUserId, authLoading, shouldLoadWorkspaces, applyWorkspaceData]);
+  }, [sessionUserId, authLoading, shouldLoadWorkspaces, load]);
+
+  const failed = settled?.userId === sessionUserId && settled?.outcome === "failed" ? settled : null;
+
+  // Keep checking after a failure, less often each time, and right away when
+  // the connection or the tab comes back. Signing in again is the person's move.
+  useEffect(() => {
+    if (!failed || failed.failure === "signed-out" || isFetching || !shouldLoadWorkspaces) return;
+    const wait = Math.min(RETRY_BASE_MS * 2 ** (failed.attempt - 1), RETRY_MAX_MS);
+    const due = Date.now() + wait;
+    setRetryAt(due);
+    const check = () => {
+      if (document.visibilityState !== "hidden") void load(0);
+    };
+    const onVisible = () => {
+      if (Date.now() >= due) check();
+    };
+    const timer = window.setTimeout(check, wait);
+    window.addEventListener("online", check);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", check);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [failed, isFetching, shouldLoadWorkspaces, load]);
 
   const queryClient = useQueryClient();
 
@@ -257,12 +335,24 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
     return workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
   }, [workspaces, activeWorkspaceId]);
 
-  const needsOnboarding = useMemo(() => {
-    if (!shouldLoadWorkspaces) return false;
-    if (authLoading || isLoading) return false;
-    if (!sessionUserId) return false;
-    return workspaces.length === 0;
-  }, [authLoading, isLoading, sessionUserId, shouldLoadWorkspaces, workspaces.length]);
+  const confirmed = settled?.userId === sessionUserId && settled?.outcome === "confirmed";
+  const status: WorkspaceStatus = failed?.blocking
+    ? "unavailable"
+    : workspaces.length > 0
+      ? "ready"
+      : confirmed
+        ? "empty"
+        : failed
+          ? "unavailable"
+          : "loading";
+  const failure = failed?.failure ?? null;
+
+  const waitingForAnswer = Boolean(sessionUserId) && shouldLoadWorkspaces && status === "loading";
+  const isLoading = authLoading || isFetching || waitingForAnswer;
+
+  // Only the server's own "you have none" makes someone a new user.
+  const needsOnboarding =
+    shouldLoadWorkspaces && !authLoading && !isFetching && Boolean(sessionUserId) && status === "empty";
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -270,11 +360,15 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
       activeWorkspace,
       isLoading,
       error,
+      status,
+      failure,
+      retryAt,
       refresh,
+      adoptWorkspace,
       setActiveWorkspaceId,
       needsOnboarding,
     }),
-    [activeWorkspace, error, isLoading, needsOnboarding, refresh, setActiveWorkspaceId, workspaces],
+    [activeWorkspace, adoptWorkspace, error, failure, isLoading, needsOnboarding, refresh, retryAt, setActiveWorkspaceId, status, workspaces],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

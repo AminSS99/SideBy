@@ -10,6 +10,7 @@ import { BillingProvider } from "@/contexts/BillingContext";
 import { ProjectsProvider } from "@/contexts/ProjectsContext";
 import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import { OnboardingGate } from "@/components/auth/OnboardingGate";
 import ReverseProtectedRoute from "@/components/auth/ReverseProtectedRoute";
 import AppShell from "@/components/layout/AppShell";
 import GlobalErrorBoundary from "@/components/ErrorBoundary";
@@ -225,7 +226,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                       path="/onboarding/discovery"
                       element={
                         <ProtectedRoute>
-                          <OnboardingDiscoveryPage />
+                          <OnboardingGate><OnboardingDiscoveryPage /></OnboardingGate>
                         </ProtectedRoute>
                       }
                     />
@@ -233,7 +234,7 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
                       path="/onboarding"
                       element={
                         <ProtectedRoute>
-                          <OnboardingPage />
+                          <OnboardingGate><OnboardingPage /></OnboardingGate>
                         </ProtectedRoute>
                       }
                     />

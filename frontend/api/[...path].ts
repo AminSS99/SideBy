@@ -1,6 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { initServerSentry, Sentry } from "./_lib/sentry.js";
 import { flushBetterStackLogs, logger } from "./_lib/log.js";
+import { sendJson } from "./_lib/sideby.js";
+import { currentDatabaseOutage, runWithDatabaseScope, type DatabaseOutage } from "../src/db/availability.js";
 
 // Initialize Sentry at module level
 initServerSentry();
@@ -119,13 +121,46 @@ async function loadKnowledgeHandler(): Promise<ApiHandler> {
   return module.default;
 }
 
+const OUTAGE_REPORT_INTERVAL_MS = 10 * 60 * 1000;
+let lastOutageReportAt = 0;
+
+/**
+ * One loud, clearly named alert per instance every ten minutes. Otherwise an
+ * outage is spread over many "Failed query" issues and is easy to miss.
+ */
+async function reportDatabaseOutage(outage: DatabaseOutage) {
+  if (Date.now() - lastOutageReportAt < OUTAGE_REPORT_INTERVAL_MS) return;
+  lastOutageReportAt = Date.now();
+  logger.error("Database unavailable", undefined, { reason: outage });
+  Sentry.captureMessage(`Database unavailable: ${outage}`, {
+    level: "fatal",
+    fingerprint: ["database-unavailable", outage],
+    tags: { database_outage: outage },
+  });
+  await Sentry.flush(2000).catch(() => false);
+}
+
 export default async function handler(
+  request: VercelRequest,
+  response: VercelResponse,
+) {
+  return runWithDatabaseScope(() => handleRequest(request, response));
+}
+
+async function handleRequest(
   request: VercelRequest,
   response: VercelResponse,
 ) {
   try {
     await routeRequest(request, response);
+    const outage = currentDatabaseOutage();
+    if (outage) await reportDatabaseOutage(outage);
   } catch (error) {
+    const outage = currentDatabaseOutage();
+    if (outage) {
+      await reportDatabaseOutage(outage);
+      return sendJson(response, { error: "Internal Server Error" }, 500);
+    }
     logger.error("Unhandled API error", error instanceof Error ? error : undefined);
     Sentry.captureException(error);
     // Ensure all Sentry events are sent before lambdas exit

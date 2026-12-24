@@ -3,6 +3,23 @@
  * `az` and `ru` must define exactly the keys of `en` (enforced by the type below).
  */
 export const en = {
+  // ── Workspaces could not be loaded ────────────────────────
+  "wsp.down.opening": "Opening your workspace",
+  "wsp.down.openingHint": "One moment.",
+  "wsp.down.service.title": "We can't open your workspaces right now",
+  "wsp.down.service.body": "This is a problem on our side, not with your account. You don't need to set anything up again. This page keeps checking and opens by itself.",
+  "wsp.down.offline.title": "You're offline",
+  "wsp.down.offline.body": "Your workspaces open as soon as the connection is back. You don't need to set anything up again.",
+  "wsp.down.signedOut.title": "Your session has ended",
+  "wsp.down.signedOut.body": "Sign in again and you will return to this page.",
+  "wsp.down.signIn": "Sign in again",
+  "wsp.down.checking": "Checking…",
+  "wsp.down.tryNow": "Try now",
+  "wsp.down.nextCheck": "Next check in {n} s",
+  "wsp.down.home": "Home page",
+  "wsp.down.stale": "We could not refresh your workspaces. You are seeing the last version saved on this device.",
+  "wsp.down.staleOffline": "You're offline. You are seeing the last version saved on this device.",
+
   // ── Common ────────────────────────────────────────────────
   "wsp.common.save": "Save",
   "wsp.common.cancel": "Cancel",
@@ -155,6 +172,23 @@ export const en = {
 type Keys = keyof typeof en;
 
 export const az: Record<Keys, string> = {
+  // ── Workspaces could not be loaded ────────────────────────
+  "wsp.down.opening": "İş sahəniz açılır",
+  "wsp.down.openingHint": "Bir an.",
+  "wsp.down.service.title": "İş sahələrinizi hazırda aça bilmirik",
+  "wsp.down.service.body": "Problem hesabınızda deyil, bizim tərəfdədir. Heç nəyi yenidən qurmağa ehtiyac yoxdur. Bu səhifə yoxlamağa davam edir və özü açılacaq.",
+  "wsp.down.offline.title": "Oflaynsınız",
+  "wsp.down.offline.body": "Bağlantı bərpa olunan kimi iş sahələriniz açılacaq. Heç nəyi yenidən qurmağa ehtiyac yoxdur.",
+  "wsp.down.signedOut.title": "Sessiyanız başa çatıb",
+  "wsp.down.signedOut.body": "Yenidən daxil olun və bu səhifəyə qayıdacaqsınız.",
+  "wsp.down.signIn": "Yenidən daxil ol",
+  "wsp.down.checking": "Yoxlanılır…",
+  "wsp.down.tryNow": "İndi yoxla",
+  "wsp.down.nextCheck": "Növbəti yoxlama: {n} san",
+  "wsp.down.home": "Ana səhifə",
+  "wsp.down.stale": "İş sahələrinizi yeniləyə bilmədik. Bu cihazda saxlanmış son versiyanı görürsünüz.",
+  "wsp.down.staleOffline": "Oflaynsınız. Bu cihazda saxlanmış son versiyanı görürsünüz.",
+
   // ── Common ────────────────────────────────────────────────
   "wsp.common.save": "Yadda saxla",
   "wsp.common.cancel": "Ləğv et",
@@ -305,6 +339,23 @@ export const az: Record<Keys, string> = {
 };
 
 export const ru: Record<Keys, string> = {
+  // ── Workspaces could not be loaded ────────────────────────
+  "wsp.down.opening": "Открываем рабочую область",
+  "wsp.down.openingHint": "Одну секунду.",
+  "wsp.down.service.title": "Сейчас не получается открыть ваши рабочие области",
+  "wsp.down.service.body": "Проблема на нашей стороне, а не в вашем аккаунте. Настраивать ничего заново не нужно. Страница продолжает проверять и откроется сама.",
+  "wsp.down.offline.title": "Вы офлайн",
+  "wsp.down.offline.body": "Рабочие области откроются, как только вернётся соединение. Настраивать ничего заново не нужно.",
+  "wsp.down.signedOut.title": "Сеанс завершён",
+  "wsp.down.signedOut.body": "Войдите снова, и вы вернётесь на эту страницу.",
+  "wsp.down.signIn": "Войти снова",
+  "wsp.down.checking": "Проверяем…",
+  "wsp.down.tryNow": "Проверить сейчас",
+  "wsp.down.nextCheck": "Следующая проверка через {n} с",
+  "wsp.down.home": "На главную",
+  "wsp.down.stale": "Не удалось обновить рабочие области. Показана последняя версия, сохранённая на этом устройстве.",
+  "wsp.down.staleOffline": "Вы офлайн. Показана последняя версия, сохранённая на этом устройстве.",
+
   // ── Common ────────────────────────────────────────────────
   "wsp.common.save": "Сохранить",
   "wsp.common.cancel": "Отмена",

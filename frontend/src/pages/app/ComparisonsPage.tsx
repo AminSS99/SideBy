@@ -148,7 +148,7 @@ const ComparisonsPage = () => {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
-  const { activeWorkspace } = useWorkspace();
+  const { activeWorkspace, status: workspaceStatus } = useWorkspace();
   const { activeProject } = useProjects();
   const [items, setItems] = useState<ComparisonHistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -260,12 +260,14 @@ const ComparisonsPage = () => {
   const isFirstComparisonFlow = searchParams.get("first") === "1";
   useEffect(() => {
     const q = searchParams.get("q");
-    if (q) {
+    // Until the workspace is open this page can still be replaced by onboarding
+    // or an outage screen. The question stays in the address until then.
+    if (q && workspaceStatus === "ready") {
       setComposerQuery(q);
       // Clear the param so refresh doesn't re-trigger
       navigate(isFirstComparisonFlow ? "/app/comparisons?first=1" : "/app/comparisons", { replace: true });
     }
-  }, [searchParams, navigate, isFirstComparisonFlow]);
+  }, [searchParams, navigate, isFirstComparisonFlow, workspaceStatus]);
 
   const hasRunningRef = useRef(false);
 
