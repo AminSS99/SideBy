@@ -21,6 +21,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { GlowCard } from "@/components/GlowCard";
@@ -67,6 +68,7 @@ const DashboardHome = () => {
   const [comparisons, setComparisons] = useState<ComparisonHistoryItem[]>([]);
   const [comparisonsLoading, setComparisonsLoading] = useState(true);
   const [comparisonsError, setComparisonsError] = useState<string | null>(null);
+  const [comparisonsAttempt, setComparisonsAttempt] = useState(0);
   const activeWorkspaceId = activeWorkspace?.id ?? null;
 
   useEffect(() => {
@@ -91,7 +93,9 @@ const DashboardHome = () => {
       } catch (loadError) {
         if (mounted) {
           setComparisons([]);
-          setComparisonsError(loadError instanceof Error ? loadError.message : t("dash.loadError"));
+          setComparisonsError(
+            loadError instanceof Error ? localizeServerMessage(t, loadError.message) : t("dash.loadError"),
+          );
         }
       } finally {
         if (mounted) setComparisonsLoading(false);
@@ -102,7 +106,7 @@ const DashboardHome = () => {
     return () => {
       mounted = false;
     };
-  }, [activeWorkspaceId, isConfigured, t]);
+  }, [activeWorkspaceId, comparisonsAttempt, isConfigured, t]);
 
   const stats = [
     {
@@ -121,7 +125,8 @@ const DashboardHome = () => {
     },
     {
       title: t("dash.stat.comparisons"),
-      value: comparisonsLoading ? "-" : comparisons.length,
+      // A failed load is "not known", never zero.
+      value: comparisonsLoading || comparisonsError ? "-" : comparisons.length,
       desc: t("dash.stat.comparisonsDesc"),
       icon: Workflow,
       color: "text-orange-400",
@@ -178,6 +183,8 @@ const DashboardHome = () => {
                     <Activity className="h-3.5 w-3.5 text-emerald-400" />
                     {comparisonsLoading ? (
                       <span className="text-xs text-[#fdfbf7]/60">{t("dash.loading")}</span>
+                    ) : comparisonsError ? (
+                      <span className="font-serif text-xl text-[#fdfbf7]">-</span>
                     ) : (
                       <>
                         <AnimatedCounter
@@ -314,8 +321,15 @@ const DashboardHome = () => {
           </div>
 
           {comparisonsError && (
-            <div className="mt-6 rounded-sm border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-400">
-              {comparisonsError}
+            <div role="alert" className="mt-6 flex flex-col gap-3 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+              <span>{comparisonsError}</span>
+              <button
+                type="button"
+                onClick={() => setComparisonsAttempt((attempt) => attempt + 1)}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-amber-200/30 px-4 font-semibold transition-colors hover:bg-amber-200/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300"
+              >
+                {t("wsp.down.tryNow")}
+              </button>
             </div>
           )}
 
@@ -323,7 +337,7 @@ const DashboardHome = () => {
             <div className="mt-8 py-12 text-center font-serif text-sm italic text-[#fdfbf7]/40 animate-pulse">
               {t("dash.loadingRecords")}
             </div>
-          ) : comparisons.length === 0 ? (
+          ) : comparisonsError ? null : comparisons.length === 0 ? (
             <div className="mt-8 rounded-3xl border border-dashed border-white/10 bg-black/20 p-6 text-center sm:p-12">
               <div className="mb-8">
                 <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-sm border border-orange-500/20 bg-orange-500/10 text-orange-400">

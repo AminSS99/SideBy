@@ -78,7 +78,33 @@ const lastModified = async (relativePath: string) => {
   return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
 };
 
-const comparisonUrls = async () => {
+type SitemapUrl = { loc: string; lastmod: string };
+
+/**
+ * The comparison and collection entries of the sitemap that is live right now.
+ * Used when the database cannot answer during a build: search engines keep the
+ * pages they know, and the release still goes out.
+ */
+const lastPublishedUrls = async (): Promise<SitemapUrl[]> => {
+  try {
+    const response = await fetch(`${baseUrl}/sitemap.xml`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const seen = new Set<string>();
+    return [...(await response.text()).matchAll(/<url>([\s\S]*?)<\/url>/g)].flatMap(([, entry]) => {
+      const loc = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
+      const lastmod = entry.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
+      if (!loc || !lastmod || Number.isNaN(Date.parse(lastmod)) || seen.has(loc)) return [];
+      if (!/^\/(?:compare|collections)\/[A-Za-z0-9%._~-]+$/.test(loc.startsWith(baseUrl) ? loc.slice(baseUrl.length) : "")) return [];
+      seen.add(loc);
+      return [{ loc, lastmod }];
+    });
+  } catch (error) {
+    console.warn(`Could not read the published sitemap: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+};
+
+const comparisonUrls = async (): Promise<SitemapUrl[]> => {
   const hasDatabaseUrl = Boolean(
     process.env.DATABASE_URL_UNPOOLED ||
     process.env.DATABASE_URL ||
@@ -140,15 +166,15 @@ const comparisonUrls = async () => {
         })),
     ];
   } catch (error) {
-    if (process.env.VERCEL === "1" || process.env.CI === "true") {
-      throw error;
-    }
+    // Never fail a release over the sitemap: an unreachable database would
+    // otherwise also block the release that fixes it.
+    const published = await lastPublishedUrls();
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : error;
     console.warn(
-      `Could not load public comparisons; generated static URLs only: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      `WARNING: the database did not answer (${String(cause).slice(0, 200)}). ` +
+        `Kept ${published.length} entries from the published sitemap.`,
     );
-    return [] as { loc: string; lastmod: string }[];
+    return published;
   }
 };
 

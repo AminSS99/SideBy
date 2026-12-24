@@ -15,15 +15,17 @@ import {
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { apiFetch } from "@/lib/api";
+import { useWorkspace, type WorkspaceRecord } from "@/contexts/WorkspaceContext";
+import { ApiError, apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { brand } from "@/config/brand";
 import { toast } from "sonner";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { clearPendingQuestion, peekPendingQuestion } from "@/lib/pendingQuestion";
 import { readOnboardingAttribution } from "@/lib/onboardingAttribution";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useT, type MessageKey } from "@/i18n";
+import { localizeServerMessage } from "@/i18n/serverMessages";
 import { asciiSlug } from "@/lib/text";
 
 type EcosystemProduct = {
@@ -66,7 +68,7 @@ const OnboardingPage = () => {
   usePageTitle(t("ob.page.title"));
   const navigate = useNavigate();
   const { user, isLoading: authLoading } = useAuth();
-  const { refresh: refreshWorkspaces } = useWorkspace();
+  const { adoptWorkspace, refresh: refreshWorkspaces } = useWorkspace();
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [step, setStep] = React.useState<"welcome" | "create" | "creating">("welcome");
   const [workspaceName, setWorkspaceName] = React.useState("");
@@ -102,18 +104,36 @@ const OnboardingPage = () => {
   const createWorkspace = async (name: string, successMessage: string) => {
     setStep("creating");
     setError(null);
+    const open = () => {
+      toast.success(successMessage, { description: t("ob.page.opening") });
+      const question = peekPendingQuestion(user?.id);
+      clearPendingQuestion(user?.id);
+      navigate(`/app/comparisons?first=1${question ? `&q=${encodeURIComponent(question)}` : ""}`, { replace: true });
+    };
     try {
-      await apiFetch(buildApiUrl("/api/workspaces"), {
+      const response = await apiFetch(buildApiUrl("/api/workspaces"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, slug: slugify(name) }),
       });
-      toast.success(successMessage, { description: t("ob.page.opening") });
-      await refreshWorkspaces();
-      navigate("/app/comparisons?first=1", { replace: true });
+      // The answer already holds the workspace, so one more read cannot undo it.
+      const { workspace } = (await response.json()) as { workspace: WorkspaceRecord };
+      adoptWorkspace(workspace);
+      open();
     } catch (creationError) {
+      // The server may have saved it before the answer got lost. Look before
+      // asking the person to press the button again, or they get two.
+      const rejected = creationError instanceof ApiError && creationError.status < 500;
+      if (!rejected && (await refreshWorkspaces())?.length) {
+        open();
+        return;
+      }
       setStep("create");
-      setError(creationError instanceof Error ? creationError.message : t("ob.page.somethingWrong"));
+      setError(
+        creationError instanceof ApiError
+          ? localizeServerMessage(t, creationError.message)
+          : t("ob.page.somethingWrong"),
+      );
     }
   };
 
@@ -268,7 +288,7 @@ const OnboardingPage = () => {
             {step === "create" && (
               <div className="ob-stage mt-auto">
                 {error && (
-                  <div className="mb-5 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+                  <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {error}
                   </div>
                 )}
@@ -280,7 +300,7 @@ const OnboardingPage = () => {
                     </div>
                     <div className="flex items-center gap-2 px-1 text-[10px] text-white/70">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                      <span>{workspaceName.trim() ? `sideby.app/${slugify(workspaceName) || "workspace"}` : t("ob.page.renameAnytime")}</span>
+                      <span>{t("ob.page.renameAnytime")}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-[0.8fr_1.2fr] gap-3 pt-2">
