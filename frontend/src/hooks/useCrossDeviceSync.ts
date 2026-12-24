@@ -30,7 +30,7 @@ interface SyncEventsResponse {
 
 export const CROSS_DEVICE_SYNC_EVENT = "sideby:cross-device-sync";
 export const CROSS_DEVICE_SYNC_RESET_EVENT = "sideby:cross-device-sync-reset";
-const POLL_INTERVAL_MS = 12_000;
+const POLL_INTERVAL_MS = 60_000;
 
 /**
  * Visibility-aware incremental delta sync loop. Polls `/api/sync/events?since=`

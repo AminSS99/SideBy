@@ -267,30 +267,26 @@ const ComparisonsPage = () => {
     }
   }, [searchParams, navigate, isFirstComparisonFlow]);
 
-  const hasRunningRef = useRef(false);
+  const hasRunning = useMemo(() => items.some((item) => item.status === "running"), [items]);
 
   useEffect(() => {
-    hasRunningRef.current = items.some((item) => item.status === "running");
-  }, [items]);
-
-  useEffect(() => {
+    if (!hasRunning) return;
     let pollController: AbortController | null = null;
-    const interval = window.setInterval(() => {
-      if (
-        hasRunningRef.current &&
-        (typeof document === "undefined" || document.visibilityState === "visible")
-      ) {
-        pollController?.abort();
-        pollController = new AbortController();
-        void load({ silent: true, signal: pollController.signal });
-      }
-    }, 4500);
+    const poll = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      pollController?.abort();
+      pollController = new AbortController();
+      void load({ silent: true, signal: pollController.signal });
+    };
+    const interval = window.setInterval(poll, 4500);
+    document.addEventListener("visibilitychange", poll);
 
     return () => {
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", poll);
       pollController?.abort();
     };
-  }, [load]);
+  }, [hasRunning, load]);
 
   const animatedRef = useRef(false);
 

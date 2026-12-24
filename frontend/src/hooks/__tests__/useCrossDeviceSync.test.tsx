@@ -108,7 +108,7 @@ describe("useCrossDeviceSync", () => {
 
     // Advance one interval so the next poll runs with seq=1 events
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
 
     const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
@@ -180,7 +180,7 @@ describe("useCrossDeviceSync", () => {
 
     // Ring expired / reset to 0 (with empty events) -> must still notify ComparisonsPage!
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(resetEvents).toEqual([{ seq: 0 }]);
     expect(invalidateSpy.mock.calls.map((c) => c[0]?.queryKey)).toContainEqual(["comparisons"]);
@@ -188,7 +188,7 @@ describe("useCrossDeviceSync", () => {
 
     // Next poll must use since=0 and receive seq=1!
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(60_000);
     });
 
     expect(requestedUrls).toEqual([

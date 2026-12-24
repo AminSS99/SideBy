@@ -1,11 +1,14 @@
 /**
  * SideBy Cloudflare Cron Worker
  *
- * Bridges Vercel Hobby's once-per-day cron limitation by triggering:
- *  - Every 15 minutes (`*\/15 * * * *`): POST /api/jobs/drain (reclaims orphaned jobs & drains queued comparisons)
- *  - Every 15 minutes (`*\/15 * * * *`): POST /api/jobs/engagement (push engagement cycle: welcome /
- *    suggestion / win-back nudges and "your comparison is waiting" reminders)
- *  - Every hour (`0 * * * *`): POST /api/watchlists-run (executes due watchlist refreshes)
+ * Bridges Vercel Hobby's once-per-day cron limitation by running all scheduled
+ * work on a single 3-hour slot (`0 *\/3 * * *`, 8x/day) so Neon wakes once per
+ * window instead of every 15 minutes:
+ *  - POST /api/jobs/drain (reclaims orphaned jobs & drains queued comparisons)
+ *  - POST /api/jobs/engagement (push engagement cycle: welcome / suggestion /
+ *    win-back nudges and 4-48h "your comparison is waiting" reminders)
+ *  - GET  /api/watchlists-run (executes due watchlist refreshes and price alerts;
+ *    route accepts GET only)
  *
  * Required secret:
  *   wrangler secret put CRON_SECRET
@@ -34,9 +37,14 @@ function constantTimeEquals(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
+type CronTarget =
+  | { path: "/api/jobs/drain"; method: "POST" }
+  | { path: "/api/watchlists-run"; method: "GET" }
+  | { path: "/api/jobs/engagement"; method: "POST" };
+
 async function invokeSideByCronEndpoint(
   env: Env,
-  path: "/api/jobs/drain" | "/api/watchlists-run" | "/api/jobs/engagement",
+  target: CronTarget,
 ): Promise<{ path: string; status: number; ok: boolean; body: unknown; durationMs: number }> {
   const baseUrl = (env.SIDEBY_BASE_URL || "https://sideby.ink").replace(/\/+$/, "");
   const secret = env.CRON_SECRET?.trim();
@@ -45,13 +53,16 @@ async function invokeSideByCronEndpoint(
   }
 
   const start = Date.now();
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${secret}`,
-      "Content-Type": "application/json",
-      "User-Agent": "sideby-cloudflare-cron/1.0",
-    },
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${secret}`,
+    "User-Agent": "sideby-cloudflare-cron/1.0",
+  };
+  if (target.method === "POST") {
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch(`${baseUrl}${target.path}`, {
+    method: target.method,
+    headers,
   });
 
   const text = await response.text();
@@ -63,7 +74,7 @@ async function invokeSideByCronEndpoint(
   }
 
   return {
-    path,
+    path: target.path,
     status: response.status,
     ok: response.ok,
     body: parsed,
@@ -79,16 +90,23 @@ export default {
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     const tasks: Array<Promise<unknown>> = [];
 
-    // Share the existing engagement tick so an empty recovery check does not
-    // continuously reset Neon’s default five-minute idle window. Ignore
-    // legacy/unrecognized ticks, including during trigger propagation.
-    if (controller.cron === "*/15 * * * *") {
-      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/drain").then(log("cron.drain", controller)));
-      tasks.push(invokeSideByCronEndpoint(env, "/api/jobs/engagement").then(log("cron.engagement", controller)));
-    }
-
-    if (controller.cron === "0 * * * *") {
-      tasks.push(invokeSideByCronEndpoint(env, "/api/watchlists-run").then(log("cron.watchlists", controller)));
+    // Run all maintenance endpoints on one 3-hour slot so Neon wakes once per
+    // window instead of every 15 minutes (4-48h reminder windows remain covered).
+    // Ignore legacy/unrecognized ticks during trigger propagation.
+    if (controller.cron === "0 */3 * * *") {
+      tasks.push(
+        invokeSideByCronEndpoint(env, { path: "/api/jobs/drain", method: "POST" }).then(log("cron.drain", controller)),
+      );
+      tasks.push(
+        invokeSideByCronEndpoint(env, { path: "/api/jobs/engagement", method: "POST" }).then(
+          log("cron.engagement", controller),
+        ),
+      );
+      tasks.push(
+        invokeSideByCronEndpoint(env, { path: "/api/watchlists-run", method: "GET" }).then(
+          log("cron.watchlists", controller),
+        ),
+      );
     }
 
     ctx.waitUntil(
@@ -130,14 +148,14 @@ export default {
       }
 
       const job = url.searchParams.get("job");
-      const targetPath =
+      const target: CronTarget =
         job === "watchlists"
-          ? "/api/watchlists-run"
+          ? { path: "/api/watchlists-run", method: "GET" }
           : job === "engagement"
-            ? "/api/jobs/engagement"
-            : "/api/jobs/drain";
+            ? { path: "/api/jobs/engagement", method: "POST" }
+            : { path: "/api/jobs/drain", method: "POST" };
 
-      const result = await invokeSideByCronEndpoint(env, targetPath);
+      const result = await invokeSideByCronEndpoint(env, target);
       return Response.json(result, { status: result.ok ? 200 : 502 });
     }
 
