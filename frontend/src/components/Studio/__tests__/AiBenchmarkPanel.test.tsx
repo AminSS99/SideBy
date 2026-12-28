@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { I18nProvider } from "@/i18n";
+import { I18nProvider, loadLanguage } from "@/i18n";
 import { AiBenchmarkPanel } from "../AiBenchmarkPanel";
 import { getComparisonBenchmarks } from "@/lib/ai-benchmarks";
 import { benchmarkTestNames, benchmarkTestProvider, benchmarkTestRows, benchmarkTestSnapshot } from "@/lib/__tests__/benchmark-fixtures";
+
+beforeAll(async () => {
+  await Promise.all([loadLanguage("az"), loadLanguage("ru")]);
+});
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null }) }));
 afterEach(() => { cleanup(); localStorage.clear(); });
