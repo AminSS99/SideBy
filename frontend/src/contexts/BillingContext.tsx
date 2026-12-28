@@ -14,61 +14,11 @@ import {
 } from "@/lib/snapsolve-plans";
 import { claimPlanCelebration } from "@/components/snapfamily/plan-celebration";
 import type { SnapFamilyPlan } from "@/components/snapfamily/snapfamily-copy";
+import { UpgradeDrawer } from "@/components/billing/UpgradeDrawer";
+import { PlanChooserModal } from "@/components/billing/PlanChooserModal";
 import { useI18n } from "@/i18n";
 
-const UpgradeDrawer = lazy(() =>
-  import("@/components/billing/UpgradeDrawer").then((m) => ({ default: m.UpgradeDrawer })),
-);
-const PlanChooserModal = lazy(() =>
-  import("@/components/billing/PlanChooserModal").then((m) => ({ default: m.PlanChooserModal })),
-);
 const SnapFamilyWelcome = lazy(() => import("@/components/snapfamily/SnapFamilyWelcome"));
-
-function LazyBillingOverlays({
-  drawerState,
-  onDrawerOpenChange,
-  canonicalPlan,
-  chooserOpen,
-  dismissPlanChooser,
-}: {
-  drawerState: { open: boolean; feature: PlanFeatureGate; recommendedPlan: PaidCanonicalPlan };
-  onDrawerOpenChange: (open: boolean) => void;
-  canonicalPlan: CanonicalPlan;
-  chooserOpen: boolean;
-  dismissPlanChooser: () => void;
-}) {
-  const [drawerMounted, setDrawerMounted] = useState(drawerState.open);
-  const [chooserMounted, setChooserMounted] = useState(chooserOpen);
-
-  useEffect(() => {
-    if (drawerState.open && !drawerMounted) setDrawerMounted(true);
-  }, [drawerState.open, drawerMounted]);
-
-  useEffect(() => {
-    if (chooserOpen && !chooserMounted) setChooserMounted(true);
-  }, [chooserOpen, chooserMounted]);
-
-  return (
-    <>
-      {drawerMounted && (
-        <Suspense fallback={null}>
-          <UpgradeDrawer
-            open={drawerState.open}
-            onOpenChange={onDrawerOpenChange}
-            feature={drawerState.feature}
-            recommendedPlan={drawerState.recommendedPlan}
-            currentPlan={canonicalPlan}
-          />
-        </Suspense>
-      )}
-      {chooserMounted && (
-        <Suspense fallback={null}>
-          <PlanChooserModal open={chooserOpen} onDismiss={dismissPlanChooser} />
-        </Suspense>
-      )}
-    </>
-  );
-}
 
 export type QuotaSnapshot = {
   used: number;
@@ -353,13 +303,14 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   return (
     <BillingContext.Provider value={value}>
       {children}
-      <LazyBillingOverlays
-        drawerState={drawerState}
-        onDrawerOpenChange={(open) => setDrawerState((prev) => ({ ...prev, open }))}
-        canonicalPlan={canonicalPlan}
-        chooserOpen={chooserOpen}
-        dismissPlanChooser={dismissPlanChooser}
+      <UpgradeDrawer
+        open={drawerState.open}
+        onOpenChange={(open) => setDrawerState((prev) => ({ ...prev, open }))}
+        feature={drawerState.feature}
+        recommendedPlan={drawerState.recommendedPlan}
+        currentPlan={canonicalPlan}
       />
+      <PlanChooserModal open={chooserOpen} onDismiss={dismissPlanChooser} />
       {celebratedPlan && (
         <Suspense fallback={null}>
           <SnapFamilyWelcome

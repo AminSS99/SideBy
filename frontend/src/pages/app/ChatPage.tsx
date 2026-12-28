@@ -111,8 +111,8 @@ const ChatPage = () => {
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scrollToBottom(isLoading || isStreaming || reduceMotion);
-  }, [messages, isLoading, isStreaming]);
+    scrollToBottom(reduceMotion);
+  }, [messages, isLoading]);
 
   const activeWorkspaceId = activeWorkspace?.id ?? null;
   const activeProjectId = activeProject?.id ?? null;

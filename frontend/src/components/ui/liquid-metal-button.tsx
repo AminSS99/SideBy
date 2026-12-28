@@ -1,7 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { ShaderMount as PaperShaderMount } from "@paper-design/shaders";
+import {
+  LiquidMetalShapes,
+  ShaderFitOptions,
+  ShaderMount,
+  getShaderColorFromString,
+  liquidMetalFragmentShader,
+} from "@paper-design/shaders";
 import { cn } from "@/lib/utils";
 import { useCorbelReducedMotion } from "@/components/ui/corbel-motion";
 import {
@@ -155,7 +161,7 @@ export const LiquidMetalButton = React.forwardRef<
 
   const elementRef = useRef<HTMLElement | null>(null);
   const shaderHostRef = useRef<HTMLDivElement | null>(null);
-  const shaderMountRef = useRef<PaperShaderMount | null>(null);
+  const shaderMountRef = useRef<ShaderMount | null>(null);
   const hoveredRef = useRef(false);
   const clickPulseTimerRef = useRef<number | null>(null);
   const rippleTimersRef = useRef<Set<number>>(new Set());
@@ -274,67 +280,55 @@ export const LiquidMetalButton = React.forwardRef<
       }
     };
 
-    void import("@paper-design/shaders")
-      .then(
-        ({
-          LiquidMetalShapes,
-          ShaderFitOptions,
-          ShaderMount,
-          getShaderColorFromString,
-          liquidMetalFragmentShader,
-        }) => {
-          if (disposed) return;
-          const mount = new ShaderMount(
-            host,
-            liquidMetalFragmentShader,
-            {
-              u_colorBack: getShaderColorFromString(preset.colorBack),
-              u_colorTint: getShaderColorFromString("#ffffff"),
-              u_image: undefined,
-              u_repetition: 2,
-              u_softness: 0.22,
-              u_shiftRed: preset.shiftRed,
-              u_shiftBlue: preset.shiftBlue,
-              u_distortion: 0.1,
-              u_contour: 0.4,
-              u_angle: 45,
-              u_shape: LiquidMetalShapes.none,
-              u_isImage: false,
-              u_fit: ShaderFitOptions.none,
-              u_scale: 1,
-              u_rotation: 0,
-              u_offsetX: 0,
-              u_offsetY: 0,
-              u_originX: 0.5,
-              u_originY: 0.5,
-              u_worldWidth: 0,
-              u_worldHeight: 0,
-            },
-            { alpha: false, antialias: false, powerPreference: "low-power" },
-            document.visibilityState === "hidden"
-              ? 0
-              : hoveredRef.current
-                ? HOVER_SPEED
-                : IDLE_SPEED,
-            0,
-            1,
-            480000,
-          );
-
-          shaderMountRef.current = mount;
-          canvas = mount.canvasElement;
-          canvas.setAttribute("aria-hidden", "true");
-          canvas.setAttribute("data-liquid-metal-canvas", "true");
-          canvas.addEventListener("webglcontextlost", handleContextLost);
-          document.addEventListener("visibilitychange", handleVisibility);
+    try {
+      const mount = new ShaderMount(
+        host,
+        liquidMetalFragmentShader,
+        {
+          u_colorBack: getShaderColorFromString(preset.colorBack),
+          u_colorTint: getShaderColorFromString("#ffffff"),
+          u_image: undefined,
+          u_repetition: 2,
+          u_softness: 0.22,
+          u_shiftRed: preset.shiftRed,
+          u_shiftBlue: preset.shiftBlue,
+          u_distortion: 0.1,
+          u_contour: 0.4,
+          u_angle: 45,
+          u_shape: LiquidMetalShapes.none,
+          u_isImage: false,
+          u_fit: ShaderFitOptions.none,
+          u_scale: 1,
+          u_rotation: 0,
+          u_offsetX: 0,
+          u_offsetY: 0,
+          u_originX: 0.5,
+          u_originY: 0.5,
+          u_worldWidth: 0,
+          u_worldHeight: 0,
         },
-      )
-      .catch(() => {
-        if (disposed) return;
-        releaseWebGLSlot(slotId);
-        setHasWebGLSlot(false);
-        setWebglFailed(true);
-      });
+        { alpha: false, antialias: false, powerPreference: "low-power" },
+        document.visibilityState === "hidden"
+          ? 0
+          : hoveredRef.current
+            ? HOVER_SPEED
+            : IDLE_SPEED,
+        0,
+        1,
+        480000,
+      );
+
+      shaderMountRef.current = mount;
+      canvas = mount.canvasElement;
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.setAttribute("data-liquid-metal-canvas", "true");
+      canvas.addEventListener("webglcontextlost", handleContextLost);
+      document.addEventListener("visibilitychange", handleVisibility);
+    } catch {
+      releaseWebGLSlot(slotId);
+      setHasWebGLSlot(false);
+      setWebglFailed(true);
+    }
 
     return () => {
       disposed = true;

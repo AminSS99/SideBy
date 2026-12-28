@@ -85,7 +85,7 @@
     "drizzle-orm": "^0.45.2",
     "embla-carousel-react": "^8.3.0",
     "formidable": "^3.5.4",
-    "framer-motion": "^12.23.26",
+    "framer-motion": "^12.42.2",
     "gsap": "^3.15.0",
     "input-otp": "^1.2.4",
     "lucide-react": "^1.83.0",

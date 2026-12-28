@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -78,7 +78,7 @@ describe("Wave 4 — SideBy LiquidMetalButton & Corbel motion", () => {
     resetWebGLSlots();
   });
 
-  it("caps simultaneous active WebGL buttons at MAX_WEBGL_BUTTONS=2 and falls back excess to CSS", async () => {
+  it("caps simultaneous active WebGL buttons at MAX_WEBGL_BUTTONS=2 and falls back excess to CSS", () => {
     const { container } = render(
       <div>
         <LiquidMetalButton mode="webgl" tint="sideby">Action 1</LiquidMetalButton>
@@ -91,25 +91,20 @@ describe("Wave 4 — SideBy LiquidMetalButton & Corbel motion", () => {
     expect(buttons).toHaveLength(3);
     expect(MAX_WEBGL_BUTTONS).toBe(2);
     expect(getActiveWebGLSlotCount()).toBe(2);
-    await waitFor(() => {
-      expect(container.querySelectorAll("[data-liquid-metal-canvas]").length).toBe(2);
-    });
+    expect(container.querySelectorAll("[data-liquid-metal-canvas]").length).toBe(2);
     expect(buttons.filter((el) => el.getAttribute("data-lm-engine") === "webgl")).toHaveLength(2);
     expect(buttons.filter((el) => el.getAttribute("data-lm-engine") === "css")).toHaveLength(1);
   });
 
-  it("gracefully falls back to CSS and releases slot on webglcontextlost", async () => {
+  it("gracefully falls back to CSS and releases slot on webglcontextlost", () => {
     const { container } = render(
       <LiquidMetalButton mode="webgl" tint="sideby">Install SideBy</LiquidMetalButton>,
     );
 
     const btn = container.querySelector("[data-liquid-metal-button]") as HTMLElement;
-    const canvas = await waitFor(() => {
-      const el = container.querySelector("[data-liquid-metal-canvas]") as HTMLCanvasElement | null;
-      expect(el).toBeTruthy();
-      return el!;
-    });
+    const canvas = container.querySelector("[data-liquid-metal-canvas]") as HTMLCanvasElement;
     expect(btn.getAttribute("data-lm-engine")).toBe("webgl");
+    expect(canvas).toBeTruthy();
 
     fireEvent(canvas, new Event("webglcontextlost", { cancelable: true }));
     expect(btn.getAttribute("data-lm-engine")).toBe("css");

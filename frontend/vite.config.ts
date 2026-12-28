@@ -59,12 +59,6 @@ export default defineConfig(({ mode, command }) => {
           "**/sw.js",
           "**/vendor-observability-*.js",
           "**/vendor-charts-*.js",
-          "**/assets/az-*.js",
-          "**/assets/ru-*.js",
-          "**/assets/ru-RU-*.js",
-          "**/assets/AiBenchmarkPanel-*.js",
-          "**/assets/ComparisonDetailPage-*.js",
-          "**/sideby-mark.png",
         ],
       },
       devOptions: {
