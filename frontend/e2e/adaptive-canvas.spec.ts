@@ -478,6 +478,31 @@ test.describe("EXPERIENCE-01: Adaptive Decision Canvas Browser Verification", ()
       .not.toEqual(initialWidth);
   });
 
+  for (const size of [
+    { width: 1024, height: 500 },
+    { width: 390, height: 664 },
+  ]) {
+    test(`Evidence popup ${size.width}x${size.height}: takes focus, closes by button and gives focus back`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto(`/app/comparisons/${SOFTWARE_CMP_ID}?canvas=1`);
+      await page.locator("#adaptive-tab-evidence").click();
+
+      const opener = page.locator('button[aria-label^="Inspect source citation"]').first();
+      await opener.focus();
+      await page.keyboard.press("Enter");
+
+      const popup = page.getByRole("dialog");
+      await expect(popup).toBeVisible();
+      await expect.poll(() => popup.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+      const close = popup.getByRole("button", { name: "Close", exact: true });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      await close.click();
+      await expect(popup).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+  }
+
   test("Preview Gate: Classic view without preview flag does NOT show preview banner", async ({
     page,
   }) => {
