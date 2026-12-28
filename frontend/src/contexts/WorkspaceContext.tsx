@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { needsWorkspaceData } from "@/lib/app-routes";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 
@@ -120,7 +121,7 @@ export const WorkspaceProvider = ({ children }: { children: React.ReactNode }) =
   const { session, isLoading: authLoading } = useAuth();
   const { pathname } = useLocation();
   const sessionUserId = session?.userId ?? null;
-  const shouldLoadWorkspaces = pathname.startsWith("/onboarding") || pathname === "/app" || pathname.startsWith("/app/");
+  const shouldLoadWorkspaces = needsWorkspaceData(pathname);
   const initialCachedWorkspaces = useMemo(() => readCachedWorkspaces(sessionUserId), [sessionUserId]);
   const [workspaces, setWorkspaces] = useState<WorkspaceRecord[]>(initialCachedWorkspaces ?? []);
   const [activeWorkspaceId, setActiveWorkspaceIdState] = useState<string | null>(() =>

@@ -9,6 +9,8 @@ import React, {
   useState,
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { needsWorkspaceData } from "@/lib/app-routes";
+import { useLocation } from "react-router-dom";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
@@ -65,6 +67,9 @@ function storeProjectId(id: string | null) {
 export const ProjectsProvider = ({ children }: { children: React.ReactNode }) => {
   const { session, isLoading: authLoading } = useAuth();
   const { activeWorkspace } = useWorkspace();
+  const onAppRoute = needsWorkspaceData(useLocation().pathname);
+  // What the list was last loaded for, so returning to the app does not reload it.
+  const loadedForRef = useRef<string | null>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [activeProjectId, setActiveProjectIdState] = useState<string | null>(readStoredProjectId);
   const [isLoading, setIsLoading] = useState(true);
@@ -160,8 +165,13 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
       return;
     }
 
+    const loadKey = session ? `${session.userId}:${activeWorkspace?.id ?? ""}` : null;
+    // Public pages never read projects. Signing out still clears them.
+    if (loadKey && (!onAppRoute || loadedForRef.current === loadKey)) return;
+    loadedForRef.current = activeWorkspace ? loadKey : null;
+
     void refresh();
-  }, [activeWorkspace?.id, authLoading, refresh, session]);
+  }, [activeWorkspace, authLoading, onAppRoute, refresh, session]);
 
   const activeProject = useMemo(
     () => projects.find((project) => project.id === activeProjectId) ?? null,

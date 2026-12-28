@@ -50,6 +50,8 @@ interface BillingContextValue {
   openPlanChooser: () => void;
   dismissPlanChooser: () => void;
   refreshUsage: () => Promise<void>;
+  /** Called by the billing hooks: usage is fetched once something reads it. */
+  requestUsage: () => void;
 }
 
 const BillingContext = createContext<BillingContextValue | undefined>(undefined);
@@ -192,9 +194,17 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     }
   }, [session?.userId]);
 
+  // Marketing pages that show no plan or quota make no usage request.
+  const [usageRequested, setUsageRequested] = useState(false);
+  const requestUsage = useCallback(() => setUsageRequested(true), []);
+  const inApp = location.pathname === "/app" || location.pathname.startsWith("/app/");
   useEffect(() => {
-    void refreshUsage();
-  }, [refreshUsage]);
+    if (inApp) requestUsage();
+  }, [inApp, requestUsage]);
+
+  useEffect(() => {
+    if (usageRequested || !session?.userId) void refreshUsage();
+  }, [refreshUsage, session?.userId, usageRequested]);
 
   // Show the post-login Plan Chooser once per account inside /app (never on public SEO routes).
   useEffect(() => {
@@ -284,6 +294,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       openPlanChooser,
       dismissPlanChooser,
       refreshUsage,
+      requestUsage,
     }),
     [
       canonicalPlan,
@@ -297,6 +308,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       openUpgradeDrawer,
       closeUpgradeDrawer,
       refreshUsage,
+      requestUsage,
     ],
   );
 
@@ -326,11 +338,14 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
 }
 
 export function useOptionalBilling() {
-  return useContext(BillingContext);
+  const ctx = useContext(BillingContext);
+  const requestUsage = ctx?.requestUsage;
+  useEffect(() => requestUsage?.(), [requestUsage]);
+  return ctx;
 }
 
 export function useBilling() {
-  const ctx = useContext(BillingContext);
+  const ctx = useOptionalBilling();
   if (!ctx) throw new Error("useBilling must be used within BillingProvider");
   return ctx;
 }

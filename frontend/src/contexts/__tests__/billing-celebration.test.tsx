@@ -77,3 +77,30 @@ describe("SnapFamily welcome", () => {
     expect(screen.queryByText(/welcome/)).toBeNull();
   });
 });
+
+describe("usage requests", () => {
+  beforeEach(() => {
+    apiFetch.mockReset();
+    apiFetch.mockResolvedValue({ ok: true, json: async () => ({ canonicalPlan: "flow" }) });
+  });
+  afterEach(cleanup);
+
+  const at = (path: string, children: React.ReactNode) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <BillingProvider>{children}</BillingProvider>
+      </MemoryRouter>,
+    );
+
+  it("asks for nothing on a marketing page that shows no plan", async () => {
+    at("/about", <p>about</p>);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("asks once something on a public page reads the plan", async () => {
+    at("/compare/a-vs-b", <Plan />);
+    expect(await screen.findByText("loaded flow")).toBeTruthy();
+    expect(apiFetch).toHaveBeenCalledTimes(1);
+  });
+});
