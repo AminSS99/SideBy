@@ -10,6 +10,8 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    # A broken screen makes browser tests time out one by one; do not let that run for hours.
+    timeout-minutes: 75
 
     steps:
       - name: Checkout
