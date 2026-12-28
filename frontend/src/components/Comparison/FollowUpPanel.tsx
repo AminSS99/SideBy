@@ -56,6 +56,7 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
 
   const quotaQuery = useQuery({
     queryKey: ["usage-followup"],
+    enabled: !billing,
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl("/api/usage"));
       if (!res.ok) return null;
@@ -73,7 +74,9 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
         : null;
     },
   });
-  const quota = quotaQuery.data ?? null;
+  const quota = billing?.followUpQuota
+    ? { remaining: billing.followUpQuota.remaining, limit: billing.followUpQuota.limit }
+    : quotaQuery.data ?? null;
 
   const handleAsk = async (question: string) => {
     if (!question.trim() || typingRef.current || unavailable || quota?.remaining === 0) return;
@@ -141,7 +144,8 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
         model: typeof answer.model === "string" ? answer.model : undefined,
       };
       setMessages((prev) => [...prev, assistantMessage]);
-      void quotaQuery.refetch();
+      if (billing) void billing.refreshUsage();
+      else void quotaQuery.refetch();
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : t("fu.error");
       setError(msg);

@@ -98,30 +98,45 @@ const ChatPage = () => {
       .from(".chat-layout > *", { y: 18, stagger: 0.08, duration: 0.55, ease: "expo.out" }, "-=0.35");
   }, { scope: containerRef });
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  const tRef = useRef(t);
+  tRef.current = t;
+  const loadFilesAbortRef = useRef<AbortController | null>(null);
+
+  const scrollToBottom = (instant = false) => {
+    messagesEndRef.current?.scrollIntoView({ behavior: instant ? "auto" : "smooth" });
   };
 
   useEffect(() => {
-    scrollToBottom();
+    scrollToBottom(isLoading);
   }, [messages, isLoading]);
 
+  const activeWorkspaceId = activeWorkspace?.id ?? null;
+  const activeProjectId = activeProject?.id ?? null;
+
   const loadKnowledgeFiles = useCallback(async () => {
-    if (!activeWorkspace) {
+    loadFilesAbortRef.current?.abort();
+    if (!activeWorkspaceId) {
       setActiveFiles([]);
       setIsLoadingFiles(false);
       setFilesError(null);
       return;
     }
 
+    const controller = new AbortController();
+    loadFilesAbortRef.current = controller;
+
     try {
       setIsLoadingFiles(true);
       setFilesError(null);
-      const params = new URLSearchParams({ workspaceId: activeWorkspace.id });
-      if (activeProject) params.set("projectId", activeProject.id);
+      const params = new URLSearchParams({ workspaceId: activeWorkspaceId });
+      if (activeProjectId) params.set("projectId", activeProjectId);
 
-      const res = await apiFetch(buildApiUrl(`/api/knowledge/documents?${params.toString()}`));
+      const res = await apiFetch(buildApiUrl(`/api/knowledge/documents?${params.toString()}`), {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
       const data = (await res.json()) as { documents: KnowledgeDocument[] };
+      if (controller.signal.aborted) return;
       const indexedDocuments = data.documents.filter((document) => document.status === "indexed");
 
       setActiveFiles((current) => {
@@ -137,12 +152,15 @@ const ChatPage = () => {
         });
       });
     } catch (error) {
-      setFilesError(error instanceof Error ? error.message : t("ins.chat.loadFilesError"));
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
+      setFilesError(error instanceof Error ? error.message : tRef.current("ins.chat.loadFilesError"));
       setActiveFiles([]);
     } finally {
-      setIsLoadingFiles(false);
+      if (loadFilesAbortRef.current === controller) {
+        setIsLoadingFiles(false);
+      }
     }
-  }, [activeProject, activeWorkspace, t]);
+  }, [activeProjectId, activeWorkspaceId]);
 
   useEffect(() => {
     void loadKnowledgeFiles();

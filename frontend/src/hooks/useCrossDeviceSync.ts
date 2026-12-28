@@ -93,12 +93,12 @@ export function useCrossDeviceSync(enabled: boolean) {
 
       for (const comparisonId of invalidatedComparisons) {
         void queryClient.invalidateQueries({ queryKey: ["app-comparison", comparisonId] });
-        void queryClient.invalidateQueries({ queryKey: ["comparison-latest-change", comparisonId] });
+        void queryClient.invalidateQueries({ queryKey: ["comparison-versions", comparisonId] });
         void queryClient.invalidateQueries({ queryKey: studioKeys.collections(comparisonId) });
       }
       if (serverReset) {
         void queryClient.invalidateQueries({ queryKey: ["app-comparison"] });
-        void queryClient.invalidateQueries({ queryKey: ["comparison-latest-change"] });
+        void queryClient.invalidateQueries({ queryKey: ["comparison-versions"] });
       }
       if (invalidateHistory) {
         void queryClient.invalidateQueries({ queryKey: ["comparisons"] });
@@ -149,10 +149,13 @@ export function useCrossDeviceSync(enabled: boolean) {
       void pollOnce();
     }, POLL_INTERVAL_MS);
 
+    let lastWakeAt = 0;
     const onWake = () => {
-      if (document.visibilityState === "visible") {
-        void pollOnce();
-      }
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastWakeAt < 2_000) return;
+      lastWakeAt = now;
+      void pollOnce();
     };
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onWake);

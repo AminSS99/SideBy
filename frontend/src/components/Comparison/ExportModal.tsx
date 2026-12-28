@@ -45,6 +45,25 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
   const billing = useOptionalBilling();
   const [downloading, setDownloading] = useState<string | null>(null);
   const [copiedTable, setCopiedTable] = useState(false);
+  const timersRef = React.useRef<number[]>([]);
+  const scheduleTimer = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((item) => item !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+  };
+  React.useEffect(() => {
+    if (!isOpen) {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+      setDownloading(null);
+    }
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, [isOpen]);
   const filenameSlug = resolveComparisonSlug(result);
   const exportsLocked = Boolean(billing && !billing.features.exportsEnabled);
 
@@ -74,13 +93,13 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
     const ok = await copyText(tableMarkdown);
     if (ok) {
       setCopiedTable(true);
-      window.setTimeout(() => setCopiedTable(false), 2000);
+      scheduleTimer(() => setCopiedTable(false), 2000);
     }
   };
 
   const handleExportJSON = () => {
     setDownloading("json");
-    setTimeout(() => {
+    scheduleTimer(() => {
       downloadFile(
         JSON.stringify(result, null, 2),
         `${filenameSlug}.json`,
@@ -92,7 +111,7 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
 
   const handleExportMarkdown = () => {
     setDownloading("markdown");
-    setTimeout(() => {
+    scheduleTimer(() => {
       const md = formatClientMarkdownReport(result);
       downloadFile(md, `${filenameSlug}.md`, "text/markdown");
       setDownloading(null);
@@ -101,7 +120,7 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
 
   const handleExportPDF = () => {
     setDownloading("pdf");
-    setTimeout(() => {
+    scheduleTimer(() => {
       window.print();
       setDownloading(null);
       onClose();
@@ -110,7 +129,7 @@ export const ExportModal = ({ isOpen, onClose, result }: ExportModalProps) => {
 
   const handleExportCsv = () => {
     setDownloading("csv");
-    window.setTimeout(() => {
+    scheduleTimer(() => {
       const escape = (value: unknown) =>
         `"${String(value ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
       const rows = [["Category", "Criterion", result.entities.a.name, result.entities.b.name, "Sources"]];

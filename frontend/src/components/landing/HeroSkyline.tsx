@@ -58,6 +58,20 @@ export function HeroSkyline({ className }: { className?: string }) {
       schedule();
     };
 
+    // Cache unit vertical gradients quantized by heat bucket (0..64) to avoid
+    // allocating ~160 CanvasGradient objects per animation frame.
+    const gradientCache = new Map<number, CanvasGradient>();
+    const getUnitGradient = (bucket: number, r: number, g: number, b: number, alpha: number) => {
+      let grad = gradientCache.get(bucket);
+      if (!grad) {
+        grad = ctx.createLinearGradient(0, 0, 0, 1);
+        grad.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        gradientCache.set(bucket, grad);
+      }
+      return grad;
+    };
+
     const draw = (now: number) => {
       raf = 0;
       if (!start) start = now;
@@ -85,15 +99,18 @@ export function HeroSkyline({ className }: { className?: string }) {
 
         const h = (bar.base + bar.lift) * height * grow;
         if (h < 1) continue;
-        const r = Math.round(GRAY[0] + (YELLOW[0] - GRAY[0]) * bar.heat);
-        const g = Math.round(GRAY[1] + (YELLOW[1] - GRAY[1]) * bar.heat);
-        const b = Math.round(GRAY[2] + (YELLOW[2] - GRAY[2]) * bar.heat);
-        const alpha = 0.16 + bar.heat * 0.5;
-        const gradient = ctx.createLinearGradient(0, height - h, 0, height);
-        gradient.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
-        gradient.addColorStop(1, `rgba(${r},${g},${b},0)`);
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x - BAR / 2, height - h, BAR, h);
+        const bucket = Math.round(bar.heat * 64);
+        const qHeat = bucket / 64;
+        const r = Math.round(GRAY[0] + (YELLOW[0] - GRAY[0]) * qHeat);
+        const g = Math.round(GRAY[1] + (YELLOW[1] - GRAY[1]) * qHeat);
+        const b = Math.round(GRAY[2] + (YELLOW[2] - GRAY[2]) * qHeat);
+        const alpha = 0.16 + qHeat * 0.5;
+        ctx.save();
+        ctx.translate(x - BAR / 2, height - h);
+        ctx.scale(1, h);
+        ctx.fillStyle = getUnitGradient(bucket, r, g, b, alpha);
+        ctx.fillRect(0, 0, BAR, 1);
+        ctx.restore();
         // a bright cap on each bar, like the end of a score bar
         ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, alpha * 1.9)})`;
         ctx.fillRect(x - BAR / 2, height - h, BAR, 1.5);

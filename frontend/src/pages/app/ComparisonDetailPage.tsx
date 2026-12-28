@@ -44,13 +44,11 @@ import {
   SourcesPanel,
   VerdictPanel,
   EntityFactPanel,
-  RadarChartPanel,
   ConsensusPanel,
   FeatureMatrixPanel,
   TableOfContents,
   RunTelemetryPanel,
   FeedbackPanel,
-  VersionHistoryUI,
   DecisionMatrixPanel,
   WatchlistPanel,
   StickyDecisionBar,
@@ -59,14 +57,29 @@ import {
 import { VerdictReveal } from "@/components/Comparison/VerdictReveal";
 import { SafePanel } from "@/components/SafePanel";
 import { isAdaptiveCanvasEnabled, hasAdaptiveCanvasPreviewOptIn } from "@/lib/featureFlags";
-import { AdaptiveDecisionCanvas } from "@/components/AdaptiveCanvas/AdaptiveDecisionCanvas";
 import { FileText, Sparkles } from "@/components/icons";
-import { ResearchStudio } from "@/components/Studio/ResearchStudio";
-import { AiBenchmarkPanel } from "@/components/Studio/AiBenchmarkPanel";
 import { TeamDecisionPanel } from "@/components/Studio/TeamDecisionPanel";
-import { PriceAlertPanel } from "@/components/Studio/PriceAlertPanel";
 import { RelatedComparisonsPanel } from "@/components/Studio/RelatedComparisonsPanel";
 import { AddToCollectionButton } from "@/components/Studio/AddToCollectionButton";
+
+const RadarChartPanel = React.lazy(() =>
+  import("@/components/Comparison/RadarChartPanel").then((m) => ({ default: m.RadarChartPanel })),
+);
+const VersionHistoryUI = React.lazy(() =>
+  import("@/components/Comparison/VersionHistoryUI").then((m) => ({ default: m.VersionHistoryUI })),
+);
+const AdaptiveDecisionCanvas = React.lazy(() =>
+  import("@/components/AdaptiveCanvas/AdaptiveDecisionCanvas").then((m) => ({ default: m.AdaptiveDecisionCanvas })),
+);
+const ResearchStudio = React.lazy(() =>
+  import("@/components/Studio/ResearchStudio").then((m) => ({ default: m.ResearchStudio })),
+);
+const AiBenchmarkPanel = React.lazy(() =>
+  import("@/components/Studio/AiBenchmarkPanel").then((m) => ({ default: m.AiBenchmarkPanel })),
+);
+const PriceAlertPanel = React.lazy(() =>
+  import("@/components/Studio/PriceAlertPanel").then((m) => ({ default: m.PriceAlertPanel })),
+);
 import {
   canonicalMapToClassic,
   clampCanonicalWeights,
@@ -258,20 +271,21 @@ const ComparisonDetailPage = () => {
   });
 
   const job = comparisonQuery.data;
+  const refetchComparison = comparisonQuery.refetch;
 
   // Reconcile status immediately when returning to foreground from suspension/background
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible" && job?.status === "running") {
-        void comparisonQuery.refetch();
+        void refetchComparison();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [job?.status, comparisonQuery]);
-  useEntityImageBackfill(id, job?.status === "completed" ? job.result : null, viewedHistoricalVersionNumber === undefined, () => void comparisonQuery.refetch());
+  }, [job?.status, refetchComparison]);
+  useEntityImageBackfill(id, job?.status === "completed" ? job.result : null, viewedHistoricalVersionNumber === undefined, () => void refetchComparison());
   const translation = useResultTranslation(id, job?.status === "completed" && !viewedHistoricalResult ? job.result : null);
   const result = viewedHistoricalResult || (job?.status === "completed" ? translation.displayed : job?.result);
   const isFirstFlow = searchParams.get("first") === "1" || isStoredFirstComparison(user?.id, id);
@@ -288,7 +302,7 @@ const ComparisonDetailPage = () => {
     navigate(`/app/ecosystem?welcome=1&comparison=${encodeURIComponent(id)}`, { replace: true });
   }, [id, navigate, showCompletionBridge, user?.id]);
   const versionsQuery = useQuery({
-    queryKey: ["comparison-latest-change", id],
+    queryKey: ["comparison-versions", id],
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl(`/api/comparisons/${id}/versions`));
       if (!res.ok) throw new Error("Unable to load comparison history.");
@@ -603,7 +617,9 @@ const ComparisonDetailPage = () => {
               <ResearchReceipt stats={resultData.stats} sources={resultData.sources} />
             </SafePanel>
             <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
-              <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+              <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+              </React.Suspense>
             </SafePanel>
             <DecisionIntelligencePanel
               result={resultData}
@@ -614,10 +630,14 @@ const ComparisonDetailPage = () => {
             />
             <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
             <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-              <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+              <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+              </React.Suspense>
             </SafePanel>
             <SafePanel panelName="Score chart" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-              <RadarChartPanel result={resultData} />
+              <React.Suspense fallback={<div className="min-h-[280px] rounded-2xl border border-white/10 bg-white/[0.02]" aria-hidden="true" />}>
+                <RadarChartPanel result={resultData} />
+              </React.Suspense>
             </SafePanel>
             <SafePanel panelName="Consensus view" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
               <ConsensusPanel result={resultData} />
@@ -663,7 +683,9 @@ const ComparisonDetailPage = () => {
                   <TeamDecisionPanel comparisonId={job!.id} names={{ a: resultData.entities.a.name, b: resultData.entities.b.name }} />
                 </SafePanel>
                 <SafePanel panelName="Price alerts" resetKey={job!.id}>
-                  <PriceAlertPanel comparisonId={job!.id} result={resultData} />
+                  <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                    <PriceAlertPanel comparisonId={job!.id} result={resultData} />
+                  </React.Suspense>
                 </SafePanel>
               </>
             )}
@@ -722,7 +744,9 @@ const ComparisonDetailPage = () => {
                 <ResearchReceipt stats={resultData.stats} sources={resultData.sources} />
               </SafePanel>
               <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
-                <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+                <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                  <AiBenchmarkPanel comparisonId={job!.id} result={viewedHistoricalResult ?? job!.result ?? resultData} historical={viewedHistoricalVersionNumber !== undefined} />
+                </React.Suspense>
               </SafePanel>
               <DecisionReceiptPanel
                 result={resultData}
@@ -732,7 +756,9 @@ const ComparisonDetailPage = () => {
                 isHistorical={viewedHistoricalVersionNumber !== undefined}
               />
               <SafePanel panelName="Score chart" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-                <RadarChartPanel result={resultData} />
+                <React.Suspense fallback={<div className="min-h-[280px] rounded-2xl border border-white/10 bg-white/[0.02]" aria-hidden="true" />}>
+                  <RadarChartPanel result={resultData} />
+                </React.Suspense>
               </SafePanel>
               <SafePanel panelName="Consensus view" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
                 <ConsensusPanel result={resultData} />
@@ -749,7 +775,9 @@ const ComparisonDetailPage = () => {
                     <TeamDecisionPanel comparisonId={job!.id} names={{ a: resultData.entities.a.name, b: resultData.entities.b.name }} />
                   </SafePanel>
                   <SafePanel panelName="Price alerts" resetKey={job!.id}>
+                    <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
                     <PriceAlertPanel comparisonId={job!.id} result={resultData} />
+                  </React.Suspense>
                   </SafePanel>
                 </>
               )}
@@ -767,7 +795,9 @@ const ComparisonDetailPage = () => {
               />
               <EvidenceGapPanel result={resultData} comparisonId={job!.id} />
               <SafePanel panelName="Research studio" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
-                <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+                <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                  <ResearchStudio comparisonId={job!.id} result={resultData} canCollaborate={viewedHistoricalVersionNumber === undefined} />
+                </React.Suspense>
               </SafePanel>
               <SafePanel panelName="Feature matrix" resetKey={`${job!.id}:${viewedHistoricalVersionNumber ?? "live"}`}>
                 <FeatureMatrixPanel result={resultData} />
@@ -1140,28 +1170,32 @@ const ComparisonDetailPage = () => {
             </div>
           }
         >
-          <AdaptiveDecisionCanvas
-            comparison={result}
-            comparisonId={job.id}
-            isPublic={job.visibility === "public"}
-            publishEligibility={job.publishEligibility}
-            onRefresh={() => void refresh()}
-            onToggleClassicMode={() => setUseAdaptiveCanvas(false)}
-            onNavigateToFollowUp={() => setChatOpen(true)}
-            version={
-              viewedHistoricalVersionNumber !== undefined
-                ? versionsQuery.data?.find((v) => v.versionNumber === viewedHistoricalVersionNumber) ?? null
-                : null
-            }
-            versionNumber={viewedHistoricalVersionNumber}
-            isHistorical={viewedHistoricalVersionNumber !== undefined}
-            weights={canvasWeights}
-            onWeightChange={handleCanvasWeightChange}
-            onResetWeights={handleCanvasResetWeights}
-          />
+          <React.Suspense fallback={<div className="min-h-[240px]" aria-hidden="true" />}>
+            <AdaptiveDecisionCanvas
+              comparison={result}
+              comparisonId={job.id}
+              isPublic={job.visibility === "public"}
+              publishEligibility={job.publishEligibility}
+              onRefresh={() => void refresh()}
+              onToggleClassicMode={() => setUseAdaptiveCanvas(false)}
+              onNavigateToFollowUp={() => setChatOpen(true)}
+              version={
+                viewedHistoricalVersionNumber !== undefined
+                  ? versionsQuery.data?.find((v) => v.versionNumber === viewedHistoricalVersionNumber) ?? null
+                  : null
+              }
+              versionNumber={viewedHistoricalVersionNumber}
+              isHistorical={viewedHistoricalVersionNumber !== undefined}
+              weights={canvasWeights}
+              onWeightChange={handleCanvasWeightChange}
+              onResetWeights={handleCanvasResetWeights}
+            />
+          </React.Suspense>
         </SafePanel>
         <SafePanel panelName="AI benchmarks" resetKey={activeRecordKey}>
-          <AiBenchmarkPanel comparisonId={job.id} result={viewedHistoricalResult ?? job.result ?? result} historical={viewedHistoricalVersionNumber !== undefined} />
+          <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+            <AiBenchmarkPanel comparisonId={job.id} result={viewedHistoricalResult ?? job.result ?? result} historical={viewedHistoricalVersionNumber !== undefined} />
+          </React.Suspense>
         </SafePanel>
         <SafePanel panelName="Related comparisons" resetKey={activeRecordKey}>
           <RelatedComparisonsPanel comparisonId={job.id} result={viewedHistoricalResult ?? job.result ?? result} />
@@ -1212,17 +1246,19 @@ const ComparisonDetailPage = () => {
         />
       )}
 
-      {id && (
-        <VersionHistoryUI
-          comparisonId={id}
-          isOpen={isVersionsOpen}
-          onClose={() => setIsVersionsOpen(false)}
-          onSelectResult={(res, verNum) => {
-            setViewedHistoricalResult(res);
-            setViewedHistoricalVersionNumber(verNum);
-          }}
-          activeVersionNumber={viewedHistoricalVersionNumber}
-        />
+      {id && isVersionsOpen && (
+        <React.Suspense fallback={null}>
+          <VersionHistoryUI
+            comparisonId={id}
+            isOpen={isVersionsOpen}
+            onClose={() => setIsVersionsOpen(false)}
+            onSelectResult={(res, verNum) => {
+              setViewedHistoricalResult(res);
+              setViewedHistoricalVersionNumber(verNum);
+            }}
+            activeVersionNumber={viewedHistoricalVersionNumber}
+          />
+        </React.Suspense>
       )}
 
       {result && job?.status === "completed" && !isDecisionBarDismissed && (

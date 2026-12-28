@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { RESEARCH_STARTED_EVENT } from "@/lib/background-research";
-import { CROSS_DEVICE_SYNC_EVENT, CROSS_DEVICE_SYNC_RESET_EVENT } from "@/hooks/useCrossDeviceSync";
+import { CROSS_DEVICE_SYNC_EVENT, CROSS_DEVICE_SYNC_RESET_EVENT, type ClientSyncEvent } from "@/hooks/useCrossDeviceSync";
 
 export type ResearchItem = {
   id: string;
@@ -74,15 +74,27 @@ export async function refreshResearchFeed(): Promise<void> {
 }
 
 const refresh = () => void refreshResearchFeed();
+const onSyncEvent = (event: Event) => {
+  const events = (event as CustomEvent<ClientSyncEvent[] | undefined>).detail;
+  if (!Array.isArray(events) || events.length === 0) {
+    refresh();
+    return;
+  }
+  const relevant = events.some(
+    (item) => item.type.startsWith("comparison.") && item.type !== "comparison.progress",
+  );
+  if (relevant) refresh();
+};
 const onVisibility = () => {
   if (!document.hidden) refresh();
 };
-const EVENTS = [RESEARCH_STARTED_EVENT, CROSS_DEVICE_SYNC_EVENT, CROSS_DEVICE_SYNC_RESET_EVENT];
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
-    EVENTS.forEach((name) => window.addEventListener(name, refresh));
+    window.addEventListener(RESEARCH_STARTED_EVENT, refresh);
+    window.addEventListener(CROSS_DEVICE_SYNC_EVENT, onSyncEvent);
+    window.addEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, refresh);
     document.addEventListener("visibilitychange", onVisibility);
     refresh();
   }
@@ -90,7 +102,9 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
     if (listeners.size > 0) return;
     window.clearTimeout(timer);
-    EVENTS.forEach((name) => window.removeEventListener(name, refresh));
+    window.removeEventListener(RESEARCH_STARTED_EVENT, refresh);
+    window.removeEventListener(CROSS_DEVICE_SYNC_EVENT, onSyncEvent);
+    window.removeEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, refresh);
     document.removeEventListener("visibilitychange", onVisibility);
     generation += 1;
     items = null;

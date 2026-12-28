@@ -321,7 +321,7 @@ const AppShell = () => {
           <SidebarResearch />
         </ExpandableSidebar>
 
-        <main className="shell-main flex min-w-0 w-full flex-1 flex-col rounded-2xl border border-white/[0.09] bg-[#0b0a09]/80 p-4 sm:p-8 md:p-10 lg:pb-10 shadow-[0_30px_100px_rgba(0,0,0,.35)] backdrop-blur-xl">
+        <main className="shell-main flex min-w-0 w-full flex-1 flex-col rounded-2xl border border-white/[0.09] bg-[#0b0a09]/92 p-4 sm:p-8 md:p-10 lg:pb-10 shadow-[0_30px_100px_rgba(0,0,0,.35)]">
           {workspaceError && (
             <div className="mb-6 rounded-sm border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-100">
               {workspaceError}

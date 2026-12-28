@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CircleHelp, Info, Loader2, Scale, TriangleAlert } from "@/components/icons";
+import { useOptionalBilling } from "@/contexts/BillingContext";
 import { apiFetch, describeApiFailure } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
 import { toast } from "sonner";
@@ -99,22 +100,31 @@ export function EvidenceGapPanel({
   comparisonId: string;
 }) {
   const t = useT();
+  const billing = useOptionalBilling();
   const gaps = useMemo(() => deriveEvidenceGaps(result), [result]);
   const quotaQuery = useQuery({
     queryKey: ["usage-followup"],
+    enabled: !billing,
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl("/api/usage"));
       if (!res.ok) return null;
       const data = (await res.json()) as {
         usage?: { followUp?: { remaining?: number; limit?: number } };
+        monthly?: { followUp?: { remaining?: number; limit?: number } };
+        canonicalPlan?: string;
       };
-      const followUp = data.usage?.followUp;
+      const followUp =
+        data.canonicalPlan === "flow" && data.monthly?.followUp
+          ? data.monthly.followUp
+          : data.usage?.followUp;
       return typeof followUp?.remaining === "number" && typeof followUp?.limit === "number"
         ? { remaining: followUp.remaining, limit: followUp.limit }
         : null;
     },
   });
-  const quota = quotaQuery.data ?? null;
+  const quota = billing?.followUpQuota
+    ? { remaining: billing.followUpQuota.remaining, limit: billing.followUpQuota.limit }
+    : quotaQuery.data ?? null;
   const [answers, setAnswers] = useState<Record<string, FollowUpAnswer>>({});
   const [asking, setAsking] = useState<string | null>(null);
   
@@ -178,6 +188,8 @@ export function EvidenceGapPanel({
         ...current,
         [gap.question]: { text: data.answer, type: data.type, confidence: data.confidence },
       }));
+      if (billing) void billing.refreshUsage();
+      else void quotaQuery.refetch();
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       toast.error(t("dw.gaps.toast.failed"), { description: describeApiFailure(error) });

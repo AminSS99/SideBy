@@ -79,14 +79,6 @@ export const DecisionMatrixPanel = ({
     void queryClient.invalidateQueries({ queryKey: ["decision-matrices"] });
   }, [queryClient]);
 
-  const loadSavedMatrices = useCallback(async () => {
-    refreshMatrices();
-  }, [refreshMatrices]);
-
-  const loadDefaultProfiles = useCallback(async () => {
-    refreshMatrices();
-  }, [refreshMatrices]);
-
   // Initialize weights with 3 (default midpoint) for all subjects
   useEffect(() => {
     if (result.dimensions) {
@@ -97,13 +89,6 @@ export const DecisionMatrixPanel = ({
       setWeights(initial);
     }
   }, [result.dimensions]);
-
-  useEffect(() => {
-    if (session) {
-      void loadSavedMatrices();
-      void loadDefaultProfiles();
-    }
-  }, [loadDefaultProfiles, loadSavedMatrices, session]);
 
   // Calculate weighted scores in real-time
   const scores = useMemo(() => {
@@ -205,7 +190,7 @@ export const DecisionMatrixPanel = ({
       if (!res.ok) throw new Error(t("dm.err.saveTemplate"));
       toast.success(t("dm.toast.saved"));
       setMatrixName("");
-      void loadSavedMatrices();
+      refreshMatrices();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("dm.err.saveTemplateGeneric"));
     } finally {
@@ -227,7 +212,7 @@ export const DecisionMatrixPanel = ({
       if (!res.ok) throw new Error(t("dm.err.saveProfile"));
       toast.success(t("dm.toast.profileSaved"));
       setMatrixName("");
-      void loadDefaultProfiles();
+      refreshMatrices();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("dm.err.saveProfileGeneric"));
     } finally { setIsSaving(false); }

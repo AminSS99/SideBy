@@ -44,21 +44,28 @@ const InteractiveConstellation: React.FC = () => {
     const connectionDistance = isMobile ? 80 : 100;
     const mouseRadius = isMobile ? 90 : 120;
 
+    let width = 0;
+    let height = 0;
+    let inView = true;
+    const connectionDistSq = connectionDistance * connectionDistance;
+    const mouseRadiusSq = mouseRadius * mouseRadius;
+
     const resizeCanvas = () => {
       const rect = canvas.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = rect.width * ratio;
-      canvas.height = rect.height * ratio;
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
       ctx.scale(ratio, ratio);
     };
 
     const initParticles = () => {
       particles = [];
-      const rect = canvas.getBoundingClientRect();
       for (let i = 0; i < particleCount; i++) {
         particles.push({
-          x: Math.random() * rect.width,
-          y: Math.random() * rect.height,
+          x: Math.random() * width,
+          y: Math.random() * height,
           vx: (Math.random() - 0.5) * 0.4,
           vy: (Math.random() - 0.5) * 0.4,
           radius: Math.random() * 1.5 + 1,
@@ -88,9 +95,6 @@ const InteractiveConstellation: React.FC = () => {
       initParticles();
     };
 
-    window.addEventListener("resize", handleResize);
-
-    // Listen to parent container for mouse movements
     const parent = canvas.parentElement;
     if (parent) {
       parent.addEventListener("mousemove", handleMouseMove);
@@ -98,9 +102,8 @@ const InteractiveConstellation: React.FC = () => {
     }
 
     const draw = () => {
-      if (document.hidden) return;
-      const rect = canvas.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
+      if (document.hidden || !inView) return;
+      ctx.clearRect(0, 0, width, height);
 
       const mouse = mouseRef.current;
 
@@ -111,16 +114,17 @@ const InteractiveConstellation: React.FC = () => {
         p.y += p.vy;
 
         // Bounce
-        if (p.x < 0 || p.x > rect.width) p.vx *= -1;
-        if (p.y < 0 || p.y > rect.height) p.vy *= -1;
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
 
         // Mouse interaction (repulsion)
         if (mouse.active) {
           const dx = p.x - mouse.x;
           const dy = p.y - mouse.y;
-          const dist = Math.hypot(dx, dy);
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < mouseRadius) {
+          if (distSq < mouseRadiusSq) {
+            const dist = Math.sqrt(distSq);
             // Push particles away gently
             const force = (mouseRadius - dist) / mouseRadius;
             const angle = Math.atan2(dy, dx);
@@ -143,9 +147,10 @@ const InteractiveConstellation: React.FC = () => {
           const pj = particles[j];
           const dx = pi.x - pj.x;
           const dy = pi.y - pj.y;
-          const dist = Math.hypot(dx, dy);
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < connectionDistance) {
+          if (distSq < connectionDistSq) {
+            const dist = Math.sqrt(distSq);
             const alpha = (1 - dist / connectionDistance) * 0.12;
             ctx.beginPath();
             ctx.moveTo(pi.x, pi.y);
@@ -160,9 +165,10 @@ const InteractiveConstellation: React.FC = () => {
         if (mouse.active) {
           const dx = pi.x - mouse.x;
           const dy = pi.y - mouse.y;
-          const dist = Math.hypot(dx, dy);
+          const distSq = dx * dx + dy * dy;
 
-          if (dist < mouseRadius) {
+          if (distSq < mouseRadiusSq) {
+            const dist = Math.sqrt(distSq);
             const alpha = (1 - dist / mouseRadius) * 0.15;
             ctx.beginPath();
             ctx.moveTo(pi.x, pi.y);
@@ -177,15 +183,25 @@ const InteractiveConstellation: React.FC = () => {
       animationFrameId = requestAnimationFrame(draw);
     };
 
-    const onVisibility = () => {
+    const startIfVisible = () => {
       cancelAnimationFrame(animationFrameId);
-      if (!document.hidden) draw();
+      if (!document.hidden && inView) draw();
     };
-    document.addEventListener("visibilitychange", onVisibility);
+    const intersection =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            inView = entry.isIntersecting;
+            startIfVisible();
+          })
+        : null;
+    intersection?.observe(canvas);
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("visibilitychange", startIfVisible);
     draw();
 
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
+      intersection?.disconnect();
+      document.removeEventListener("visibilitychange", startIfVisible);
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
       if (parent) {

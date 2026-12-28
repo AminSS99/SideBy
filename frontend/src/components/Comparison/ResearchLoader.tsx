@@ -53,6 +53,29 @@ const NumberTicker = ({ value, reducedMotion }: { value: number; reducedMotion: 
   return reducedMotion ? <span>{value}</span> : <motion.span>{rounded}</motion.span>;
 };
 
+const ElapsedClock = ({ startedAt }: { startedAt: number | null }) => {
+  const t = useT();
+  const mountedAt = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") setNow(Date.now());
+    };
+    const timer = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  const elapsedSeconds = Math.max(0, Math.floor((now - (startedAt ?? mountedAt.current)) / 1000));
+  const elapsedLabel =
+    elapsedSeconds < 60
+      ? `${elapsedSeconds}s`
+      : `${Math.floor(elapsedSeconds / 60)}m ${String(elapsedSeconds % 60).padStart(2, "0")}s`;
+  return <>{t("rl.elapsed", { time: elapsedLabel })}</>;
+};
+
 export const ResearchLoader = ({
   query,
   progress,
@@ -89,18 +112,7 @@ export const ResearchLoader = ({
     const recorded = times.length > 0 ? Math.min(...times) : startedAt ? Date.parse(startedAt) : NaN;
     return Number.isFinite(recorded) ? recorded : null;
   }, [activity, startedAt]);
-  const mountedAt = useRef(Date.now());
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  const elapsedSeconds = Math.max(0, Math.floor((now - (runStartedAt ?? mountedAt.current)) / 1000));
   const [confirmingStop, setConfirmingStop] = useState(false);
-  const elapsedLabel =
-    elapsedSeconds < 60
-      ? `${elapsedSeconds}s`
-      : `${Math.floor(elapsedSeconds / 60)}m ${String(elapsedSeconds % 60).padStart(2, "0")}s`;
 
   // A failed pipeline step does not erase the evidence gathered so far; say so.
   const failedStep = activity.find((step) => step.status === "failed");
@@ -229,7 +241,7 @@ export const ResearchLoader = ({
               return null;
             })()}
             <p className="mt-3 text-xs leading-relaxed text-[#fdfbf7]/60">
-              {t("rl.elapsed", { time: elapsedLabel })}
+              <ElapsedClock startedAt={runStartedAt} />
               {currentStep ? ` · ${t("rl.now", { task: currentStep.task, step: currentStep.stepName })}` : ""}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[#fdfbf7]/60">

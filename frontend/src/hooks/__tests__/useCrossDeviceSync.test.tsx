@@ -113,7 +113,7 @@ describe("useCrossDeviceSync", () => {
 
     const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
     expect(invalidatedKeys).toContainEqual(["app-comparison", "cmp-1"]);
-    expect(invalidatedKeys).toContainEqual(["comparison-latest-change", "cmp-1"]);
+    expect(invalidatedKeys).toContainEqual(["comparison-versions", "cmp-1"]);
     expect(invalidatedKeys).toContainEqual(studioKeys.collections("cmp-1"));
     expect(invalidatedKeys).toContainEqual(["comparisons"]);
     expect(invalidatedKeys).toContainEqual(["studio", "library"]);

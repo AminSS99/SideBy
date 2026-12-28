@@ -5,6 +5,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,8 +75,12 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
     storeProjectId(projectId);
   }, []);
 
+  const activeWorkspaceId = activeWorkspace?.id ?? null;
+  const refreshAbortRef = useRef<AbortController | null>(null);
+
   const refresh = useCallback(async () => {
-    if (!session || !activeWorkspace) {
+    refreshAbortRef.current?.abort();
+    if (!session || !activeWorkspaceId) {
       setProjects([]);
       setActiveProjectIdState(null);
       storeProjectId(null);
@@ -84,14 +89,20 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
       return;
     }
 
+    const controller = new AbortController();
+    refreshAbortRef.current = controller;
+
     try {
       setIsLoading(true);
       setError(null);
 
       const res = await apiFetch(
-        buildApiUrl(`/api/projects?workspaceId=${encodeURIComponent(activeWorkspace.id)}`),
+        buildApiUrl(`/api/projects?workspaceId=${encodeURIComponent(activeWorkspaceId)}`),
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
       const data = (await res.json()) as { projects: ProjectRecord[] };
+      if (controller.signal.aborted) return;
       setProjects(data.projects);
 
       // Validate stored active project ID against fetched projects
@@ -108,14 +119,17 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
         storeProjectId(null);
       }
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
       setError(err instanceof Error ? err.message : "Failed to load projects.");
       setProjects([]);
       setActiveProjectIdState(null);
       storeProjectId(null);
     } finally {
-      setIsLoading(false);
+      if (refreshAbortRef.current === controller) {
+        setIsLoading(false);
+      }
     }
-  }, [activeWorkspace, session]);
+  }, [activeWorkspaceId, session]);
 
   const createProject = useCallback(async ({ name, description }: CreateProjectValues) => {
     if (!activeWorkspace) {
@@ -149,8 +163,10 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
     void refresh();
   }, [activeWorkspace?.id, authLoading, refresh, session]);
 
-  const activeProject =
-    projects.find((project) => project.id === activeProjectId) ?? null;
+  const activeProject = useMemo(
+    () => projects.find((project) => project.id === activeProjectId) ?? null,
+    [projects, activeProjectId],
+  );
 
   const value = useMemo<ProjectsContextValue>(
     () => ({

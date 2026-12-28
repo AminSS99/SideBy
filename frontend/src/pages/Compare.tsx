@@ -19,7 +19,6 @@ import {
   SourcesPanel,
   FollowUpPanel,
   EntityFactPanel,
-  RadarChartPanel,
   ConsensusPanel,
   FeatureMatrixPanel,
   TableOfContents,
@@ -31,8 +30,14 @@ import {
 import { formatDate, useI18n } from "@/i18n";
 import { serializeJsonLd } from "@/lib/jsonld";
 import { ContextualSuggestions } from "@/components/Studio/ContextualSuggestions";
-import { AiBenchmarkPanel } from "@/components/Studio/AiBenchmarkPanel";
 import { deriveContextualSuggestions } from "@/lib/contextualSuggestions";
+
+const RadarChartPanel = React.lazy(() =>
+  import("@/components/Comparison/RadarChartPanel").then((m) => ({ default: m.RadarChartPanel })),
+);
+const AiBenchmarkPanel = React.lazy(() =>
+  import("@/components/Studio/AiBenchmarkPanel").then((m) => ({ default: m.AiBenchmarkPanel })),
+);
 
 class ComparisonNotFoundError extends Error {}
 
@@ -376,14 +381,18 @@ const Compare = () => {
             <div className="compare-content-grid grid gap-10 lg:grid-cols-12 relative items-start">
               <div className="space-y-10 lg:col-span-8">
                 <ComparisonHeader result={result} onRefresh={handleRefresh} comparisonId={jobData.id} />
-                <AiBenchmarkPanel result={result} historical />
+                <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                  <AiBenchmarkPanel result={result} historical />
+                </React.Suspense>
                 <DecisionIntelligencePanel
                   result={result}
                   activity={[]}
                   comparisonId={jobData.id}
                 />
                 
-                <RadarChartPanel result={result} />
+                <React.Suspense fallback={<div className="min-h-[280px] rounded-2xl border border-white/10 bg-white/[0.02]" aria-hidden="true" />}>
+                  <RadarChartPanel result={result} />
+                </React.Suspense>
                 <ConsensusPanel result={result} />
                 <FeatureMatrixPanel result={result} />
                 <DecisionMatrixPanel result={result} comparisonId={jobData.id} />

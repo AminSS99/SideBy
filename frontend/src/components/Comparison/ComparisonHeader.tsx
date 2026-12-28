@@ -6,8 +6,9 @@ import { ParticleButton } from "@/components/kokonutui/particle-button";
 import { ShareButton } from "@/components/ShareModal";
 import { MobileHandoffModal } from "@/components/mobile/MobileHandoffModal";
 import { animateAccentReveal, DURATION, EASE, runGsapMotion } from "@/lib/motion";
-import { ExportModal } from "./ExportModal";
 import { ComparisonEntityCards } from "./EntityCard";
+
+const ExportModal = React.lazy(() => import("./ExportModal").then((m) => ({ default: m.ExportModal })));
 import { EntityMark } from "@/components/composer/EntityMark";
 import { OrizonteTrackerCta } from "./OrizonteTrackerCta";
 import type { ComparisonData } from "./types";
@@ -217,11 +218,15 @@ export const ComparisonHeader = ({
 
       <OrizonteTrackerCta result={result} />
 
-      <ExportModal 
-        isOpen={exportOpen} 
-        onClose={() => setExportOpen(false)} 
-        result={result} 
-      />
+      {exportOpen && (
+        <React.Suspense fallback={null}>
+          <ExportModal
+            isOpen={exportOpen}
+            onClose={() => setExportOpen(false)}
+            result={result}
+          />
+        </React.Suspense>
+      )}
 
       {allowMobileHandoff && comparisonId && (
         <MobileHandoffModal
