@@ -81,6 +81,27 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
+  // The popup is opened from code, so the dialog has no trigger to hand focus
+  // back to. Remember what had focus before it moves into the popup.
+  const openerRef = React.useRef<HTMLElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (!isOpen) return;
+    const active = document.activeElement;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }, [isOpen]);
+
+  const restoreFocus = (event: Event) => {
+    if (!openerRef.current?.isConnected) return;
+    event.preventDefault();
+    openerRef.current.focus({ preventScroll: true });
+  };
+
+  // The dialog library ignores Escape while it has not yet re-rendered as the
+  // top layer, which left the popup open. It marks the event when it does act.
+  const closeOnEscape = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape" && !event.defaultPrevented) onClose();
+  };
+
   // Match the fact's citation URL against actual comparison source inventory
   const resolvedSource = useMemo((): ComparisonSource | null => {
     if (!item) return null;
@@ -241,8 +262,12 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
 
   if (isMobile) {
     return (
-      <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DrawerContent className="border-white/10 bg-[#0d0b0a] text-white max-h-[85vh]">
+      <Drawer autoFocus open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DrawerContent
+          className="border-white/10 bg-[#0d0b0a] text-white max-h-[85dvh]"
+          onKeyDown={closeOnEscape}
+          onCloseAutoFocus={restoreFocus}
+        >
           <DrawerHeader className="border-b border-white/10 pb-3 text-left">
             <DrawerTitle className="font-serif text-lg text-[#fffaf1]">
               Evidence Attribution
@@ -251,7 +276,7 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
               Inspect original claims, sources, and support ratings.
             </DrawerDescription>
           </DrawerHeader>
-          <div className="overflow-y-auto">{content}</div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">{content}</div>
           <div className="p-4 border-t border-white/10">
             <Button
               variant="outline"
@@ -268,7 +293,11 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl border-white/10 bg-[#0d0b0a] text-white shadow-2xl">
+      <DialogContent
+        className="flex max-h-[calc(100dvh-2rem)] max-w-xl flex-col border-white/10 bg-[#0d0b0a] text-white shadow-2xl"
+        onKeyDown={closeOnEscape}
+        onCloseAutoFocus={restoreFocus}
+      >
         <DialogHeader className="border-b border-white/10 pb-4 text-left">
           <DialogTitle className="font-serif text-xl text-[#fffaf1]">
             Evidence Attribution
@@ -277,7 +306,8 @@ export const EvidenceFocusModal: React.FC<EvidenceFocusModalProps> = ({
             Inspect original claims, sources, and support ratings.
           </DialogDescription>
         </DialogHeader>
-        {content}
+        {/* Scrolls on short windows so the close button never leaves the screen. */}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">{content}</div>
       </DialogContent>
     </Dialog>
   );
