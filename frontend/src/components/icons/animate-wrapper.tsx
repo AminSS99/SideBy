@@ -157,6 +157,9 @@ export function wrapAnimateIcon(
           "sb-animate-icon inline-flex shrink-0 items-center justify-center leading-none",
           motionClass,
           className,
+          // A plain `inline` would replace inline-flex above; an inline span
+          // ignores width and height, so the SVG grows to fill its container.
+          /(^|\s)inline(\s|$)/.test(className ?? "") && "inline-flex align-middle",
         )}
       >
         <Component

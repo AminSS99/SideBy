@@ -7,6 +7,7 @@ import {
   Bot,
   ChartNoAxesCombined,
   Check,
+  Cookie,
   FileCheck2,
   GitCompare,
   GitCompareArrows,
@@ -52,5 +53,12 @@ describe("SideBy bespoke & Phosphor icon system", () => {
     const svg2 = c2.querySelector("svg");
     expect(svg2).not.toBeNull();
     u2();
+  });
+
+  it("keeps an inline animated icon at its own size instead of filling the container", () => {
+    const { container } = render(<Cookie className="inline h-3.5 w-3.5" />);
+    const host = container.querySelector(".sb-animate-icon");
+    expect(host?.classList.contains("inline-flex")).toBe(true);
+    expect(host?.classList.contains("inline")).toBe(false);
   });
 });
