@@ -25,6 +25,8 @@ export type QuotaSnapshot = {
   limit: number;
   remaining: number;
   window: "monthly" | "daily";
+  /** False when the server sent no figures and these are plan defaults. */
+  reported?: boolean;
 };
 
 export type BillingFeatures = {
@@ -178,6 +180,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         });
       } else {
         setFollowUpQuota({
+          reported: false,
           used: 0,
           limit: ent.followUpsPerMonth ?? ent.followUpsPerDay,
           remaining: ent.followUpsPerMonth ?? ent.followUpsPerDay,

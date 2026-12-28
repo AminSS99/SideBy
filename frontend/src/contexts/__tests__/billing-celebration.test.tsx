@@ -103,4 +103,13 @@ describe("usage requests", () => {
     expect(await screen.findByText("loaded flow")).toBeTruthy();
     expect(apiFetch).toHaveBeenCalledTimes(1);
   });
+
+  it("marks follow-up figures the server never sent, so no screen quotes them", async () => {
+    const Reported = () => {
+      const { usageLoaded, followUpQuota } = useBilling();
+      return <p>{usageLoaded ? `reported ${followUpQuota.reported !== false}` : "loading"}</p>;
+    };
+    at("/app", <Reported />);
+    expect(await screen.findByText("reported false")).toBeTruthy();
+  });
 });

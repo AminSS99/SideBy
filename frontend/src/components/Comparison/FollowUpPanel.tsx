@@ -74,7 +74,7 @@ export const FollowUpPanel = ({ comparisonId, result, desktopHost, isDesktop = t
         : null;
     },
   });
-  const quota = billing?.usageLoaded
+  const quota = billing?.usageLoaded && billing.followUpQuota.reported !== false
     ? { remaining: billing.followUpQuota.remaining, limit: billing.followUpQuota.limit }
     : quotaQuery.data ?? null;
 
