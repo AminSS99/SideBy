@@ -52,33 +52,73 @@ const escapeXml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 
-const lastModified = async (relativePath: string) => {
+const uniqueStaticSources = [...new Set(staticPages.map((page) => page.source))];
+
+let dirtyPathsPromise: Promise<Set<string>> | null = null;
+const loadDirtyPaths = async (): Promise<Set<string>> => {
+  if (process.env.SITEMAP_IGNORE_WORKTREE === "1") return new Set();
+  const dirty = new Set<string>();
   try {
-    if (process.env.SITEMAP_IGNORE_WORKTREE !== "1") {
-      const isDirty = execFileSync(
-        "git",
-        ["status", "--porcelain", "--", relativePath],
-        { cwd: projectRoot, encoding: "utf8" },
-      ).trim();
-      if (isDirty) {
-        return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+    const raw = execFileSync(
+      "git",
+      ["status", "--porcelain", "-z", "--", ...uniqueStaticSources],
+      { cwd: projectRoot, encoding: "utf8" },
+    );
+    const entries = raw.split("\0");
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!entry || entry.length < 4) continue;
+      const status = entry.slice(0, 2);
+      const filePath = entry.slice(3);
+      if (filePath) dirty.add(filePath);
+      if (status.includes("R") || status.includes("C")) {
+        const origPath = entries[i + 1];
+        if (origPath) dirty.add(origPath);
+        i += 1;
       }
     }
-
-    const value = execFileSync(
-      "git",
-      ["log", "-1", "--format=%cI", "--", relativePath],
-      { cwd: projectRoot, encoding: "utf8" },
-    ).trim();
-    if (value) return new Date(value).toISOString();
   } catch {
     // Git metadata may be unavailable in an exported deployment source.
   }
+  return dirty;
+};
 
-  return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+const lastModifiedCache = new Map<string, Promise<string>>();
+const lastModified = (relativePath: string): Promise<string> => {
+  const cached = lastModifiedCache.get(relativePath);
+  if (cached) return cached;
+  const pending = (async () => {
+    try {
+      if (!dirtyPathsPromise) dirtyPathsPromise = loadDirtyPaths();
+      const dirtyPaths = await dirtyPathsPromise;
+      const repoRel = path.posix.join("frontend", relativePath);
+      if (dirtyPaths.has(relativePath) || dirtyPaths.has(repoRel)) {
+        return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+      }
+
+      const value = execFileSync(
+        "git",
+        ["log", "-1", "--format=%cI", "--", relativePath],
+        { cwd: projectRoot, encoding: "utf8" },
+      ).trim();
+      if (value) return new Date(value).toISOString();
+    } catch {
+      // Git metadata may be unavailable in an exported deployment source.
+    }
+
+    return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+  })();
+  lastModifiedCache.set(relativePath, pending);
+  return pending;
 };
 
 const comparisonUrls = async () => {
+  const isHostedBuild = process.env.VERCEL === "1" || process.env.CI === "true";
+  if (process.env.SITEMAP_SKIP_DB === "1" && !isHostedBuild) {
+    console.warn("SITEMAP_SKIP_DB=1 set; generating the static-page sitemap only.");
+    return [] as { loc: string; lastmod: string }[];
+  }
+
   const hasDatabaseUrl = Boolean(
     process.env.DATABASE_URL_UNPOOLED ||
     process.env.DATABASE_URL ||
