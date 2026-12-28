@@ -114,6 +114,7 @@ const routes = {
   pushApnsLiveActivities: () => import("./_routes/push/apns/live-activities.js"),
   appleAppSiteAssociation: () => import("./_routes/apple-app-site-association.js"),
   assetlinks: () => import("./_routes/assetlinks.js"),
+  missingAsset: () => import("./_routes/missing-asset.js"),
   handoff: () => import("./_routes/handoff.js"),
   syncEvents: () => import("./_routes/sync/events.js"),
   discoveriesCurrent: () => import("./_routes/discoveries/current.js"),
@@ -353,6 +354,9 @@ async function routeRequest(
   }
   if (segment0 === "apple-app-site-association" && segment1 === undefined) {
     return invokeLazy(routes.appleAppSiteAssociation, request, response);
+  }
+  if (segment0 === "missing-asset" && segment1 === undefined) {
+    return invokeLazy(routes.missingAsset, request, response);
   }
   if (segment0 === "assetlinks" && segment1 === undefined) {
     return invokeLazy(routes.assetlinks, request, response);

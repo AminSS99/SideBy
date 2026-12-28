@@ -214,6 +214,10 @@
       "destination": "/api/assetlinks"
     },
     {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/[...path]"
     },
