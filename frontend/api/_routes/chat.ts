@@ -222,9 +222,9 @@ function runRateLimitedChat(
       const knowledgePromise =
         selectedDocumentIds.length > 0 && auth?.userId && body.workspaceId && sharedDb
           ? (latestUserMessage
-              ? sharedEmbeddingFailed
-                ? Promise.resolve([])
-                : searchKnowledgeChunks(sharedDb, {
+              // Without a shared vector the search embeds itself, so a provider
+              // failure is reported instead of looking like "nothing found".
+              ? searchKnowledgeChunks(sharedDb, {
                     userId: auth.userId,
                     workspaceId: body.workspaceId,
                     projectId: body.projectId || null,

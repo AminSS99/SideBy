@@ -2024,9 +2024,6 @@ async function loadReusableFacts(
   }
 
   const slugs = Array.from(new Set(entitiesToQuery.map(e => e.slug!)));
-  if (dimensionNames.size === 0) {
-    return cachedFacts;
-  }
   const dimList = Array.from(dimensionNames);
 
   const rankedRows = ctx.db
@@ -2036,13 +2033,17 @@ async function loadReusableFacts(
       value: entityKnowledge.value,
       sourceUrl: entityKnowledge.sourceUrl,
       confidence: entityKnowledge.confidence,
+      usageCount: entityKnowledge.usageCount,
+      lastVerifiedAt: entityKnowledge.lastVerifiedAt,
       rn: sql<number>`row_number() over (partition by ${entityKnowledge.entitySlug} order by ${entityKnowledge.usageCount} desc, ${entityKnowledge.lastVerifiedAt} desc nulls last)`.as("rn"),
     })
     .from(entityKnowledge)
     .where(
       and(
         inArray(entityKnowledge.entitySlug, slugs),
-        inArray(sql`lower(${entityKnowledge.dimension})`, dimList),
+        dimList.length > 0
+          ? inArray(sql`lower(coalesce(nullif(${entityKnowledge.dimension}, ''), 'General'))`, dimList)
+          : undefined,
       ),
     )
     .as("ranked_entity_knowledge");
@@ -2056,7 +2057,8 @@ async function loadReusableFacts(
       confidence: rankedRows.confidence,
     })
     .from(rankedRows)
-    .where(sql`${rankedRows.rn} <= 12`);
+    .where(sql`${rankedRows.rn} <= 12`)
+    .orderBy(sql`${rankedRows.usageCount} DESC`, sql`${rankedRows.lastVerifiedAt} DESC NULLS LAST`);
 
   // We enforce the 12 items limit per entity in memory
   const entityFactCounts = new Map<string, number>();
