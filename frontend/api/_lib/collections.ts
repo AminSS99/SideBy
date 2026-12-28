@@ -7,14 +7,20 @@
  * that is not itself publicly servable.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbClient } from "../../src/db/index.js";
-import { collectionItems, collections, comparisons } from "../../src/db/schema.js";
+import {
+  aiRuns,
+  collectionItems,
+  collections,
+  comparisonFacts,
+  comparisons,
+  comparisonSources,
+} from "../../src/db/schema.js";
 import { buildLeaderboard, pairOutcomeFromResult, type LeaderboardRow, type PairwiseMatch } from "../../src/lib/insights/index.js";
 import { projectPublicResult } from "../../src/lib/publicComparison.js";
-import { assessPublishEligibility } from "./public-eligibility.js";
-import { loadPublishEvidence } from "./sideby.js";
-import { canAccessComparisonAsMember } from "./db-auth.js";
+import { assessPublishEligibility, isRetrievableCitation } from "./public-eligibility.js";
+import { getAccessibleWorkspaceIds } from "./db-auth.js";
 
 export const MAX_COLLECTIONS_PER_USER = 50;
 export const MAX_ITEMS_PER_COLLECTION = 100;
@@ -71,6 +77,9 @@ async function loadItems(db: DbClient, collectionId: string) {
       slug: comparisons.slug,
       status: comparisons.status,
       visibility: comparisons.visibility,
+      clerkUserId: comparisons.clerkUserId,
+      workspaceId: comparisons.workspaceId,
+      inputScope: comparisons.inputScope,
       result: comparisons.result,
       updatedAt: comparisons.updatedAt,
     })
@@ -103,12 +112,15 @@ const leaderboardFrom = (rows: Array<{ id: string; result: ResultLike | null }>)
 
 /** Owner view: every item the owner can still access as a member. */
 export async function buildOwnerCollectionView(db: DbClient, userId: string, collectionId: string) {
-  const rows = await loadItems(db, collectionId);
-  const visible: typeof rows = [];
-  for (const row of rows) {
-    // Access can be lost (left a workspace); such items stay hidden, not deleted.
-    if (await canAccessComparisonAsMember(db, userId, row.comparisonId)) visible.push(row);
-  }
+  const [rows, accessibleWorkspaceIds] = await Promise.all([
+    loadItems(db, collectionId),
+    getAccessibleWorkspaceIds(db, userId),
+  ]);
+  const workspaceSet = new Set(accessibleWorkspaceIds);
+  // Access can be lost (left a workspace); such items stay hidden, not deleted.
+  const visible = rows.filter((row) =>
+    row.workspaceId ? workspaceSet.has(row.workspaceId) : row.clerkUserId === userId,
+  );
   const items = visible.map((row) => toItemView(row, asResult(row.result)));
   const leaderboard = leaderboardFrom(
     visible.filter((row) => row.status === "completed").map((row) => ({ id: row.comparisonId, result: asResult(row.result) })),
@@ -119,13 +131,69 @@ export async function buildOwnerCollectionView(db: DbClient, userId: string, col
 /** Public view: only items that pass the public comparison gate, projected through the public allowlist. */
 export async function buildPublicCollectionView(db: DbClient, collectionId: string) {
   const rows = await loadItems(db, collectionId);
-  const items: CollectionItemView[] = [];
-  const scored: Array<{ id: string; result: ResultLike | null }> = [];
+  const candidates: Array<{
+    row: (typeof rows)[number];
+    projected: NonNullable<ReturnType<typeof projectPublicResult>>;
+  }> = [];
   for (const row of rows) {
     if (row.visibility !== "public" || row.status !== "completed" || !row.result) continue;
+    if (row.inputScope !== "public") continue;
     const projected = projectPublicResult({ ...(row.result as Record<string, unknown>), slug: row.slug });
     if (!projected) continue;
-    const eligibility = assessPublishEligibility(row.result as Record<string, unknown>, await loadPublishEvidence(db, row.comparisonId));
+    candidates.push({ row, projected });
+  }
+  if (candidates.length === 0) return { items: [] as CollectionItemView[], leaderboard: [] as LeaderboardRow[] };
+
+  const candidateIds = candidates.map((item) => item.row.comparisonId);
+  const [runRows, factRows, sourceRows] = await Promise.all([
+    db
+      .select({ comparisonId: aiRuns.comparisonId })
+      .from(aiRuns)
+      .where(and(inArray(aiRuns.comparisonId, candidateIds), eq(aiRuns.status, "completed"))),
+    db
+      .select({ comparisonId: comparisonFacts.comparisonId, sourceUrl: comparisonFacts.sourceUrl })
+      .from(comparisonFacts)
+      .where(inArray(comparisonFacts.comparisonId, candidateIds)),
+    db
+      .select({
+        comparisonId: comparisonSources.comparisonId,
+        url: comparisonSources.url,
+        canonicalUrl: comparisonSources.canonicalUrl,
+      })
+      .from(comparisonSources)
+      .where(inArray(comparisonSources.comparisonId, candidateIds)),
+  ]);
+
+  const completedRunIds = new Set(runRows.map((run) => run.comparisonId));
+  const factCounts = new Map<string, { cited: number; uncited: number }>();
+  for (const fact of factRows) {
+    const entry = factCounts.get(fact.comparisonId) ?? { cited: 0, uncited: 0 };
+    if (isRetrievableCitation(fact.sourceUrl)) entry.cited += 1;
+    else entry.uncited += 1;
+    factCounts.set(fact.comparisonId, entry);
+  }
+  const sourceInventories = new Map<string, Set<string>>();
+  for (const source of sourceRows) {
+    let set = sourceInventories.get(source.comparisonId);
+    if (!set) {
+      set = new Set<string>();
+      sourceInventories.set(source.comparisonId, set);
+    }
+    if (typeof source.url === "string" && source.url) set.add(source.url);
+    if (typeof source.canonicalUrl === "string" && source.canonicalUrl) set.add(source.canonicalUrl);
+  }
+
+  const items: CollectionItemView[] = [];
+  const scored: Array<{ id: string; result: ResultLike | null }> = [];
+  for (const { row, projected } of candidates) {
+    const counts = factCounts.get(row.comparisonId) ?? { cited: 0, uncited: 0 };
+    const eligibility = assessPublishEligibility(row.result as Record<string, unknown>, {
+      inputScope: row.inputScope,
+      pipelineRunPresent: completedRunIds.has(row.comparisonId),
+      citedFactCount: counts.cited,
+      uncitedFactCount: counts.uncited,
+      sourceInventory: Array.from(sourceInventories.get(row.comparisonId) ?? []),
+    });
     if (!eligibility.eligible) continue;
     const result = asResult(projected);
     // Owner notes are private annotations and never leave the owner's view.
@@ -147,10 +215,9 @@ export async function collectionIdsContaining(db: DbClient, userId: string, comp
 export async function countItems(db: DbClient, collectionIds: string[]) {
   if (collectionIds.length === 0) return new Map<string, number>();
   const rows = await db
-    .select({ id: collectionItems.collectionId })
+    .select({ id: collectionItems.collectionId, total: sql<number>`count(*)::int` })
     .from(collectionItems)
-    .where(inArray(collectionItems.collectionId, collectionIds));
-  const counts = new Map<string, number>();
-  for (const row of rows) counts.set(row.id, (counts.get(row.id) ?? 0) + 1);
-  return counts;
+    .where(inArray(collectionItems.collectionId, collectionIds))
+    .groupBy(collectionItems.collectionId);
+  return new Map(rows.map((row) => [row.id, Number(row.total) || 0]));
 }

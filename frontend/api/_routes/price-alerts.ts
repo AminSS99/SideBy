@@ -150,7 +150,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (!row) throw httpError(404, "Alert not found.");
 
     if (request.method === "PATCH") {
-      await requireMemberComparison(db, auth.userId, row.comparisonId);
+      await requireMemberComparison(db, auth.userId, row.comparisonId, { includeResult: false });
       const body = UpdateSchema.parse(request.body ?? {});
       const condition = body.condition ?? row.condition;
       const targetAmount = body.targetAmount !== undefined ? body.targetAmount : row.targetAmount === null ? null : Number(row.targetAmount);

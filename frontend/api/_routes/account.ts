@@ -68,7 +68,7 @@ export default async function handler(
     const db = createDbClient();
 
     if (request.method === "GET") {
-      const [user, accessibleWorkspaces, comparisonRows, promptRows, keyRows, settingsRow, watchlistRows] =
+      const [user, accessibleWorkspaces, comparisonRows, promptRows, keyRows, settingsRow, watchlistRows, discoveryRows] =
         await Promise.all([
           db.select().from(users).where(eq(users.id, auth.userId)).limit(1),
           getAccessibleWorkspaces(db, auth.userId),
@@ -88,12 +88,11 @@ export default async function handler(
             .where(eq(apiKeys.userId, auth.userId)),
           db.select().from(userSettings).where(eq(userSettings.userId, auth.userId)).limit(1),
           db.select().from(watchlists).where(eq(watchlists.createdBy, auth.userId)),
+          // Added in migration 023; an account export must keep working before it is applied.
+          Promise.resolve(
+            db.select().from(discoveries).where(eq(discoveries.clerkUserId, auth.userId)),
+          ).catch(() => []),
         ]);
-
-      // Added in migration 023; an account export must keep working before it is applied.
-      const discoveryRows = await Promise.resolve(
-        db.select().from(discoveries).where(eq(discoveries.clerkUserId, auth.userId)),
-      ).catch(() => []);
 
       return sendJson(response, {
         exportedAt: new Date().toISOString(),

@@ -124,7 +124,14 @@ export default async function handler(
 
     // Try public first
     const publicRows = await db
-      .select()
+      .select({
+        id: comparisons.id,
+        slug: comparisons.slug,
+        query: comparisons.query,
+        result: comparisons.result,
+        createdAt: comparisons.createdAt,
+        updatedAt: comparisons.updatedAt,
+      })
       .from(comparisons)
       .where(
         and(
@@ -203,7 +210,19 @@ export default async function handler(
     }
 
     const privateRows = await db
-      .select()
+      .select({
+        id: comparisons.id,
+        slug: comparisons.slug,
+        query: comparisons.query,
+        result: comparisons.result,
+        workspaceId: comparisons.workspaceId,
+        status: comparisons.status,
+        progress: comparisons.progress,
+        activeStep: comparisons.activeStep,
+        errorMessage: comparisons.errorMessage,
+        createdAt: comparisons.createdAt,
+        updatedAt: comparisons.updatedAt,
+      })
       .from(comparisons)
       .where(
         and(

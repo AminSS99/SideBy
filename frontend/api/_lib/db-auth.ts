@@ -40,13 +40,35 @@ export async function getAccessibleWorkspaces(db: DbClient, userId: string) {
   return [...personal, ...team];
 }
 
+export async function getAccessibleWorkspaceIds(db: DbClient, userId: string): Promise<string[]> {
+  const [personal, memberOrgs] = await Promise.all([
+    db
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(and(eq(workspaces.ownerType, "user"), eq(workspaces.ownerId, userId))),
+    db
+      .select({ orgId: memberships.organizationId })
+      .from(memberships)
+      .where(eq(memberships.userId, userId)),
+  ]);
+  const orgIds = memberOrgs.map((m) => m.orgId);
+  const team =
+    orgIds.length > 0
+      ? await db
+          .select({ id: workspaces.id })
+          .from(workspaces)
+          .where(and(eq(workspaces.ownerType, "org"), inArray(workspaces.ownerId, orgIds)))
+      : [];
+  return [...personal.map((w) => w.id), ...team.map((w) => w.id)];
+}
+
 export async function canAccessWorkspace(
   db: DbClient,
   userId: string,
   workspaceId: string,
 ): Promise<boolean> {
   const ws = await db
-    .select()
+    .select({ ownerType: workspaces.ownerType, ownerId: workspaces.ownerId })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
@@ -63,7 +85,7 @@ export async function canAccessWorkspace(
   // Is member of org workspace
   if (workspace.ownerType === "org") {
     const mem = await db
-      .select()
+      .select({ id: memberships.id })
       .from(memberships)
       .where(
         and(
@@ -86,7 +108,7 @@ export async function canAdminWorkspace(
   authOrgRole?: string | null,
 ): Promise<boolean> {
   const ws = await db
-    .select()
+    .select({ ownerType: workspaces.ownerType, ownerId: workspaces.ownerId })
     .from(workspaces)
     .where(eq(workspaces.id, workspaceId))
     .limit(1);
@@ -135,7 +157,7 @@ export async function canAccessProject(
   requiredWorkspaceId?: string,
 ): Promise<boolean> {
   const proj = await db
-    .select()
+    .select({ workspaceId: projects.workspaceId })
     .from(projects)
     .where(eq(projects.id, projectId))
     .limit(1);
@@ -154,7 +176,11 @@ export async function canAccessComparison(
   comparisonId: string,
 ): Promise<boolean> {
   const comp = await db
-    .select()
+    .select({
+      visibility: comparisons.visibility,
+      workspaceId: comparisons.workspaceId,
+      clerkUserId: comparisons.clerkUserId,
+    })
     .from(comparisons)
     .where(eq(comparisons.id, comparisonId))
     .limit(1);
@@ -214,7 +240,10 @@ export async function canMutateComparison(
   comparisonId: string,
 ): Promise<boolean> {
   const comp = await db
-    .select()
+    .select({
+      workspaceId: comparisons.workspaceId,
+      clerkUserId: comparisons.clerkUserId,
+    })
     .from(comparisons)
     .where(eq(comparisons.id, comparisonId))
     .limit(1);
@@ -227,7 +256,7 @@ export async function canMutateComparison(
   // before honoring creator or admin permissions.
   if (c.workspaceId) {
     const ws = await db
-      .select()
+      .select({ ownerType: workspaces.ownerType, ownerId: workspaces.ownerId })
       .from(workspaces)
       .where(eq(workspaces.id, c.workspaceId))
       .limit(1);
@@ -241,7 +270,7 @@ export async function canMutateComparison(
 
     if (workspace.ownerType === "org") {
       const mem = await db
-        .select()
+        .select({ role: memberships.role })
         .from(memberships)
         .where(
           and(

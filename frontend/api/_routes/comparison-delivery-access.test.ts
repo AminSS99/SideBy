@@ -88,24 +88,25 @@ beforeEach(() => {
 
 describe("current comparison access for alerts and notification recipients", () => {
   it("pauses inaccessible alerts before loading current research or sending notifications", async () => {
+    mocks.select.mockReturnValueOnce(chain([{ id: comparisonId, clerkUserId: "other_user", workspaceId: null }]));
     expect(await evaluateAlerts(db(), [alert])).toEqual({ checked: 0, triggered: 0 });
-    expect(mocks.access).toHaveBeenCalledWith(expect.anything(), "user_member", comparisonId);
     expect(mocks.set).toHaveBeenCalledWith(expect.objectContaining({ status: "paused" }));
-    expect(mocks.select).not.toHaveBeenCalled();
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
   });
 
   it("still evaluates cited prices and delivers alerts for current members", async () => {
     mocks.access.mockResolvedValue(true);
-    mocks.select.mockReturnValue(chain([{
-      id: comparisonId,
-      result: {
-        entities: { a: { name: "A" }, b: { name: "B" } },
-        categories: [{ name: "Pricing", facts: [{ entity: "a", label: "Price", value: "$10 per month", sourceUrl: "https://vendor.example/pricing" }] }],
-        sources: [],
-      },
-    }]));
+    mocks.select
+      .mockReturnValueOnce(chain([{ id: comparisonId, clerkUserId: "user_member", workspaceId: null }]))
+      .mockReturnValueOnce(chain([{
+        id: comparisonId,
+        result: {
+          entities: { a: { name: "A" }, b: { name: "B" } },
+          categories: [{ name: "Pricing", facts: [{ entity: "a", label: "Price", value: "$10 per month", sourceUrl: "https://vendor.example/pricing" }] }],
+          sources: [],
+        },
+      }]));
     expect(await evaluateAlerts(db(), [alert])).toEqual({ checked: 1, triggered: 1 });
     expect(mocks.insert).toHaveBeenCalledTimes(1);
     expect(mocks.push).toHaveBeenCalledTimes(1);

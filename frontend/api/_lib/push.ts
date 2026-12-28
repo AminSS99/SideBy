@@ -4,7 +4,7 @@
  * clearly-typed notifications when a comparison completes or fails — never on
  * progress updates.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
 import { createDbClient, type DbClient } from "../../src/db/index.js";
@@ -215,9 +215,9 @@ async function pruneExcessSubscriptions(db: DbClient, clerkUserId: string): Prom
 
   // Keep the most recently seen devices; without the ordering this could
   // delete the subscription that was just registered.
-  const excessIds = rows.slice(MAX_SUBSCRIPTIONS_PER_USER);
-  for (const row of excessIds) {
-    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, row.id));
+  const excessIds = rows.slice(MAX_SUBSCRIPTIONS_PER_USER).map((row) => row.id);
+  if (excessIds.length > 0) {
+    await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, excessIds));
   }
 }
 
@@ -528,11 +528,9 @@ export async function notifyUserOfComparisonEvent(params: {
 
     // Prune dead browser endpoints so future sends stay fast (dead APNs tokens were pruned above).
     if (webSummary.expiredEndpoints.length > 0) {
-      for (const endpoint of webSummary.expiredEndpoints) {
-        await db
-          .delete(pushSubscriptions)
-          .where(eq(pushSubscriptions.endpoint, endpoint));
-      }
+      await db
+        .delete(pushSubscriptions)
+        .where(inArray(pushSubscriptions.endpoint, webSummary.expiredEndpoints));
       logger.info("Pruned expired push subscriptions", {
         count: webSummary.expiredEndpoints.length,
       });

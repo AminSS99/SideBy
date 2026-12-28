@@ -9,7 +9,7 @@
  */
 import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import type { DbClient } from "../../src/db/index.js";
-import { comparisons, comparisonVersions, priceAlerts } from "../../src/db/schema.js";
+import { comparisons, comparisonVersions, memberships, priceAlerts, workspaces } from "../../src/db/schema.js";
 import { extractPricing, formatMoney, type InsightResult, type PricePoint } from "../../src/lib/insights/index.js";
 import { createNotification } from "./notifications.js";
 import { logger } from "./log.js";
@@ -81,21 +81,73 @@ const describeTrigger = (row: AlertRow, evaluation: AlertEvaluation) => {
 /** Evaluate the given alerts against their comparisons' current records and persist the outcome. */
 export async function evaluateAlerts(db: DbClient, rows: AlertRow[]): Promise<{ checked: number; triggered: number }> {
   if (rows.length === 0) return { checked: 0, triggered: 0 };
+
+  const comparisonIds = [...new Set(rows.map((row) => row.comparisonId))];
+  const compRows = await db
+    .select({
+      id: comparisons.id,
+      clerkUserId: comparisons.clerkUserId,
+      workspaceId: comparisons.workspaceId,
+    })
+    .from(comparisons)
+    .where(inArray(comparisons.id, comparisonIds));
+  const compById = new Map(compRows.map((row) => [row.id, row]));
+
+  const workspaceIds = [...new Set(compRows.map((row) => row.workspaceId).filter((id): id is string => Boolean(id)))];
+  const wsRows = workspaceIds.length > 0
+    ? await db
+        .select({ id: workspaces.id, ownerType: workspaces.ownerType, ownerId: workspaces.ownerId })
+        .from(workspaces)
+        .where(inArray(workspaces.id, workspaceIds))
+    : [];
+  const wsById = new Map(wsRows.map((row) => [row.id, row]));
+
+  const orgIds = [...new Set(wsRows.filter((row) => row.ownerType === "org").map((row) => row.ownerId))];
+  const userIds = [...new Set(rows.map((row) => row.userId))];
+  const membershipRows = orgIds.length > 0 && userIds.length > 0
+    ? await db
+        .select({ userId: memberships.userId, orgId: memberships.organizationId })
+        .from(memberships)
+        .where(and(inArray(memberships.organizationId, orgIds), inArray(memberships.userId, userIds)))
+    : [];
+  const membershipSet = new Set(membershipRows.map((row) => `${row.userId}:${row.orgId}`));
+
+  const isMember = (userId: string, comparisonId: string): boolean => {
+    if (!userId) return false;
+    const comp = compById.get(comparisonId);
+    if (!comp) return false;
+    if (!comp.workspaceId) return comp.clerkUserId === userId;
+    const ws = wsById.get(comp.workspaceId);
+    if (!ws) return false;
+    if (ws.ownerType === "user") return ws.ownerId === userId;
+    if (ws.ownerType === "org") return membershipSet.has(`${userId}:${ws.ownerId}`);
+    return false;
+  };
+
   const accessible: AlertRow[] = [];
+  const revokedIds: string[] = [];
   for (const row of rows) {
-    if (await canAccessComparisonAsMember(db, row.userId, row.comparisonId)) {
-      accessible.push(row);
-    } else {
-      await db.update(priceAlerts).set({ status: "paused", updatedAt: new Date() }).where(eq(priceAlerts.id, row.id));
-    }
+    if (isMember(row.userId, row.comparisonId)) accessible.push(row);
+    else revokedIds.push(row.id);
+  }
+  if (revokedIds.length > 0) {
+    await db
+      .update(priceAlerts)
+      .set({ status: "paused", updatedAt: new Date() })
+      .where(inArray(priceAlerts.id, revokedIds));
   }
   if (accessible.length === 0) return { checked: 0, triggered: 0 };
-  const ids = [...new Set(accessible.map((row) => row.comparisonId))];
-  const results = await db.select({ id: comparisons.id, result: comparisons.result }).from(comparisons).where(inArray(comparisons.id, ids));
-  const byId = new Map(results.map((row) => [row.id, (row.result as InsightResult | null) ?? null]));
+
+  const accessibleCompIds = [...new Set(accessible.map((row) => row.comparisonId))];
+  const resultRows = await db
+    .select({ id: comparisons.id, result: comparisons.result })
+    .from(comparisons)
+    .where(inArray(comparisons.id, accessibleCompIds));
+  const resultById = new Map(resultRows.map((row) => [row.id, (row.result as InsightResult | null) ?? null]));
+
   let triggered = 0;
   for (const row of accessible) {
-    const entry = currentEntryPrice(byId.get(row.comparisonId) ?? null, row.entity);
+    const entry = currentEntryPrice(resultById.get(row.comparisonId) ?? null, row.entity);
     const evaluation = evaluateAlertRule(ruleFromRow(row), entry);
     const now = new Date();
     await db

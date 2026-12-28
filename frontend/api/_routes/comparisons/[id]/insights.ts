@@ -21,7 +21,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
   try {
     const auth = await requireAuth(request);
     const id = requireUuidParam(request, "id", "Comparison");
-    const job = await getComparisonJob(id, auth.userId);
+    const job = await getComparisonJob(id, auth.userId, null, { includeActivity: false });
     if (job.status !== "completed" || !job.result) throw httpError(409, "Insights are available once research has finished.", "NOT_READY");
 
     const db = createDbClient();

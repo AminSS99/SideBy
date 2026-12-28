@@ -232,9 +232,20 @@ export async function answerFollowUp(
     };
   }
 
-  // Step 1: Fetch all facts for this comparison
+  // Step 1: Fetch facts without downloading unused 1536-dim embedding vectors.
   const facts: RetrievedFact["fact"][] = await db
-    .select()
+    .select({
+      id: comparisonFacts.id,
+      sourceId: comparisonFacts.sourceId,
+      entity: comparisonFacts.entity,
+      category: comparisonFacts.category,
+      label: comparisonFacts.label,
+      value: comparisonFacts.value,
+      confidence: comparisonFacts.confidence,
+      sourceUrl: comparisonFacts.sourceUrl,
+      sourceTitle: comparisonFacts.sourceTitle,
+      metadata: comparisonFacts.metadata,
+    })
     .from(comparisonFacts)
     .where(eq(comparisonFacts.comparisonId, comparisonId));
 
