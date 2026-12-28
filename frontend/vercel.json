@@ -72,6 +72,15 @@
       ]
     },
     {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
       "source": "/favicon.ico",
       "headers": [
         {
@@ -203,6 +212,10 @@
     {
       "source": "/.well-known/assetlinks.json",
       "destination": "/api/assetlinks"
+    },
+    {
+      "source": "/assets/:path*",
+      "destination": "/api/missing-asset"
     },
     {
       "source": "/api/:path*",
