@@ -309,6 +309,10 @@ self.addEventListener("push", (event) => {
       };
       await self.registration.showNotification(payload.title, options);
 
+      // Open tabs catch up now instead of waiting for their next poll.
+      const openWindows = await self.clients.matchAll({ type: "window" }).catch(() => []);
+      for (const client of openWindows) client.postMessage({ type: "sideby:push-received" });
+
       // Home-screen badge (installed apps): number of notifications still waiting.
       try {
         const nav = self.navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void> };

@@ -202,4 +202,80 @@ describe("useCrossDeviceSync", () => {
 
     window.removeEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, onReset);
   });
+
+  const reply = (body: object) => ({ ok: true, json: async () => body });
+  const snapshot = (extra: object = {}) => ({ seq: 1, serverTime: "2026-12-28T00:00:00.000Z", events: [], inbox: 5, ...extra });
+  const mount = (userId?: string) => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    function Harness() {
+      useCrossDeviceSync(true, userId);
+      return null;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>,
+    );
+    return () => invalidate.mock.calls.filter((call) => call[0]?.queryKey === studioKeys.notifications).length;
+  };
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it("re-reads the inbox only when the server says it changed", async () => {
+    let inbox = 5;
+    apiFetchMock.mockImplementation(async () => reply(snapshot({ inbox })));
+    const inboxReads = mount();
+
+    await advance(3 * 60_000);
+    expect(inboxReads()).toBe(0);
+
+    inbox = 6;
+    await advance(60_000);
+    expect(inboxReads()).toBe(1);
+  });
+
+  it("keeps re-reading the inbox when the server sends no signal", async () => {
+    apiFetchMock.mockImplementation(async () => reply(snapshot({ inbox: undefined })));
+    const inboxReads = mount();
+
+    await advance(2 * 60_000);
+    expect(inboxReads()).toBe(1);
+  });
+
+  it("backs off in an untouched tab and catches up on the next touch", async () => {
+    apiFetchMock.mockImplementation(async () => reply(snapshot()));
+    mount();
+
+    await advance(30 * 60_000);
+    // Every minute would be 31 requests; backed off it is about one per four minutes.
+    expect(apiFetchMock.mock.calls.length).toBeLessThanOrEqual(14);
+
+    const before = apiFetchMock.mock.calls.length;
+    await act(async () => {
+      window.dispatchEvent(new Event("pointerdown"));
+    });
+    expect(apiFetchMock.mock.calls.length).toBe(before + 1);
+  });
+
+  it("uses another window's answer instead of asking again", async () => {
+    apiFetchMock.mockImplementation(async () => reply(snapshot()));
+    const inboxReads = mount("user_1");
+    await advance(1_000);
+    const before = apiFetchMock.mock.calls.length;
+
+    vi.useRealTimers();
+    const other = new BroadcastChannel("sideby:sync");
+    await act(async () => {
+      other.postMessage({ userId: "someone_else", since: 1, data: snapshot({ inbox: 8 }) });
+      other.postMessage({ userId: "user_1", since: 1, data: snapshot({ inbox: 9 }) });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    other.close();
+
+    expect(inboxReads()).toBe(1);
+    expect(apiFetchMock.mock.calls.length).toBe(before);
+  });
 });

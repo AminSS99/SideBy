@@ -283,6 +283,9 @@ export type PushSender = typeof webpush.sendNotification;
 
 const PUSH_ATTEMPTS = 2;
 const PUSH_RETRY_DELAY_MS = 750;
+/** A hung push service must not hold the research job open. */
+const PUSH_TIMEOUT_MS = 10_000;
+const NETWORK_ERROR_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN"]);
 
 /** Default delivery via web-push; maps 404/410 to "expired subscription". */
 export const deliverToSubscription = async (
@@ -303,6 +306,7 @@ export const deliverToSubscription = async (
       JSON.stringify(payload),
       {
         TTL: 60 * 60 * 24, // 24h — notifications older than a day are noise
+        timeout: PUSH_TIMEOUT_MS,
         // Results the user is waiting for should wake an idle phone.
         urgency: RESULT_TYPES.has(payload.type) ? "high" : "normal",
       },
@@ -322,8 +326,13 @@ export const deliverToSubscription = async (
         return { ok: false, expired: true, error: `subscription-${statusCode}` };
       }
 
-      // Throttling and push-service errors clear quickly: try once more.
-      const transient = statusCode === 429 || (statusCode !== undefined && statusCode >= 500);
+      // Throttling, push-service errors and dropped connections clear quickly:
+      // try once more. A duplicate replaces itself because the tag is the same.
+      const code = (error as { code?: unknown } | null)?.code;
+      const transient =
+        statusCode === 429 ||
+        (statusCode !== undefined && statusCode >= 500) ||
+        (typeof code === "string" && NETWORK_ERROR_CODES.has(code));
       if (transient && attempt < PUSH_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, PUSH_RETRY_DELAY_MS));
         continue;
