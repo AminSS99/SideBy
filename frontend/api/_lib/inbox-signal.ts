@@ -23,11 +23,14 @@ export async function bumpInboxSignal(userId: string): Promise<void> {
   }
 }
 
-/** 0 when nothing changed recently or the store cannot answer. */
-export async function readInboxSignal(userId: string): Promise<number> {
+/**
+ * 0 when nothing changed recently. Undefined when the store cannot answer, so
+ * the field is left out and clients return to their timed re-read.
+ */
+export async function readInboxSignal(userId: string): Promise<number | undefined> {
   try {
     return (await redisGet<number>(keyFor(userId))) ?? 0;
   } catch {
-    return 0;
+    return undefined;
   }
 }

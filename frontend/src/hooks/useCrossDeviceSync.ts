@@ -39,7 +39,9 @@ const MAX_IDLE_INTERVAL_MS = 4 * 60_000;
 /** Without the server's inbox signal the inbox is re-read this often. */
 const INBOX_FALLBACK_MS = 120_000;
 /** With it, people who are actively here still get a slow safety re-read. */
-const INBOX_RECONCILE_MS = 30 * 60_000;
+const INBOX_RECONCILE_MS = 10 * 60_000;
+/** A change this recent may have landed between the inbox read and the first poll. */
+const INBOX_RECENT_MS = 2 * 60_000;
 const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"] as const;
 const CHANNEL_NAME = "sideby:sync";
 
@@ -62,6 +64,8 @@ export function useCrossDeviceSync(enabled: boolean, userId = "") {
   const cursorRef = useRef<number>(0);
   const initializedRef = useRef(false);
   const inFlightRef = useRef(false);
+  // Raised on sign-out or account switch so late answers are ignored.
+  const generationRef = useRef(0);
   const inboxRef = useRef(0);
   const inboxReadAtRef = useRef(Date.now());
 
@@ -82,7 +86,9 @@ export function useCrossDeviceSync(enabled: boolean, userId = "") {
       const hasEvents = Array.isArray(data.events) && data.events.length > 0;
 
       if (typeof data.inbox === "number") {
-        const changed = wasInitialized && data.inbox !== inboxRef.current;
+        const changed = wasInitialized
+          ? data.inbox !== inboxRef.current
+          : Date.now() - data.inbox < INBOX_RECENT_MS;
         inboxRef.current = data.inbox;
         if (changed || serverReset || Date.now() - inboxReadAtRef.current >= INBOX_RECONCILE_MS) {
           refreshInbox();
@@ -167,18 +173,20 @@ export function useCrossDeviceSync(enabled: boolean, userId = "") {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return null;
 
     inFlightRef.current = true;
+    const generation = generationRef.current;
     try {
       const since = cursorRef.current;
       const response = await apiFetch(buildApiUrl(`/api/sync/events?since=${since}`));
       if (!response.ok) return null;
       const data = (await response.json()) as SyncEventsResponse;
+      if (generation !== generationRef.current) return null;
       applySnapshot(data);
       return { userId, since, data } satisfies SharedSync;
     } catch {
       // Transient network errors never break the UI; next interval catches up.
       return null;
     } finally {
-      inFlightRef.current = false;
+      if (generation === generationRef.current) inFlightRef.current = false;
     }
   }, [applySnapshot, enabled, userId]);
 
@@ -236,6 +244,8 @@ export function useCrossDeviceSync(enabled: boolean, userId = "") {
         if (shared.userId !== userId || document.visibilityState === "hidden") return;
         // Usable only when it covers everything after this tab's own cursor.
         if (!initializedRef.current || shared.since > cursorRef.current) return;
+        // An answer older than ours is late, not a server reset.
+        if (!shared.data.reset && shared.data.seq < cursorRef.current) return;
         const events = shared.data.events.filter((item) => item.seq > cursorRef.current);
         applySnapshot({ ...shared.data, events });
         schedule();
@@ -264,6 +274,8 @@ export function useCrossDeviceSync(enabled: boolean, userId = "") {
       }
       serviceWorker?.removeEventListener("message", onPush);
       // A different account must not inherit this one's position.
+      generationRef.current += 1;
+      inFlightRef.current = false;
       cursorRef.current = 0;
       initializedRef.current = false;
       inboxRef.current = 0;

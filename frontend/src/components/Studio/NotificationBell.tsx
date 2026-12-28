@@ -21,6 +21,8 @@ export function NotificationBell() {
     // useCrossDeviceSync invalidates this query when the inbox changes.
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: true,
+    // A visit elsewhere may have missed a change the sync poll no longer reports.
+    refetchOnMount: "always",
     refetchOnReconnect: "always",
     retry: false,
     queryFn: ({ signal }) => apiJson<Inbox>("/api/notifications?limit=20", { signal }),

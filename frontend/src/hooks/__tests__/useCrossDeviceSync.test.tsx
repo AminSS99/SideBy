@@ -278,4 +278,26 @@ describe("useCrossDeviceSync", () => {
     expect(inboxReads()).toBe(1);
     expect(apiFetchMock.mock.calls.length).toBe(before);
   });
+
+  it("catches a change that landed just before the first poll, and ignores a late shared answer", async () => {
+    apiFetchMock.mockImplementation(async () => reply(snapshot({ seq: 12, inbox: Date.now() - 1_000 })));
+    const inboxReads = mount("user_1");
+    await advance(1_000);
+    expect(inboxReads()).toBe(1);
+
+    const resets: unknown[] = [];
+    const onReset = () => resets.push(true);
+    window.addEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, onReset);
+    vi.useRealTimers();
+    const other = new BroadcastChannel("sideby:sync");
+    await act(async () => {
+      other.postMessage({ userId: "user_1", since: 10, data: snapshot({ seq: 11, inbox: 1 }) });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    other.close();
+    window.removeEventListener(CROSS_DEVICE_SYNC_RESET_EVENT, onReset);
+
+    expect(resets).toEqual([]);
+    expect(inboxReads()).toBe(1);
+  });
 });
