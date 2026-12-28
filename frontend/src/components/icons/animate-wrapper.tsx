@@ -1,6 +1,7 @@
 import {
   useEffect,
   useRef,
+  useState,
   type ComponentType,
   type ForwardRefExoticComponent,
   type HTMLAttributes,
@@ -58,8 +59,9 @@ function parseTailwindSize(className?: string): number | undefined {
 let reducedMotionQuery: MediaQueryList | null = null;
 let reducedMotionCached = false;
 let reducedMotionListening = false;
+const reducedMotionSubscribers = new Set<(reduced: boolean) => void>();
 
-function prefersReducedMotionNow(): boolean {
+function ensureReducedMotionQuery(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
@@ -70,10 +72,25 @@ function prefersReducedMotionNow(): boolean {
       reducedMotionListening = true;
       reducedMotionQuery.addEventListener("change", (event) => {
         reducedMotionCached = event.matches;
+        for (const subscriber of reducedMotionSubscribers) {
+          subscriber(reducedMotionCached);
+        }
       });
     }
   }
   return reducedMotionCached;
+}
+
+function usePrefersReducedMotionShared(): boolean {
+  const [reduced, setReduced] = useState<boolean>(() => ensureReducedMotionQuery());
+  useEffect(() => {
+    setReduced(ensureReducedMotionQuery());
+    reducedMotionSubscribers.add(setReduced);
+    return () => {
+      reducedMotionSubscribers.delete(setReduced);
+    };
+  }, []);
+  return reduced;
 }
 
 function toNumericSize(size?: number | string, className?: string): number {
@@ -177,20 +194,27 @@ export function wrapAnimateIcon(
   }: SideByIconProps): ReactElement {
     const iconRef = useRef<AnimateIconHandle | null>(null);
     const hostRef = useRef<HTMLSpanElement | null>(null);
-    const reduced = prefersReducedMotionNow();
+    const registeredOnTriggerRef = useRef(false);
+    const reduced = usePrefersReducedMotionShared();
     const numericSize = toNumericSize(size, className) || opts?.defaultSize || 18;
 
     useEffect(() => {
+      registeredOnTriggerRef.current = false;
       if (reduced) return;
       const host = hostRef.current;
       if (!host) return;
       const trigger = host.closest(TRIGGER_SELECTOR);
       if (!trigger) return;
+      registeredOnTriggerRef.current = true;
       const handle: AnimateIconHandle = {
         startAnimation: () => iconRef.current?.startAnimation(),
         stopAnimation: () => iconRef.current?.stopAnimation(),
       };
-      return registerTriggerIcon(trigger, handle);
+      const unregister = registerTriggerIcon(trigger, handle);
+      return () => {
+        registeredOnTriggerRef.current = false;
+        unregister();
+      };
     }, [reduced]);
 
     const ariaHidden = rest["aria-hidden"] ?? true;
@@ -211,11 +235,11 @@ export function wrapAnimateIcon(
         aria-hidden={ariaLabel ? undefined : ariaHidden}
         onMouseEnter={(event) => {
           onMouseEnter?.(event as unknown as React.MouseEvent<SVGSVGElement>);
-          if (!reduced) iconRef.current?.startAnimation();
+          if (!reduced && !registeredOnTriggerRef.current) iconRef.current?.startAnimation();
         }}
         onMouseLeave={(event) => {
           onMouseLeave?.(event as unknown as React.MouseEvent<SVGSVGElement>);
-          if (!reduced) iconRef.current?.stopAnimation();
+          if (!reduced && !registeredOnTriggerRef.current) iconRef.current?.stopAnimation();
         }}
         style={color ? { color, ...style } : style}
         className={cn(

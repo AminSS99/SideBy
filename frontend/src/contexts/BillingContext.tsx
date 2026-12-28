@@ -91,6 +91,7 @@ interface BillingContextValue {
   canonicalPlan: CanonicalPlan;
   isPaid: boolean;
   hasLoaded: boolean;
+  usageLoaded: boolean;
   features: BillingFeatures;
   comparisonQuota: QuotaSnapshot;
   followUpQuota: QuotaSnapshot;
@@ -126,6 +127,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { lang } = useI18n();
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [usageLoaded, setUsageLoaded] = useState(false);
   const [canonicalPlan, setCanonicalPlan] = useState<CanonicalPlan>("flow");
   const [comparisonQuota, setComparisonQuota] = useState<QuotaSnapshot>({
     used: 0,
@@ -161,6 +163,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       setComparisonQuota({ used: 0, limit: 1, remaining: 1, window: "monthly" });
       setFollowUpQuota({ used: 0, limit: 1, remaining: 1, window: "monthly" });
       setHasLoaded(false);
+      setUsageLoaded(false);
       setCelebratedPlan(null);
       return;
     }
@@ -231,8 +234,10 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       }
 
       setHasLoaded(true);
+      setUsageLoaded(true);
     } catch {
-      // Keep safe Flow defaults when offline or unconfigured.
+      // Keep safe Flow defaults when offline or unconfigured, but do not mark
+      // server usage as loaded so quota displays stay honest (null/unknown).
       setHasLoaded(Boolean(session?.userId));
     }
   }, [session?.userId]);
@@ -320,6 +325,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       canonicalPlan,
       isPaid: isPaidPlan(canonicalPlan),
       hasLoaded,
+      usageLoaded,
       features,
       comparisonQuota,
       followUpQuota,
@@ -336,6 +342,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       features,
       followUpQuota,
       hasLoaded,
+      usageLoaded,
       openPlanChooser,
       openUpgradeDrawer,
       closeUpgradeDrawer,

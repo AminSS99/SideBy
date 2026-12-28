@@ -77,7 +77,9 @@ function redactKeyDetails(text: string): string {
       text.charCodeAt(colsEnd + 1) !== 61 || // '='
       text.charCodeAt(colsEnd + 2) !== 40 // '('
     ) {
-      searchFrom = colsEnd > colsStart ? colsEnd : start + KEY_DETAIL_MARKER.length;
+      // Advance past only the marker so a nested/later `Key (col)=(val)` inside
+      // an unterminated or overlong `Key (` span is never skipped.
+      searchFrom = start + KEY_DETAIL_MARKER.length;
       continue;
     }
     matched = true;

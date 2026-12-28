@@ -66,7 +66,7 @@ export async function searchComparisonLibrary(
   auth: LibraryAuth,
   query: string,
   limit: number,
-  options?: { queryEmbedding?: number[] | null; accessFilter?: SQL },
+  options?: { queryEmbedding?: number[] | null; skipSemantic?: boolean; accessFilter?: SQL },
 ): Promise<LibraryHit[]> {
   const accessFilter = options?.accessFilter ?? (await libraryAccessFilter(db, auth));
 
@@ -84,7 +84,7 @@ export async function searchComparisonLibrary(
   `);
 
   const semanticPromise =
-    query.trim().length >= 3
+    !options?.skipSemantic && query.trim().length >= 3
       ? (async (): Promise<Row[]> => {
           try {
             const vector =

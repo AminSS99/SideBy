@@ -122,7 +122,7 @@ export function EvidenceGapPanel({
         : null;
     },
   });
-  const quota = billing?.followUpQuota
+  const quota = billing?.usageLoaded
     ? { remaining: billing.followUpQuota.remaining, limit: billing.followUpQuota.limit }
     : quotaQuery.data ?? null;
   const [answers, setAnswers] = useState<Record<string, FollowUpAnswer>>({});

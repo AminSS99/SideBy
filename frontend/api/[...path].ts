@@ -26,7 +26,13 @@ const handlerCache = new Map<RouteLoader, Promise<ApiHandler>>();
 function invokeLazy(loader: RouteLoader, request: VercelRequest, response: VercelResponse) {
   let pending = handlerCache.get(loader);
   if (!pending) {
-    pending = loader().then((mod) => mod.default);
+    pending = loader()
+      .then((mod) => mod.default)
+      .catch((error) => {
+        // Evict failed imports so transient errors do not poison a warm instance.
+        handlerCache.delete(loader);
+        throw error;
+      });
     handlerCache.set(loader, pending);
   }
   return pending.then((routeHandler) => routeHandler(request, response));

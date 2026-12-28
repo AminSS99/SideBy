@@ -31,6 +31,7 @@ import { formatDate, useI18n } from "@/i18n";
 import { serializeJsonLd } from "@/lib/jsonld";
 import { ContextualSuggestions } from "@/components/Studio/ContextualSuggestions";
 import { deriveContextualSuggestions } from "@/lib/contextualSuggestions";
+import { SafePanel } from "@/components/SafePanel";
 
 const RadarChartPanel = React.lazy(() =>
   import("@/components/Comparison/RadarChartPanel").then((m) => ({ default: m.RadarChartPanel })),
@@ -381,18 +382,22 @@ const Compare = () => {
             <div className="compare-content-grid grid gap-10 lg:grid-cols-12 relative items-start">
               <div className="space-y-10 lg:col-span-8">
                 <ComparisonHeader result={result} onRefresh={handleRefresh} comparisonId={jobData.id} />
-                <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
-                  <AiBenchmarkPanel result={result} historical />
-                </React.Suspense>
+                <SafePanel panelName="AI Benchmarks" resetKey={jobData.id}>
+                  <React.Suspense fallback={<div className="min-h-[120px]" aria-hidden="true" />}>
+                    <AiBenchmarkPanel result={result} historical />
+                  </React.Suspense>
+                </SafePanel>
                 <DecisionIntelligencePanel
                   result={result}
                   activity={[]}
                   comparisonId={jobData.id}
                 />
                 
-                <React.Suspense fallback={<div className="min-h-[280px] rounded-2xl border border-white/10 bg-white/[0.02]" aria-hidden="true" />}>
-                  <RadarChartPanel result={result} />
-                </React.Suspense>
+                <SafePanel panelName="Radar Chart" resetKey={jobData.id}>
+                  <React.Suspense fallback={<div className="min-h-[280px] rounded-2xl border border-white/10 bg-white/[0.02]" aria-hidden="true" />}>
+                    <RadarChartPanel result={result} />
+                  </React.Suspense>
+                </SafePanel>
                 <ConsensusPanel result={result} />
                 <FeatureMatrixPanel result={result} />
                 <DecisionMatrixPanel result={result} comparisonId={jobData.id} />

@@ -34,8 +34,13 @@ export const EntityCard = ({ entity, side, otherName, stats }: EntityCardProps) 
     const bgTo = gsap.quickTo(card, "background", { ease: "power3", duration: 0.5 }) as unknown as (val: string) => void;
 
     let cachedRect: DOMRect | null = null;
+    const invalidateRect = () => {
+      cachedRect = null;
+    };
     const handleMouseEnter = () => {
       cachedRect = card.getBoundingClientRect();
+      window.addEventListener("scroll", invalidateRect, { passive: true });
+      window.addEventListener("resize", invalidateRect, { passive: true });
     };
     const handleMouseMove = (e: MouseEvent) => {
       const rect = cachedRect ?? (cachedRect = card.getBoundingClientRect());
@@ -54,6 +59,8 @@ export const EntityCard = ({ entity, side, otherName, stats }: EntityCardProps) 
 
     const handleMouseLeave = () => {
       cachedRect = null;
+      window.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
       xTo(0);
       yTo(0);
       bgTo("#0c0b0a");
@@ -65,6 +72,8 @@ export const EntityCard = ({ entity, side, otherName, stats }: EntityCardProps) 
     card.addEventListener("mouseleave", handleMouseLeave);
 
     return () => {
+      window.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
       card.removeEventListener("mouseenter", handleMouseEnter);
       card.removeEventListener("mousemove", handleMouseMove);
       card.removeEventListener("mouseleave", handleMouseLeave);

@@ -150,7 +150,7 @@ export async function redisMget<T>(keys: string[]): Promise<Array<T | null>> {
     return keys.map((key) => byKey.get(key) ?? null);
   }
   const values = await redis.mget<Array<T | null>>(...keys);
-  return keys.map((_, index) => values[index] ?? null);
+  return keys.map((_, index) => values?.[index] ?? null);
 }
 
 export async function redisSet<T>(

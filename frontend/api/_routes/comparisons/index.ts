@@ -76,7 +76,7 @@ export default async function handler(
             entityBName: sql<string | null>`${comparisons.result} #>> '{entities,b,name}'`,
             taxonomyCategory: sql<string | null>`${comparisons.result} #>> '{taxonomy,category}'`,
             bestOverall: sql<string | null>`${comparisons.result} #>> '{verdict,bestOverall}'`,
-            sourceCount: sql<number>`CASE WHEN jsonb_typeof(${comparisons.result}->'sourceCount') = 'number' THEN (${comparisons.result}->>'sourceCount')::int ELSE 0 END`,
+            sourceCountRaw: sql<string | null>`CASE WHEN jsonb_typeof(${comparisons.result}->'sourceCount') = 'number' THEN ${comparisons.result}->>'sourceCount' ELSE NULL END`,
             updatedAt: comparisons.updatedAt,
           })
           .from(comparisons)
@@ -102,7 +102,11 @@ export default async function handler(
               entityB: row.entityBName ?? analyzed.entityB ?? "",
               category: row.taxonomyCategory ?? analyzed.category,
               bestOverall: row.bestOverall ?? null,
-              sourceCount: typeof row.sourceCount === "number" ? row.sourceCount : 0,
+              sourceCount: (() => {
+                if (row.sourceCountRaw === null) return 0;
+                const parsed = Number(row.sourceCountRaw);
+                return Number.isFinite(parsed) ? parsed : 0;
+              })(),
               updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : undefined,
             };
           });

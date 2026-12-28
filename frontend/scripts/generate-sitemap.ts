@@ -113,7 +113,7 @@ const lastModified = (relativePath: string): Promise<string> => {
 };
 
 const comparisonUrls = async () => {
-  const isHostedBuild = process.env.VERCEL === "1" || process.env.CI === "true";
+  const isHostedBuild = process.env.VERCEL === "1" || process.env.CI === "true" || process.env.CI === "1";
   if (process.env.SITEMAP_SKIP_DB === "1" && !isHostedBuild) {
     console.warn("SITEMAP_SKIP_DB=1 set; generating the static-page sitemap only.");
     return [] as { loc: string; lastmod: string }[];

@@ -107,8 +107,12 @@ const ChatPage = () => {
   };
 
   useEffect(() => {
-    scrollToBottom(isLoading);
-  }, [messages, isLoading]);
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    scrollToBottom(isLoading || isStreaming || reduceMotion);
+  }, [messages, isLoading, isStreaming]);
 
   const activeWorkspaceId = activeWorkspace?.id ?? null;
   const activeProjectId = activeProject?.id ?? null;

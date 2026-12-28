@@ -6,6 +6,7 @@ import { logger } from "../_lib/log.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createDbClient } from "../../src/db/index.js";
 import {
+  assertKnowledgeScopeAccess,
   formatKnowledgeContext,
   KnowledgeApiError,
   searchKnowledgeChunks,
@@ -176,7 +177,8 @@ function runRateLimitedChat(
         : [];
       const latestUserMessage = [...body.messages]
         .reverse()
-        .find((message) => message.role === "user")?.content;
+        .find((message) => message.role === "user")
+        ?.content.trim();
       let retrievedContext = "";
       let retrievalCount = 0;
       let selectedKnowledgeButNoContext = false;
@@ -196,6 +198,12 @@ function runRateLimitedChat(
           ? createDbClient()
           : null;
 
+      // Enforce workspace/project access BEFORE spending any embedding API calls
+      // or kicking off library retrieval.
+      if (selectedDocumentIds.length > 0 && auth?.userId && body.workspaceId && sharedDb && latestUserMessage) {
+        await assertKnowledgeScopeAccess(sharedDb, auth.userId, body.workspaceId, body.projectId || null);
+      }
+
       const shouldShareEmbedding = Boolean(
         selectedDocumentIds.length > 0 &&
           auth?.userId &&
@@ -203,22 +211,28 @@ function runRateLimitedChat(
           latestUserMessage &&
           latestUserMessage.length <= 500,
       );
+      let sharedEmbeddingFailed = false;
       const sharedQueryEmbedding = shouldShareEmbedding
-        ? await embedText(latestUserMessage).catch(() => null)
+        ? await embedText(latestUserMessage).catch(() => {
+            sharedEmbeddingFailed = true;
+            return null;
+          })
         : null;
 
       const knowledgePromise =
         selectedDocumentIds.length > 0 && auth?.userId && body.workspaceId && sharedDb
           ? (latestUserMessage
-              ? searchKnowledgeChunks(sharedDb, {
-                  userId: auth.userId,
-                  workspaceId: body.workspaceId,
-                  projectId: body.projectId || null,
-                  documentIds: selectedDocumentIds,
-                  query: latestUserMessage,
-                  topK: 8,
-                  queryEmbedding: sharedQueryEmbedding ?? undefined,
-                })
+              ? sharedEmbeddingFailed
+                ? Promise.resolve([])
+                : searchKnowledgeChunks(sharedDb, {
+                    userId: auth.userId,
+                    workspaceId: body.workspaceId,
+                    projectId: body.projectId || null,
+                    documentIds: selectedDocumentIds,
+                    query: latestUserMessage,
+                    topK: 8,
+                    queryEmbedding: sharedQueryEmbedding ?? undefined,
+                  })
               : Promise.resolve([]))
           : null;
 
@@ -229,6 +243,7 @@ function runRateLimitedChat(
         auth?.userId && latestUserMessage && sharedDb
           ? searchComparisonLibrary(sharedDb, auth, latestUserMessage.slice(0, 500), 3, {
               queryEmbedding: sharedQueryEmbedding,
+              skipSemantic: sharedEmbeddingFailed,
             })
               .then((hits) => loadComparisonDigests(sharedDb, auth, hits.map((hit) => hit.id)))
               .catch(() => "")
