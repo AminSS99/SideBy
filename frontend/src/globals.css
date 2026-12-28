@@ -594,25 +594,6 @@ select {
   transform: translateY(-50%) !important;
 }
 
-/* ===== Liquid metal button (components/ui/liquid-metal-button.tsx) ===== */
-/* Chrome rim shown before / without WebGL; the shader canvas paints over it. */
-.liquid-metal__rim {
-  background:
-    conic-gradient(from 210deg at 50% 50%, #3a3a3a, #f4f4f2 12%, #6b6b6b 24%, #1c1c1c 36%, #d9d9d6 50%, #4a4a4a 62%, #f7f7f5 76%, #2a2a2a 88%, #3a3a3a);
-}
-.liquid-metal[data-tone="gold"] .liquid-metal__rim {
-  background:
-    conic-gradient(from 210deg at 50% 50%, #3b2f07, #fff3b0 12%, #a37f12 24%, #241c04 36%, #fde047 50%, #5c4708 62%, #fff7c7 76%, #2e2405 88%, #3b2f07);
-}
-.liquid-metal__ripple {
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 70%);
-  animation: liquid-metal-ripple 0.6s ease-out forwards;
-}
-@keyframes liquid-metal-ripple {
-  0% { transform: translate(-50%, -50%) scale(0); opacity: 0.6; }
-  100% { transform: translate(-50%, -50%) scale(4); opacity: 0; }
-}
-
 /* Hero wordmark: Bodoni Moda italic 500 (SIL OFL), subset to the letters of "SideBy" (~2 KB). */
 @font-face {
   font-family: "SideBy Wordmark";

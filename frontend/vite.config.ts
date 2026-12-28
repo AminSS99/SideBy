@@ -45,6 +45,7 @@ export default defineConfig(({ mode, command }) => {
       filename: "sw.js",
       registerType: "prompt",
       injectRegister: false,
+      includeManifestIcons: false,
       manifest: sideByManifest,
       injectManifest: {
         // Precache the app shell with revision hashes; workbox versions the
@@ -58,6 +59,12 @@ export default defineConfig(({ mode, command }) => {
           "**/sw.js",
           "**/vendor-observability-*.js",
           "**/vendor-charts-*.js",
+          "**/assets/az-*.js",
+          "**/assets/ru-*.js",
+          "**/assets/ru-RU-*.js",
+          "**/assets/AiBenchmarkPanel-*.js",
+          "**/assets/ComparisonDetailPage-*.js",
+          "**/sideby-mark.png",
         ],
       },
       devOptions: {
@@ -79,7 +86,6 @@ export default defineConfig(({ mode, command }) => {
           if (id.includes("@clerk/localizations")) return undefined;
           if (id.includes("@clerk")) return "vendor-auth";
           if (id.includes("gsap") || id.includes("framer-motion")) return "vendor-animation";
-          if (id.includes("@phosphor-icons") || id.includes("/src/components/icons/")) return "vendor-icons";
           if (id.includes("@sentry")) return "vendor-observability";
           if (id.includes("@tanstack")) return "vendor-data";
           if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";

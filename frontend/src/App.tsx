@@ -1,7 +1,6 @@
 import React from "react";
 import { MotionConfig } from "framer-motion";
 import { AuthenticateWithRedirectCallback, GoogleOneTap } from "@clerk/clerk-react";
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { envConfig } from "@/config/env";
@@ -11,7 +10,6 @@ import { ProjectsProvider } from "@/contexts/ProjectsContext";
 import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import ReverseProtectedRoute from "@/components/auth/ReverseProtectedRoute";
-import AppShell from "@/components/layout/AppShell";
 import GlobalErrorBoundary from "@/components/ErrorBoundary";
 import ScrollToTop from "@/components/ScrollToTop";
 import { RouteMetaUpdater } from "@/components/RouteMetaUpdater";
@@ -49,6 +47,7 @@ const SignIn = lazy(() => import("./pages/auth/SignIn"));
 const SignUp = lazy(() => import("./pages/auth/SignUp"));
 const AuthCallback = lazy(() => import("./pages/auth/AuthCallback"));
 const DashboardHome = lazy(() => import("./pages/app/DashboardHome"));
+const AppShell = lazy(() => import("@/components/layout/AppShell"));
 const ComparisonDetailPage = lazy(() => import("./pages/app/ComparisonDetailPage"));
 const ComparisonsPage = lazy(() => import("./pages/app/ComparisonsPage"));
 const ChatPage = lazy(() => import("./pages/app/ChatPage"));
@@ -133,7 +132,6 @@ const App = ({ clerkUnavailable = false }: { clerkUnavailable?: boolean }) => {
             <ProjectsProvider>
               <TooltipProvider>
                 <SideByLaunchLoader />
-                <Toaster />
                 <Sonner />
                 <ScrollToTop />
                 <RouteMetaUpdater />

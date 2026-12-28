@@ -55,11 +55,25 @@ function parseTailwindSize(className?: string): number | undefined {
   return undefined;
 }
 
+let reducedMotionQuery: MediaQueryList | null = null;
+let reducedMotionCached = false;
+let reducedMotionListening = false;
+
 function prefersReducedMotionNow(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
   }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotionQuery) {
+    reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedMotionCached = reducedMotionQuery.matches;
+    if (!reducedMotionListening && typeof reducedMotionQuery.addEventListener === "function") {
+      reducedMotionListening = true;
+      reducedMotionQuery.addEventListener("change", (event) => {
+        reducedMotionCached = event.matches;
+      });
+    }
+  }
+  return reducedMotionCached;
 }
 
 function toNumericSize(size?: number | string, className?: string): number {
@@ -69,6 +83,69 @@ function toNumericSize(size?: number | string, className?: string): number {
     if (Number.isFinite(parsed) && parsed > 0) return parsed;
   }
   return parseTailwindSize(className) ?? 18;
+}
+
+const TRIGGER_SELECTOR = 'button, a, [role="button"], [role="menuitem"], [role="tab"]';
+const triggerHandles = new WeakMap<Element, Set<AnimateIconHandle>>();
+let activeDelegatedCount = 0;
+
+function notifyTrigger(trigger: Element | null, action: "start" | "stop") {
+  if (!trigger) return;
+  const handles = triggerHandles.get(trigger);
+  if (!handles) return;
+  for (const handle of handles) {
+    if (action === "start") handle.startAnimation();
+    else handle.stopAnimation();
+  }
+}
+
+function handleDelegatedEnter(event: Event) {
+  const target = event.target instanceof Element ? event.target : null;
+  const trigger = target?.closest(TRIGGER_SELECTOR) ?? null;
+  if (!trigger) return;
+  const related = (event as PointerEvent | FocusEvent).relatedTarget;
+  if (related instanceof Node && trigger.contains(related)) return;
+  notifyTrigger(trigger, "start");
+}
+
+function handleDelegatedLeave(event: Event) {
+  const target = event.target instanceof Element ? event.target : null;
+  const trigger = target?.closest(TRIGGER_SELECTOR) ?? null;
+  if (!trigger) return;
+  const related = (event as PointerEvent | FocusEvent).relatedTarget;
+  if (related instanceof Node && trigger.contains(related)) return;
+  notifyTrigger(trigger, "stop");
+}
+
+function registerTriggerIcon(trigger: Element, handle: AnimateIconHandle): () => void {
+  let handles = triggerHandles.get(trigger);
+  if (!handles) {
+    handles = new Set();
+    triggerHandles.set(trigger, handles);
+  }
+  handles.add(handle);
+  if (activeDelegatedCount === 0 && typeof document !== "undefined") {
+    document.addEventListener("pointerover", handleDelegatedEnter, true);
+    document.addEventListener("pointerout", handleDelegatedLeave, true);
+    document.addEventListener("focusin", handleDelegatedEnter, true);
+    document.addEventListener("focusout", handleDelegatedLeave, true);
+  }
+  activeDelegatedCount += 1;
+
+  return () => {
+    const current = triggerHandles.get(trigger);
+    if (current) {
+      current.delete(handle);
+      if (current.size === 0) triggerHandles.delete(trigger);
+    }
+    activeDelegatedCount = Math.max(0, activeDelegatedCount - 1);
+    if (activeDelegatedCount === 0 && typeof document !== "undefined") {
+      document.removeEventListener("pointerover", handleDelegatedEnter, true);
+      document.removeEventListener("pointerout", handleDelegatedLeave, true);
+      document.removeEventListener("focusin", handleDelegatedEnter, true);
+      document.removeEventListener("focusout", handleDelegatedLeave, true);
+    }
+  };
 }
 
 /**
@@ -107,25 +184,13 @@ export function wrapAnimateIcon(
       if (reduced) return;
       const host = hostRef.current;
       if (!host) return;
-      const trigger = host.closest(
-        'button, a, [role="button"], [role="menuitem"], [role="tab"]',
-      );
+      const trigger = host.closest(TRIGGER_SELECTOR);
       if (!trigger) return;
-
-      const handleEnter = () => iconRef.current?.startAnimation();
-      const handleLeave = () => iconRef.current?.stopAnimation();
-
-      trigger.addEventListener("pointerenter", handleEnter);
-      trigger.addEventListener("pointerleave", handleLeave);
-      trigger.addEventListener("focusin", handleEnter);
-      trigger.addEventListener("focusout", handleLeave);
-
-      return () => {
-        trigger.removeEventListener("pointerenter", handleEnter);
-        trigger.removeEventListener("pointerleave", handleLeave);
-        trigger.removeEventListener("focusin", handleEnter);
-        trigger.removeEventListener("focusout", handleLeave);
+      const handle: AnimateIconHandle = {
+        startAnimation: () => iconRef.current?.startAnimation(),
+        stopAnimation: () => iconRef.current?.stopAnimation(),
       };
+      return registerTriggerIcon(trigger, handle);
     }, [reduced]);
 
     const ariaHidden = rest["aria-hidden"] ?? true;

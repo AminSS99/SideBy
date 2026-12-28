@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 
 /**
  * WebKit-safe border highlight beam using SVG strokeDashoffset.

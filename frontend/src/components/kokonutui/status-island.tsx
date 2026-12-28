@@ -8,7 +8,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { AnimatePresence, MotionConfig, motion, type Transition } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "framer-motion";
 import {
   type FocusEvent,
   type KeyboardEvent,

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useReducedMotion } from "motion/react";
+import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 // Meridian, SideBy's assistant mark: the same mark as Orizonte's Meridian

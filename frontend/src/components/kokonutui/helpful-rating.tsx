@@ -11,7 +11,7 @@
  */
 
 import { Check } from "@/components/icons";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useT, type MessageKey } from "@/i18n";

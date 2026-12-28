@@ -141,7 +141,7 @@ const Index = () => {
 
       <main className="relative z-10">
         <section ref={heroRef} className="relative mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 sm:pb-24 sm:pt-16 lg:pt-20">
-          <div className="hero-pointer-glow pointer-events-none absolute left-1/2 top-1/3 -z-10 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,.09),rgba(255,255,255,.025)_40%,transparent_68%)] blur-2xl" />
+          <div className="hero-pointer-glow pointer-events-none absolute left-1/2 top-1/3 -z-10 h-[34rem] w-[34rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,.09),rgba(255,255,255,.025)_40%,transparent_68%)]" />
           <div className="relative">
           <HeroSkyline className="absolute -bottom-16 left-1/2 -z-10 h-[24rem] w-screen -translate-x-1/2 sm:h-[30rem]" />
           <div className="grid items-center gap-8 sm:gap-12 lg:grid-cols-[minmax(0,.92fr)_minmax(500px,1.08fr)] lg:gap-x-14 lg:gap-y-0">

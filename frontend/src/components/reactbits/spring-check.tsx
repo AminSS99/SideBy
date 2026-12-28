@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from "motion/react";
+import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import "./spring-check.css";
 
