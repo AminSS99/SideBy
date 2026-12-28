@@ -74,7 +74,7 @@ const AppShell = () => {
   const t = useT();
   usePageTitle(t(routeTitle(location.pathname)));
   const { signOut, user } = useAuth();
-  useCrossDeviceSync(Boolean(user));
+  useCrossDeviceSync(Boolean(user), user?.id);
   const {
     activeWorkspace,
     error: workspaceError,

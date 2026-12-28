@@ -10,7 +10,7 @@ import { useResearchFeed } from "@/lib/research-feed";
 
 type Inbox = { unread: number; notifications: AppNotification[] };
 
-/** In-app inbox for price alerts, team decisions and fact flags. Polls gently while the tab is visible. */
+/** In-app inbox for price alerts, team decisions and fact flags. Re-read when cross-device sync reports a change. */
 export function NotificationBell() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
@@ -18,9 +18,12 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const inbox = useQuery({
     queryKey: studioKeys.notifications,
-    staleTime: 30_000,
-    refetchInterval: 120_000,
-    refetchIntervalInBackground: false,
+    // useCrossDeviceSync invalidates this query when the inbox changes.
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    // A visit elsewhere may have missed a change the sync poll no longer reports.
+    refetchOnMount: "always",
+    refetchOnReconnect: "always",
     retry: false,
     queryFn: ({ signal }) => apiJson<Inbox>("/api/notifications?limit=20", { signal }),
   });
@@ -52,7 +55,13 @@ export function NotificationBell() {
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && Date.now() - inbox.dataUpdatedAt > 30_000) void inbox.refetch();
+      }}
+    >
       <Popover.Trigger asChild>
         <button
           type="button"
