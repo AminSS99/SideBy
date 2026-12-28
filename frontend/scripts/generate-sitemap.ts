@@ -112,7 +112,37 @@ const lastModified = (relativePath: string): Promise<string> => {
   return pending;
 };
 
-const comparisonUrls = async () => {
+type SitemapUrl = { loc: string; lastmod: string };
+
+/**
+ * The comparison and collection entries of the sitemap that is live right now.
+ * Used when the database cannot answer during a build: search engines keep the
+ * pages they know, and the release still goes out.
+ */
+const lastPublishedUrls = async (): Promise<SitemapUrl[]> => {
+  try {
+    const response = await fetch(`${baseUrl}/sitemap.xml`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const seen = new Set<string>();
+    return [...(await response.text()).matchAll(/<url>([\s\S]*?)<\/url>/g)].flatMap(([, entry]) => {
+      const loc = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
+      const lastmod = entry.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
+      if (!loc || !lastmod || Number.isNaN(Date.parse(lastmod)) || seen.has(loc)) return [];
+      if (!/^\/(?:compare|collections)\/[A-Za-z0-9%._~-]+$/.test(loc.startsWith(baseUrl) ? loc.slice(baseUrl.length) : "")) return [];
+      seen.add(loc);
+      return [{ loc, lastmod }];
+    });
+  } catch (error) {
+    console.warn(`Could not read the published sitemap: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+};
+
+const comparisonUrls = async (): Promise<SitemapUrl[]> => {
+  // Preview deployments can be configured with the production database, and
+  // their sitemap is never indexed. Do not query it from a preview build.
+  if (process.env.VERCEL_ENV === "preview") return lastPublishedUrls();
+
   const isHostedBuild = process.env.VERCEL === "1" || process.env.CI === "true" || process.env.CI === "1";
   if (process.env.SITEMAP_SKIP_DB === "1" && !isHostedBuild) {
     console.warn("SITEMAP_SKIP_DB=1 set; generating the static-page sitemap only.");
@@ -180,15 +210,15 @@ const comparisonUrls = async () => {
         })),
     ];
   } catch (error) {
-    if (process.env.VERCEL === "1" || process.env.CI === "true") {
-      throw error;
-    }
+    // Never fail a release over the sitemap: an unreachable database would
+    // otherwise also block the release that fixes it.
+    const published = await lastPublishedUrls();
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : error;
     console.warn(
-      `Could not load public comparisons; generated static URLs only: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      `WARNING: the database did not answer (${String(cause).slice(0, 200)}). ` +
+        `Kept ${published.length} entries from the published sitemap.`,
     );
-    return [] as { loc: string; lastmod: string }[];
+    return published;
   }
 };
 
