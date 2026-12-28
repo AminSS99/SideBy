@@ -329,11 +329,12 @@ const callOpenAICompatibleStream = async (
   messages: LLMMessage[],
   onToken: (token: string) => void,
   modelOverride?: string,
+  signal?: AbortSignal,
 ): Promise<string> => {
   const config = openAiCompatibleConfig(provider, modelOverride);
   const response = await fetch(config.url, {
     method: "POST",
-    signal: composeSignal(undefined, 45_000),
+    signal: composeSignal(signal, 45_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${config.key}`,
@@ -469,7 +470,7 @@ export const llmChat = async (
 export const llmChatStream = async (
   messages: LLMMessage[],
   onToken: (token: string) => void,
-  opts?: { modelId?: string },
+  opts?: { modelId?: string; signal?: AbortSignal },
 ): Promise<LLMResponse> => {
   const resolved = resolveProviderAndModel(opts?.modelId);
   if (!resolved) {
@@ -488,7 +489,7 @@ export const llmChatStream = async (
   };
 
   if (provider === "openai" || provider === "azure" || provider === "deepseek") {
-    const content = await callOpenAICompatibleStream(provider, messages, onToken, modelOverride);
+    const content = await callOpenAICompatibleStream(provider, messages, onToken, modelOverride, opts?.signal);
     return { content, model: models[provider], provider };
   }
 

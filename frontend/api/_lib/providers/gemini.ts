@@ -71,11 +71,11 @@ export class GeminiAdapter implements AIProvider {
       process.env.GEMINI_API_URL ||
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-    const systemMsg = messages.find((m) => m.role === "system");
+    const systemMsgs = messages.filter((m) => m.role === "system");
     const userMsgs = messages.filter((m) => m.role !== "system");
     const maxInputChars = configuredQuota("GEMINI_MAX_INPUT_CHARS", 24_000);
     const prompt = [
-      systemMsg ? `Instructions: ${systemMsg.content}\n\n` : "",
+      systemMsgs.length > 0 ? `Instructions: ${systemMsgs.map((m) => m.content).join("\n\n")}\n\n` : "",
       ...userMsgs.map((m) => m.content),
     ]
       .join("\n\n")

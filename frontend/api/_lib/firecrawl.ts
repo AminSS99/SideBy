@@ -1,6 +1,7 @@
 /**
  * Firecrawl Page Extraction Adapter with Redis caching.
  */
+import { createHash } from "node:crypto";
 import { redisGet, redisSet } from "./redis.js";
 import { logger } from "./log.js";
 import { httpUrlOrNull } from "./safe-url.js";
@@ -24,11 +25,7 @@ export interface ExtractedPage {
 }
 
 function hashUrl(url: string): string {
-  let h = 0;
-  for (let i = 0; i < url.length; i++) {
-    h = (Math.imul(31, h) + url.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h).toString(16);
+  return createHash("sha256").update(url).digest("hex").slice(0, 32);
 }
 
 function cacheKey(url: string): string {
@@ -36,11 +33,7 @@ function cacheKey(url: string): string {
 }
 
 function contentHash(content: string): string {
-  let h = 0;
-  for (let i = 0; i < content.length; i++) {
-    h = (Math.imul(31, h) + content.charCodeAt(i)) | 0;
-  }
-  return Math.abs(h).toString(16);
+  return createHash("sha256").update(content).digest("hex");
 }
 
 export async function extractPage(url: string): Promise<ExtractedPage | null> {
