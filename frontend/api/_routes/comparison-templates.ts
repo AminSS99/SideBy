@@ -13,7 +13,7 @@ import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../_lib/auth.js";
-import { canAccessWorkspace, getAccessibleWorkspaces } from "../_lib/db-auth.js";
+import { canAccessWorkspace, getAccessibleWorkspaceIds } from "../_lib/db-auth.js";
 import { sendJson } from "../_lib/sideby.js";
 import { captureServerEvent } from "../_lib/analytics.js";
 import { CleanString, httpError, methodNotAllowed, queryParam, requireUuidParam, sendRouteError } from "../_lib/route-utils.js";
@@ -63,13 +63,15 @@ export default async function handler(request: VercelRequest, response: VercelRe
 
     if (!hasId) {
       if (request.method === "GET") {
-        const mine = await db
-          .select()
-          .from(comparisonTemplates)
-          .where(eq(comparisonTemplates.userId, auth.userId))
-          .orderBy(desc(comparisonTemplates.updatedAt))
-          .limit(MAX_TEMPLATES);
-        const workspaceIds = (await getAccessibleWorkspaces(db, auth.userId)).map((workspace) => workspace.id);
+        const [mine, workspaceIds] = await Promise.all([
+          db
+            .select()
+            .from(comparisonTemplates)
+            .where(eq(comparisonTemplates.userId, auth.userId))
+            .orderBy(desc(comparisonTemplates.updatedAt))
+            .limit(MAX_TEMPLATES),
+          getAccessibleWorkspaceIds(db, auth.userId),
+        ]);
         const shared = workspaceIds.length
           ? await db
               .select()

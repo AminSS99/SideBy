@@ -108,8 +108,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
       assertPublic: defaultPublicCheck,
     }, other)
       .then(async (logo) => {
-        await store(key, logo);
-        if (logo && brandKey) await store(brandKey, logo);
+        await Promise.all([
+          store(key, logo),
+          logo && brandKey ? store(brandKey, logo) : Promise.resolve(),
+        ]);
         return logo;
       })
       .finally(() => pending.delete(key));

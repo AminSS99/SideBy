@@ -41,7 +41,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
   try {
     const auth = await requireAuth(request);
     const id = requireUuidParam(request, "id", "Comparison");
-    const job = await getComparisonJob(id, auth.userId);
+    const job = await getComparisonJob(id, auth.userId, null, { includeActivity: false });
     const a = job.result?.entities?.a?.name;
     const b = job.result?.entities?.b?.name;
     if (!a || !b) return sendJson(response, { mine: [], public: [], suggestions: [] });

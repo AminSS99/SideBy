@@ -745,7 +745,23 @@ export async function runComparisonJob(
       facts,
       dimensionsCompared: result.categories.length,
     });
-    const [imagesA = [], imagesB = []] = await imagesPromise;
+    const embedPromise = embedText([
+      ctx.query,
+      `Entities: ${parsed.entities.map((entity) => entity.name).join(" vs ")}`,
+      `Dimensions: ${dimensions.map((dimension) => dimension.name).join(", ")}`,
+      `Verdict: ${getVerdictText(verdict)}`,
+    ].join("\n")).catch((error) => {
+      logger.warn("Comparison query embedding failed", {
+        comparisonId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    });
+
+    const [[imagesA = [], imagesB = []], queryEmbedding] = await Promise.all([
+      imagesPromise,
+      embedPromise,
+    ]);
     result.entities.a = attachImages(result.entities.a, imagesA);
     result.entities.b = attachImages(result.entities.b, imagesB);
     if (imagesEnabled()) result.imagesCheckedAt = new Date().toISOString();
@@ -772,20 +788,6 @@ export async function runComparisonJob(
       totalDimensions: dimensions.length,
       freshnessClass,
     });
-    let queryEmbedding: number[] | null = null;
-    try {
-      queryEmbedding = await embedText([
-        ctx.query,
-        `Entities: ${parsed.entities.map((entity) => entity.name).join(" vs ")}`,
-        `Dimensions: ${dimensions.map((dimension) => dimension.name).join(", ")}`,
-        `Verdict: ${getVerdictText(verdict)}`,
-      ].join("\n"));
-    } catch (error) {
-      logger.warn("Comparison query embedding failed", {
-        comparisonId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
 
     await assertStillWanted(ctx);
     await db
@@ -932,11 +934,11 @@ export async function runComparisonJob(
     // Phase 12: Insert into comparison_versions for Time Travel history
     try {
       const [versionCounter] = await db
-        .select({ count: sql<number>`count(*)::integer` })
+        .select({ maxVersion: sql<number>`coalesce(max(${comparisonVersions.versionNumber}), 0)::integer` })
         .from(comparisonVersions)
         .where(eq(comparisonVersions.comparisonId, comparisonId));
 
-      const newVersionNum = (versionCounter?.count || 0) + 1;
+      const newVersionNum = (versionCounter?.maxVersion || 0) + 1;
 
       let changeSummary: Record<string, unknown> = { reason: "completed_run" };
       if (newVersionNum > 1) {
@@ -2022,18 +2024,39 @@ async function loadReusableFacts(
   }
 
   const slugs = Array.from(new Set(entitiesToQuery.map(e => e.slug!)));
+  if (dimensionNames.size === 0) {
+    return cachedFacts;
+  }
+  const dimList = Array.from(dimensionNames);
 
-  const rows = await ctx.db
+  const rankedRows = ctx.db
     .select({
       entitySlug: entityKnowledge.entitySlug,
       dimension: entityKnowledge.dimension,
       value: entityKnowledge.value,
       sourceUrl: entityKnowledge.sourceUrl,
       confidence: entityKnowledge.confidence,
+      rn: sql<number>`row_number() over (partition by ${entityKnowledge.entitySlug} order by ${entityKnowledge.usageCount} desc, ${entityKnowledge.lastVerifiedAt} desc nulls last)`.as("rn"),
     })
     .from(entityKnowledge)
-    .where(inArray(entityKnowledge.entitySlug, slugs))
-    .orderBy(sql`${entityKnowledge.usageCount} DESC`, sql`${entityKnowledge.lastVerifiedAt} DESC NULLS LAST`);
+    .where(
+      and(
+        inArray(entityKnowledge.entitySlug, slugs),
+        inArray(sql`lower(${entityKnowledge.dimension})`, dimList),
+      ),
+    )
+    .as("ranked_entity_knowledge");
+
+  const rows = await ctx.db
+    .select({
+      entitySlug: rankedRows.entitySlug,
+      dimension: rankedRows.dimension,
+      value: rankedRows.value,
+      sourceUrl: rankedRows.sourceUrl,
+      confidence: rankedRows.confidence,
+    })
+    .from(rankedRows)
+    .where(sql`${rankedRows.rn} <= 12`);
 
   // We enforce the 12 items limit per entity in memory
   const entityFactCounts = new Map<string, number>();
@@ -2579,44 +2602,78 @@ export async function buildPartialResult(
   comparisonId: string,
 ): Promise<Record<string, unknown> | null> {
   try {
-    const [comp] = await db
-      .select()
-      .from(comparisons)
-      .where(eq(comparisons.id, comparisonId))
-      .limit(1);
+    const [compRows, entities, sources, facts, dims, scores, verdicts] = await Promise.all([
+      db
+        .select({
+          id: comparisons.id,
+          slug: comparisons.slug,
+          query: comparisons.query,
+        })
+        .from(comparisons)
+        .where(eq(comparisons.id, comparisonId))
+        .limit(1),
+      db
+        .select({
+          id: comparisonEntities.id,
+          normalizedName: comparisonEntities.normalizedName,
+          position: comparisonEntities.position,
+        })
+        .from(comparisonEntities)
+        .where(eq(comparisonEntities.comparisonId, comparisonId))
+        .orderBy(comparisonEntities.position),
+      db
+        .select({
+          id: comparisonSources.id,
+          url: comparisonSources.url,
+          title: comparisonSources.title,
+          reliability: comparisonSources.reliability,
+          sourceType: comparisonSources.sourceType,
+          extractionMethod: comparisonSources.extractionMethod,
+          fetchedAt: comparisonSources.fetchedAt,
+          contentHash: comparisonSources.contentHash,
+          metadata: comparisonSources.metadata,
+        })
+        .from(comparisonSources)
+        .where(eq(comparisonSources.comparisonId, comparisonId)),
+      db
+        .select({
+          entityId: comparisonFacts.entityId,
+          category: comparisonFacts.category,
+          label: comparisonFacts.label,
+          value: comparisonFacts.value,
+          sourceUrl: comparisonFacts.sourceUrl,
+          sourceTitle: comparisonFacts.sourceTitle,
+          confidence: comparisonFacts.confidence,
+        })
+        .from(comparisonFacts)
+        .where(eq(comparisonFacts.comparisonId, comparisonId)),
+      db
+        .select({
+          id: comparisonDimensions.id,
+          name: comparisonDimensions.name,
+        })
+        .from(comparisonDimensions)
+        .where(eq(comparisonDimensions.comparisonId, comparisonId)),
+      db
+        .select({
+          dimensionId: comparisonScores.dimensionId,
+          entityId: comparisonScores.entityId,
+          score: comparisonScores.score,
+        })
+        .from(comparisonScores)
+        .where(eq(comparisonScores.comparisonId, comparisonId)),
+      db
+        .select({
+          body: comparisonVerdicts.body,
+        })
+        .from(comparisonVerdicts)
+        .where(eq(comparisonVerdicts.comparisonId, comparisonId)),
+    ]);
 
+    const comp = compRows[0];
     if (!comp) return null;
 
-    const entities = await db
-      .select()
-      .from(comparisonEntities)
-      .where(eq(comparisonEntities.comparisonId, comparisonId))
-      .orderBy(comparisonEntities.position);
-
-    const sources = await db
-      .select()
-      .from(comparisonSources)
-      .where(eq(comparisonSources.comparisonId, comparisonId));
-
-    const facts = await db
-      .select()
-      .from(comparisonFacts)
-      .where(eq(comparisonFacts.comparisonId, comparisonId));
-
-    const dims = await db
-      .select()
-      .from(comparisonDimensions)
-      .where(eq(comparisonDimensions.comparisonId, comparisonId));
-
-    const scores = await db
-      .select()
-      .from(comparisonScores)
-      .where(eq(comparisonScores.comparisonId, comparisonId));
-
-    const verdicts = await db
-      .select()
-      .from(comparisonVerdicts)
-      .where(eq(comparisonVerdicts.comparisonId, comparisonId));
+    const sourceRefs = sources.map((s) => ({ id: s.id, url: s.url, title: s.title }));
 
     const entityA = entities[0];
     const entityB = entities[1];
@@ -2663,7 +2720,7 @@ export async function buildPartialResult(
             rawSourceTitle: f.sourceTitle,
             entityName: isEntityA ? entityA.normalizedName : entityB.normalizedName,
             otherEntityName: isEntityA ? entityB.normalizedName : entityA.normalizedName,
-            sources: sources.map((s) => ({ id: s.id, url: s.url, title: s.title })),
+            sources: sourceRefs,
           });
           return {
             entity: (isEntityA ? "a" : "b") as "a" | "b",

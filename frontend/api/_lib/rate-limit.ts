@@ -3,7 +3,7 @@
  * Redis-backed fixed-window rate limiting + daily usage caps.
  * Subscription-aware plan limits with free-plan daily usage caps.
  */
-import { redisGet, redisIncrement, getRuntimeStoreKind } from "./redis.js";
+import { redisGet, redisIncrement, redisMget, getRuntimeStoreKind } from "./redis.js";
 import { logger } from "./log.js";
 import { resolveSubscriptionState } from "./subscription.js";
 import type { BillingPlan } from "./subscription.js";
@@ -215,12 +215,14 @@ export async function getUsageStatus(
   plan: BillingPlan = "free",
 ): Promise<Record<RateLimitAction, { used: number; limit: number; remaining: number }>> {
   const actions: RateLimitAction[] = ["comparison", "followUp", "refresh", "export", "watchlist", "chat", "contextImport", "webSearch"];
+  const keys = actions.map((action) => dailyKey(keyType, keyValue, action));
+  const counts = await redisMget<number>(keys);
   const status = {} as Record<RateLimitAction, { used: number; limit: number; remaining: number }>;
 
-  for (const action of actions) {
+  for (let i = 0; i < actions.length; i += 1) {
+    const action = actions[i];
     const limit = dailyLimitFor(plan, action);
-    const key = dailyKey(keyType, keyValue, action);
-    const used = (await redisGet<number>(key)) || 0;
+    const used = Number(counts[i]) || 0;
     status[action] = { used, limit, remaining: Math.max(0, limit - used) };
   }
 
@@ -284,10 +286,17 @@ export async function getMonthlyUsageStatus(
   plan: BillingPlan,
 ): Promise<Partial<Record<MonthlyAction, { used: number; limit: number; remaining: number }>>> {
   const out: Partial<Record<MonthlyAction, { used: number; limit: number; remaining: number }>> = {};
+  const entries: Array<{ action: MonthlyAction; limit: number; key: string }> = [];
   for (const action of ["comparison", "followUp", "webSearch"] as const) {
     const limit = monthlyLimitFor(plan, action);
     if (limit === null) continue;
-    const used = (await redisGet<number>(monthKey(userId, action))) || 0;
+    entries.push({ action, limit, key: monthKey(userId, action) });
+  }
+  if (entries.length === 0) return out;
+  const counts = await redisMget<number>(entries.map((entry) => entry.key));
+  for (let i = 0; i < entries.length; i += 1) {
+    const { action, limit } = entries[i];
+    const used = Number(counts[i]) || 0;
     out[action] = { used, limit, remaining: Math.max(0, limit - used) };
   }
   return out;
@@ -335,9 +344,10 @@ export async function checkRouteLimit(
   action: RateLimitAction,
   orgId: string | null = null,
   quantity = 1,
+  resolvedPlan?: BillingPlan,
 ): Promise<RateLimitResult> {
   const cost = Math.max(1, Math.trunc(quantity));
-  const plan = await getEffectiveBillingPlan(userId, orgId, action);
+  const plan = resolvedPlan ?? (await getEffectiveBillingPlan(userId, orgId, action));
   if (plan !== "free") {
     // Paid tiers are finite too: burst guard, then a per-tier daily cap and,
     // for expensive actions, a monthly cap. Slots are reserved up front.

@@ -6,11 +6,13 @@ import { logger } from "../_lib/log.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createDbClient } from "../../src/db/index.js";
 import {
+  assertKnowledgeScopeAccess,
   formatKnowledgeContext,
   KnowledgeApiError,
   searchKnowledgeChunks,
 } from "../_lib/knowledge.js";
 import { loadComparisonDigests, searchComparisonLibrary } from "../_lib/library-search.js";
+import { embedText } from "../_lib/embeddings.js";
 import { captureServerEvent } from "../_lib/analytics.js";
 import { sanitizeLlmText } from "../_lib/sanitize.js";
 import { sendAtCapacityResponse, sendGlobalBudgetResponse, withRateLimit } from "../_lib/route-guard.js";
@@ -175,10 +177,12 @@ function runRateLimitedChat(
         : [];
       const latestUserMessage = [...body.messages]
         .reverse()
-        .find((message) => message.role === "user")?.content;
+        .find((message) => message.role === "user")
+        ?.content.trim();
       let retrievedContext = "";
       let retrievalCount = 0;
       let selectedKnowledgeButNoContext = false;
+      let libraryContext = "";
 
       if (selectedDocumentIds.length > 0) {
         if (!auth?.userId) {
@@ -187,43 +191,79 @@ function runRateLimitedChat(
         if (!body.workspaceId) {
           return sendJson(response, { error: "workspaceId is required when documents are selected." }, 400);
         }
+      }
 
-        const db = createDbClient();
-        const chunks = latestUserMessage
-          ? await searchKnowledgeChunks(db, {
-              userId: auth.userId,
-              workspaceId: body.workspaceId,
-              projectId: body.projectId || null,
-              documentIds: selectedDocumentIds,
-              query: latestUserMessage,
-              topK: 8,
+      const sharedDb =
+        selectedDocumentIds.length > 0 || (auth?.userId && latestUserMessage)
+          ? createDbClient()
+          : null;
+
+      // Enforce workspace/project access BEFORE spending any embedding API calls
+      // or kicking off library retrieval.
+      if (selectedDocumentIds.length > 0 && auth?.userId && body.workspaceId && sharedDb && latestUserMessage) {
+        await assertKnowledgeScopeAccess(sharedDb, auth.userId, body.workspaceId, body.projectId || null);
+      }
+
+      const shouldShareEmbedding = Boolean(
+        selectedDocumentIds.length > 0 &&
+          auth?.userId &&
+          body.workspaceId &&
+          latestUserMessage &&
+          latestUserMessage.length <= 500,
+      );
+      let sharedEmbeddingFailed = false;
+      const sharedQueryEmbedding = shouldShareEmbedding
+        ? await embedText(latestUserMessage).catch(() => {
+            sharedEmbeddingFailed = true;
+            return null;
+          })
+        : null;
+
+      const knowledgePromise =
+        selectedDocumentIds.length > 0 && auth?.userId && body.workspaceId && sharedDb
+          ? (latestUserMessage
+              ? sharedEmbeddingFailed
+                ? Promise.resolve([])
+                : searchKnowledgeChunks(sharedDb, {
+                    userId: auth.userId,
+                    workspaceId: body.workspaceId,
+                    projectId: body.projectId || null,
+                    documentIds: selectedDocumentIds,
+                    query: latestUserMessage,
+                    topK: 8,
+                    queryEmbedding: sharedQueryEmbedding ?? undefined,
+                  })
+              : Promise.resolve([]))
+          : null;
+
+      // Ground answers in the user's own SideBy research when it is relevant
+      // ("which phone did I conclude was better for photos?"). Best-effort:
+      // retrieval failures never block the chat turn.
+      const libraryPromise =
+        auth?.userId && latestUserMessage && sharedDb
+          ? searchComparisonLibrary(sharedDb, auth, latestUserMessage.slice(0, 500), 3, {
+              queryEmbedding: sharedQueryEmbedding,
+              skipSemantic: sharedEmbeddingFailed,
             })
-          : [];
+              .then((hits) => loadComparisonDigests(sharedDb, auth, hits.map((hit) => hit.id)))
+              .catch(() => "")
+          : Promise.resolve("");
 
+      if (knowledgePromise) {
+        const [chunks, resolvedLibraryContext] = await Promise.all([knowledgePromise, libraryPromise]);
+        libraryContext = resolvedLibraryContext;
         retrievalCount = chunks.length;
         retrievedContext = chunks.length > 0 ? formatKnowledgeContext(chunks) : "";
         selectedKnowledgeButNoContext = chunks.length === 0;
 
-        captureServerEvent(auth.userId, "knowledge_chat_retrieval", {
+        captureServerEvent(auth!.userId, "knowledge_chat_retrieval", {
           workspace_id: body.workspaceId,
           project_id: body.projectId || null,
           selected_document_count: selectedDocumentIds.length,
           retrieval_count: retrievalCount,
         });
-      }
-
-      // Ground answers in the user's own SideBy research when it is relevant
-      // ("which phone did I conclude was better for photos?"). Best-effort:
-      // retrieval failures never block the chat turn.
-      let libraryContext = "";
-      if (auth?.userId && latestUserMessage) {
-        try {
-          const db = createDbClient();
-          const hits = await searchComparisonLibrary(db, auth, latestUserMessage.slice(0, 500), 3);
-          libraryContext = await loadComparisonDigests(db, auth, hits.map((hit) => hit.id));
-        } catch {
-          libraryContext = "";
-        }
+      } else {
+        libraryContext = await libraryPromise;
       }
 
       const sysMsg: LLMMessage = {
@@ -242,28 +282,45 @@ function runRateLimitedChat(
       ] as LLMMessage[];
 
       if (wantsStream(request, body)) {
-        response.writeHead(200, {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          Connection: "keep-alive",
-          "X-Accel-Buffering": "no",
-        });
-        writeSse(response, "meta", { retrievalCount });
+        const streamAbort = new AbortController();
+        const onClose = () => {
+          if (!response.writableEnded) streamAbort.abort();
+        };
+        response.on?.("close", onClose);
+        try {
+          response.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+            "X-Accel-Buffering": "no",
+          });
+          response.flushHeaders?.();
+          writeSse(response, "meta", { retrievalCount });
 
-        const result = await llmChatStream(
-          messagesToRun,
-          (token) => {
-            writeSse(response, "token", { token: sanitizeLlmText(token, 1000) });
-          },
-          { modelId: body.modelId },
-        );
-        writeSse(response, "final", {
-          answer: extractAnswerContent(result.content),
-          retrievalCount,
-          model: result.model,
-          provider: result.provider,
-        });
-        response.end();
+          const result = await llmChatStream(
+            messagesToRun,
+            (token) => {
+              if (!streamAbort.signal.aborted) {
+                writeSse(response, "token", { token: sanitizeLlmText(token, 1000) });
+              }
+            },
+            { modelId: body.modelId, signal: streamAbort.signal },
+          );
+          if (!streamAbort.signal.aborted) {
+            writeSse(response, "final", {
+              answer: extractAnswerContent(result.content),
+              retrievalCount,
+              model: result.model,
+              provider: result.provider,
+            });
+            response.end();
+          }
+        } catch (streamError) {
+          if (streamAbort.signal.aborted) return;
+          throw streamError;
+        } finally {
+          response.off?.("close", onClose);
+        }
         return;
       }
 

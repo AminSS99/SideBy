@@ -49,7 +49,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     if (!id) return sendJson(response, { error: "Comparison id is required." }, 400);
     const { language } = BodySchema.parse(request.body || {});
 
-    const job = await getComparisonJob(id, auth.userId);
+    const job = await getComparisonJob(id, auth.userId, null, { includeActivity: false });
     if (job.status !== "completed" || !job.result) {
       return sendJson(response, { error: "The comparison is not finished yet." }, 409);
     }

@@ -31,7 +31,7 @@ describe("search provider fallback", () => {
       return ok({ results: [{ title: "Pricing", url: "https://x.dev/pricing?utm_source=a", snippet: "p".repeat(5000) }] });
     }));
     const { searchTavily } = await import("../search.js");
-    const results = await searchTavily({ query: "m vs n", maxResults: 4 });
+    const results = await searchTavily({ query: "m vs n", maxResults: 4, includeRawContent: true });
     expect(calls.map((call) => call.host)).toEqual(["api.tavily.com", "api.keenable.ai"]);
     expect(calls[1].init?.headers).toMatchObject({ "X-API-Key": "keen-test" });
     expect(JSON.parse(String(calls[1].init?.body))).toMatchObject({ query: "m vs n", max_results: 4, snippet_max_length: 4000 });
@@ -120,6 +120,6 @@ it("keeps distinct search queries and raw-content requirements in separate cache
   // These collide under the previous 32-bit polynomial query hash.
   await searchTavily({ query: "an" });
   await searchTavily({ query: "c0" });
-  await searchTavily({ query: "an", includeRawContent: false });
+  await searchTavily({ query: "an", includeRawContent: true });
   expect(new Set(vi.mocked(redisGet).mock.calls.map(call => call[0])).size).toBe(3);
 });

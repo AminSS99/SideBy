@@ -75,7 +75,7 @@ async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
       search_depth: depth,
       max_results: maxResults,
       include_answer: false,
-      include_raw_content: params.includeRawContent ?? true,
+      include_raw_content: params.includeRawContent === true,
       include_images: false,
     }),
   });
@@ -100,7 +100,9 @@ async function fetchTavily(params: SearchParams): Promise<SearchResult[]> {
     url: normalizeUrl(r.url),
     content: r.content.slice(0, 800),
     score: r.score,
-    rawContent: r.raw_content?.slice(0, 4000),
+    ...(params.includeRawContent === true && r.raw_content
+      ? { rawContent: r.raw_content.slice(0, 4000) }
+      : {}),
   }));
 
   return results;
@@ -121,7 +123,7 @@ async function fetchKeenable(params: SearchParams): Promise<SearchResult[]> {
       query: params.query,
       max_results: params.maxResults || 6,
       mode: "pro",
-      snippet_max_length: params.includeRawContent === false ? 800 : 4000,
+      snippet_max_length: params.includeRawContent === true ? 4000 : 800,
     }),
   });
   if (!response.ok) {
@@ -138,7 +140,7 @@ async function fetchKeenable(params: SearchParams): Promise<SearchResult[]> {
       url: normalizeUrl(r.url),
       content: text.slice(0, 800),
       score: Math.max(0.1, 1 - index * 0.1),
-      rawContent: params.includeRawContent === false ? undefined : text.slice(0, 4000),
+      rawContent: params.includeRawContent === true ? text.slice(0, 4000) : undefined,
     };
   });
 }
@@ -156,7 +158,7 @@ async function fetchExa(params: SearchParams): Promise<SearchResult[]> {
       query: params.query,
       numResults: params.maxResults || 6,
       type: "auto",
-      contents: { text: { maxCharacters: 4000 } },
+      contents: { text: { maxCharacters: params.includeRawContent === true ? 4000 : 800 } },
     }),
   });
   if (!response.ok) {
@@ -171,7 +173,7 @@ async function fetchExa(params: SearchParams): Promise<SearchResult[]> {
     url: normalizeUrl(r.url),
     content: (r.text || "").slice(0, 800),
     score: typeof r.score === "number" ? r.score : Math.max(0.1, 1 - index * 0.1),
-    rawContent: params.includeRawContent === false ? undefined : (r.text || "").slice(0, 4000),
+    rawContent: params.includeRawContent === true ? (r.text || "").slice(0, 4000) : undefined,
   }));
 }
 
@@ -230,7 +232,7 @@ async function fetchParallel(params: SearchParams): Promise<SearchResult[]> {
       url: normalizeUrl(r.url),
       content: text.slice(0, 800),
       score: Math.max(0.1, 1 - index * 0.1),
-      rawContent: params.includeRawContent === false ? undefined : text.slice(0, 4000),
+      rawContent: params.includeRawContent === true ? text.slice(0, 4000) : undefined,
     };
   });
 }
@@ -256,7 +258,7 @@ const providerCooldownUntil = new Map<string, number>();
 export async function searchTavily(params: SearchParams): Promise<SearchResult[]> {
   const maxResults = params.maxResults || 6;
   const depth = params.searchDepth || "basic";
-  const cache = cacheKey(params.query, maxResults, depth, params.includeRawContent !== false);
+  const cache = cacheKey(params.query, maxResults, depth, params.includeRawContent === true);
 
   const cached = await redisGet<SearchResult[]>(cache);
   if (cached) {

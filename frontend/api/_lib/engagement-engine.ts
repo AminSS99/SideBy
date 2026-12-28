@@ -70,19 +70,20 @@ const activeFrequency = (value: string): Exclude<EngagementFrequency, "off"> =>
   value === "light" || value === "lively" ? value : "balanced";
 
 async function hasDevice(db: DbClient, userId: string): Promise<boolean> {
-  const webRows = await db
-    .select({ id: pushSubscriptions.id })
-    .from(pushSubscriptions)
-    .where(eq(pushSubscriptions.clerkUserId, userId))
-    .limit(1);
-  if (webRows.length > 0) return true;
-  const appleRows = await db
-    .select({ id: apnsDevices.id })
-    .from(apnsDevices)
-    .where(eq(apnsDevices.clerkUserId, userId))
-    .limit(1)
-    .catch(() => []);
-  return appleRows.length > 0;
+  const [webRows, appleRows] = await Promise.all([
+    db
+      .select({ id: pushSubscriptions.id })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.clerkUserId, userId))
+      .limit(1),
+    db
+      .select({ id: apnsDevices.id })
+      .from(apnsDevices)
+      .where(eq(apnsDevices.clerkUserId, userId))
+      .limit(1)
+      .catch(() => []),
+  ]);
+  return webRows.length > 0 || appleRows.length > 0;
 }
 
 /**
@@ -420,12 +421,16 @@ async function bootstrapSubscribedUsers(db: DbClient, now: Date, rng: Rng): Prom
     .where(isNull(pushEngagementState.clerkUserId))
     .limit(100);
 
-  for (const row of missing) {
-    await db
-      .insert(pushEngagementState)
-      .values({ clerkUserId: row.userId, nextEligibleAt: planWelcomeAt(now, null, rng) })
-      .onConflictDoNothing();
-  }
+  if (missing.length === 0) return 0;
+  await db
+    .insert(pushEngagementState)
+    .values(
+      missing.map((row) => ({
+        clerkUserId: row.userId,
+        nextEligibleAt: planWelcomeAt(now, null, rng),
+      })),
+    )
+    .onConflictDoNothing();
   return missing.length;
 }
 

@@ -16,7 +16,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql, type SQL
 import { z } from "zod";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../_lib/auth.js";
-import { getAccessibleWorkspaces } from "../_lib/db-auth.js";
+import { getAccessibleWorkspaceIds } from "../_lib/db-auth.js";
 import { sendJson } from "../_lib/sideby.js";
 import { methodNotAllowed, sendRouteError } from "../_lib/route-utils.js";
 import { createDbClient } from "../../src/db/index.js";
@@ -49,7 +49,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       Object.fromEntries(Object.entries(request.query ?? {}).map(([key, value]) => [key, first(value)]).filter(([, value]) => value !== undefined && value !== "")),
     );
     const db = createDbClient();
-    const workspaceIds = (await getAccessibleWorkspaces(db, auth.userId)).map((workspace) => workspace.id);
+    const workspaceIds = await getAccessibleWorkspaceIds(db, auth.userId);
     const access = workspaceIds.length
       ? or(inArray(comparisons.workspaceId, workspaceIds), and(isNull(comparisons.workspaceId), eq(comparisons.clerkUserId, auth.userId)))!
       : and(isNull(comparisons.workspaceId), eq(comparisons.clerkUserId, auth.userId))!;

@@ -6,7 +6,7 @@
  * public rows. A public row without input_scope='public' can be a reuse
  * derivative of private research and must never surface.
  */
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { embedText, toVectorLiteral } from "./embeddings.js";
 import type { DbClient } from "../../src/db/index.js";
 import { getAccessibleWorkspaces } from "./db-auth.js";
@@ -66,11 +66,13 @@ export async function searchComparisonLibrary(
   auth: LibraryAuth,
   query: string,
   limit: number,
+  options?: { queryEmbedding?: number[] | null; skipSemantic?: boolean; accessFilter?: SQL },
 ): Promise<LibraryHit[]> {
-  const accessFilter = await libraryAccessFilter(db, auth);
+  const accessFilter = options?.accessFilter ?? (await libraryAccessFilter(db, auth));
 
-  // 1. Keyword matches: what people expect when they type an entity name.
-  const keywordRows = getRows<Row>(await db.execute(sql`
+  // Run keyword and semantic searches concurrently. Semantic search stays
+  // best-effort so an embedding outage degrades to keyword-only.
+  const keywordPromise = db.execute(sql`
     select id, query, slug, status, source_count, overall_confidence, updated_at, clerk_user_id,
       1.0::float as similarity
     from comparisons
@@ -79,28 +81,35 @@ export async function searchComparisonLibrary(
       and ${accessFilter}
     order by (clerk_user_id = ${auth.userId}) desc, updated_at desc
     limit ${limit}
-  `));
+  `);
 
-  // 2. Semantic matches by meaning. Best-effort: an embedding outage
-  //    degrades to keyword-only instead of failing the request.
-  let semanticRows: Row[] = [];
-  if (query.trim().length >= 3) {
-    try {
-      const vectorLiteral = toVectorLiteral(await embedText(query));
-      semanticRows = getRows<Row>(await db.execute(sql`
-        select id, query, slug, status, source_count, overall_confidence, updated_at, clerk_user_id,
-          (1 - (query_embedding <=> ${vectorLiteral}::vector))::float as similarity
-        from comparisons
-        where query_embedding is not null
-          and status = 'completed'
-          and ${accessFilter}
-        order by query_embedding <=> ${vectorLiteral}::vector
-        limit ${limit}
-      `)).filter((row) => Number(row.similarity) >= MIN_SEMANTIC_SIMILARITY);
-    } catch {
-      semanticRows = [];
-    }
-  }
+  const semanticPromise =
+    !options?.skipSemantic && query.trim().length >= 3
+      ? (async (): Promise<Row[]> => {
+          try {
+            const vector =
+              options?.queryEmbedding && options.queryEmbedding.length > 0
+                ? options.queryEmbedding
+                : await embedText(query);
+            const vectorLiteral = toVectorLiteral(vector);
+            return getRows<Row>(await db.execute(sql`
+              select id, query, slug, status, source_count, overall_confidence, updated_at, clerk_user_id,
+                (1 - (query_embedding <=> ${vectorLiteral}::vector))::float as similarity
+              from comparisons
+              where query_embedding is not null
+                and status = 'completed'
+                and ${accessFilter}
+              order by query_embedding <=> ${vectorLiteral}::vector
+              limit ${limit}
+            `)).filter((row) => Number(row.similarity) >= MIN_SEMANTIC_SIMILARITY);
+          } catch {
+            return [];
+          }
+        })()
+      : Promise.resolve([] as Row[]);
+
+  const [keywordResult, semanticRows] = await Promise.all([keywordPromise, semanticPromise]);
+  const keywordRows = getRows<Row>(keywordResult);
 
   const merged = new Map<string, Row>();
   for (const row of [...keywordRows, ...semanticRows]) {
