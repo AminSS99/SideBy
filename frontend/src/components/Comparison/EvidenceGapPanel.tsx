@@ -107,8 +107,14 @@ export function EvidenceGapPanel({
       if (!res.ok) return null;
       const data = (await res.json()) as {
         usage?: { followUp?: { remaining?: number; limit?: number } };
+        monthly?: { followUp?: { remaining?: number; limit?: number } };
+        canonicalPlan?: string;
       };
-      const followUp = data.usage?.followUp;
+      // Flow's follow-up limit is monthly.
+      const followUp =
+        data.canonicalPlan === "flow" && data.monthly?.followUp
+          ? data.monthly.followUp
+          : data.usage?.followUp;
       return typeof followUp?.remaining === "number" && typeof followUp?.limit === "number"
         ? { remaining: followUp.remaining, limit: followUp.limit }
         : null;
@@ -178,6 +184,7 @@ export function EvidenceGapPanel({
         ...current,
         [gap.question]: { text: data.answer, type: data.type, confidence: data.confidence },
       }));
+      void quotaQuery.refetch();
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
       toast.error(t("dw.gaps.toast.failed"), { description: describeApiFailure(error) });
