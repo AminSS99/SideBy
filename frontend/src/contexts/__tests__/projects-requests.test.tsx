@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectsProvider } from "@/contexts/ProjectsContext";
 
@@ -16,7 +16,8 @@ const at = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <ProjectsProvider>
-        <p>page</p>
+        <Link to="/about">leave</Link>
+        <Link to="/app/projects">return</Link>
       </ProjectsProvider>
     </MemoryRouter>,
   );
@@ -37,5 +38,16 @@ describe("project requests", () => {
   it("loads the workspace's projects in the app", async () => {
     at("/app/projects");
     await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(1));
+  });
+
+  it("asks again on return after a failed load", async () => {
+    apiFetch.mockRejectedValueOnce(new Error("offline"));
+    at("/app/projects");
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    fireEvent.click(screen.getByText("leave"));
+    fireEvent.click(screen.getByText("return"));
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledTimes(2));
   });
 });

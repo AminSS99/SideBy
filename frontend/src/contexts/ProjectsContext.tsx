@@ -125,6 +125,8 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
       }
     } catch (err) {
       if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+      // A failed load is not a load: returning to the app must ask again.
+      loadedForRef.current = null;
       setError(err instanceof Error ? err.message : "Failed to load projects.");
       setProjects([]);
       setActiveProjectIdState(null);
