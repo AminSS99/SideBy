@@ -6,6 +6,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { authenticateRequest } from "./auth.js";
 import { checkRouteLimit, formatLimitError } from "./rate-limit.js";
 import type { RateLimitAction } from "./rate-limit.js";
+import type { BillingPlan } from "./subscription.js";
 import { buildPlanLimitPayload, type PlanFeatureGate } from "../../src/lib/snapsolve-plans.js";
 import { sendJson } from "./sideby.js";
 import { assertRedisAvailable } from "./redis.js";
@@ -100,7 +101,7 @@ export async function withRateLimit(
   response: VercelResponse,
   action: RateLimitAction | "entityImages",
   handler: () => Promise<unknown>,
-  options?: { cost?: number },
+  options?: { cost?: number; resolvedPlan?: BillingPlan },
 ): Promise<unknown> {
   const auth = await authenticateRequest(request);
   const ip = getClientIp(request);
@@ -108,7 +109,7 @@ export async function withRateLimit(
 
   const admission = await admitOrCapacity(response, () => action === "entityImages"
     ? checkEntityImageUserLimit(auth.userId)
-    : checkRouteLimit(auth.userId, ip, action, auth.orgId, cost));
+    : checkRouteLimit(auth.userId, ip, action, auth.orgId, cost, options?.resolvedPlan));
   if ("sent" in admission) return admission.sent;
   const limitResult = admission.result;
 

@@ -204,26 +204,27 @@ export default async function handler(
 
       const workspace = await resolveOrgWorkspace(db, auth.userId, workspaceId);
 
-      const memberRows = await db
-        .select({
-          id: memberships.id,
-          userId: memberships.userId,
-          role: memberships.role,
-          email: users.email,
-          name: users.name,
-          avatarUrl: users.avatarUrl,
-          joinedAt: memberships.createdAt,
-        })
-        .from(memberships)
-        .leftJoin(users, eq(users.id, memberships.userId))
-        .where(eq(memberships.organizationId, workspace.ownerId));
-
-      const invitationRows = await db
-        .select()
-        .from(teamInvitations)
-        .where(eq(teamInvitations.organizationId, workspace.ownerId))
-        .orderBy(desc(teamInvitations.createdAt))
-        .limit(50);
+      const [memberRows, invitationRows] = await Promise.all([
+        db
+          .select({
+            id: memberships.id,
+            userId: memberships.userId,
+            role: memberships.role,
+            email: users.email,
+            name: users.name,
+            avatarUrl: users.avatarUrl,
+            joinedAt: memberships.createdAt,
+          })
+          .from(memberships)
+          .leftJoin(users, eq(users.id, memberships.userId))
+          .where(eq(memberships.organizationId, workspace.ownerId)),
+        db
+          .select()
+          .from(teamInvitations)
+          .where(eq(teamInvitations.organizationId, workspace.ownerId))
+          .orderBy(desc(teamInvitations.createdAt))
+          .limit(50),
+      ]);
 
       return sendJson(response, {
         members: memberRows.map((member) => ({

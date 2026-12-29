@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useSearchParams } from "react-router-dom";
 import { ContextualSuggestions } from "../ContextualSuggestions";
 import { deriveContextualSuggestions } from "@/lib/contextualSuggestions";
-import { I18nProvider } from "@/i18n";
+import { I18nProvider, loadLanguage } from "@/i18n";
+
+beforeAll(async () => {
+  await loadLanguage("az");
+});
 
 const suggestions = deriveContextualSuggestions({
   entities: { a: { name: "Bakı" }, b: { name: "Tbilisi" } }, taxonomy: { category: "place" },

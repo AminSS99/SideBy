@@ -24,11 +24,22 @@ const MAX_DEPTH = 6;
 
 /**
  * Postgres detail text such as `Key (clerk_user_id)=(user_123)` echoes row
- * values. The column list is bounded; the value is redacted by a linear scan.
+ * values. Scanned linearly with `indexOf("Key (")` to avoid regex rescans on
+ * adversarial input with repeated `Key (` prefixes and no `)=(`.
  */
-const KEY_DETAIL_PREFIX = /\bKey \([^)\n]{0,200}\)=\(/g;
+const KEY_DETAIL_MARKER = "Key (";
+const KEY_DETAIL_MAX_COLUMNS_LEN = 200;
 
 const BEARER_TOKEN = /\bbearer\s+[^\s"',]+/gi;
+
+function isWordChar(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    code === 95
+  );
+}
 
 function dropParamsTail(text: string): string {
   const stripped = text.replace(PARAMS_TAIL, "");
@@ -41,13 +52,38 @@ function dropParamsTail(text: string): string {
  * `([redacted])`. An unterminated value is redacted to the end of its line.
  */
 function redactKeyDetails(text: string): string {
-  KEY_DETAIL_PREFIX.lastIndex = 0;
   let output = "";
   let copiedUpTo = 0;
   let matched = false;
-  for (let match = KEY_DETAIL_PREFIX.exec(text); match; match = KEY_DETAIL_PREFIX.exec(text)) {
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const start = text.indexOf(KEY_DETAIL_MARKER, searchFrom);
+    if (start === -1) break;
+    if (start > 0 && isWordChar(text.charCodeAt(start - 1))) {
+      searchFrom = start + 1;
+      continue;
+    }
+    const colsStart = start + KEY_DETAIL_MARKER.length;
+    const colsEndLimit = Math.min(text.length, colsStart + KEY_DETAIL_MAX_COLUMNS_LEN);
+    let colsEnd = colsStart;
+    while (colsEnd < colsEndLimit) {
+      const ch = text.charCodeAt(colsEnd);
+      if (ch === 41 || ch === 10) break; // ')' or '\n'
+      colsEnd += 1;
+    }
+    if (
+      colsEnd >= text.length ||
+      text.charCodeAt(colsEnd) !== 41 ||
+      text.charCodeAt(colsEnd + 1) !== 61 || // '='
+      text.charCodeAt(colsEnd + 2) !== 40 // '('
+    ) {
+      // Advance past only the marker so a nested/later `Key (col)=(val)` inside
+      // an unterminated or overlong `Key (` span is never skipped.
+      searchFrom = start + KEY_DETAIL_MARKER.length;
+      continue;
+    }
     matched = true;
-    const valueStart = match.index + match[0].length;
+    const valueStart = colsEnd + 3;
     let depth = 1;
     let index = valueStart;
     for (; index < text.length && text[index] !== "\n"; index += 1) {
@@ -56,7 +92,7 @@ function redactKeyDetails(text: string): string {
     }
     output += `${text.slice(copiedUpTo, valueStart - 1)}([redacted])`;
     copiedUpTo = depth === 0 ? index + 1 : index;
-    KEY_DETAIL_PREFIX.lastIndex = copiedUpTo;
+    searchFrom = copiedUpTo;
   }
   return matched ? output + text.slice(copiedUpTo) : text;
 }

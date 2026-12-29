@@ -7,7 +7,7 @@
  * - DELETE /api/knowledge/documents/:id
  */
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { del, put } from "@vercel/blob";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -263,7 +263,12 @@ async function uploadDocument(
     };
     captureServerEvent(auth.userId, "knowledge_upload_started", eventBase);
 
-    const buffer = await readFile(parsed.file.filepath);
+    let buffer: Buffer;
+    try {
+      buffer = await readFile(parsed.file.filepath);
+    } finally {
+      await unlink(parsed.file.filepath).catch(() => undefined);
+    }
     const blobKey = buildKnowledgeBlobKey({
       workspaceId: parsed.workspaceId,
       documentId,

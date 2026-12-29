@@ -133,6 +133,26 @@ export async function redisGet<T>(key: string): Promise<T | null> {
   return value ?? null;
 }
 
+export async function redisMget<T>(keys: string[]): Promise<Array<T | null>> {
+  if (keys.length === 0) return [];
+  const redis = getRedis();
+  if (!redis) {
+    if (!(await ensurePgStore())) return keys.map(() => null);
+    const sql = getPgSql();
+    if (!sql) return keys.map(() => null);
+    const rows = await sql`
+      select key, value
+      from sideby_runtime_kv
+      where key = any(${keys})
+        and (expires_at is null or expires_at > now())
+    ` as Array<{ key: string; value: T }>;
+    const byKey = new Map(rows.map((row) => [row.key, row.value]));
+    return keys.map((key) => byKey.get(key) ?? null);
+  }
+  const values = await redis.mget<Array<T | null>>(...keys);
+  return keys.map((_, index) => values?.[index] ?? null);
+}
+
 export async function redisSet<T>(
   key: string,
   value: T,

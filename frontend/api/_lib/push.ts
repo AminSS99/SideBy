@@ -4,7 +4,7 @@
  * clearly-typed notifications when a comparison completes or fails — never on
  * progress updates.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import webpush from "web-push";
 import { z } from "zod";
 import { createDbClient, type DbClient } from "../../src/db/index.js";
@@ -215,9 +215,9 @@ async function pruneExcessSubscriptions(db: DbClient, clerkUserId: string): Prom
 
   // Keep the most recently seen devices; without the ordering this could
   // delete the subscription that was just registered.
-  const excessIds = rows.slice(MAX_SUBSCRIPTIONS_PER_USER);
-  for (const row of excessIds) {
-    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, row.id));
+  const excessIds = rows.slice(MAX_SUBSCRIPTIONS_PER_USER).map((row) => row.id);
+  if (excessIds.length > 0) {
+    await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, excessIds));
   }
 }
 
@@ -283,6 +283,9 @@ export type PushSender = typeof webpush.sendNotification;
 
 const PUSH_ATTEMPTS = 2;
 const PUSH_RETRY_DELAY_MS = 750;
+/** A hung push service must not hold the research job open. */
+const PUSH_TIMEOUT_MS = 10_000;
+const NETWORK_ERROR_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EAI_AGAIN"]);
 
 /** Default delivery via web-push; maps 404/410 to "expired subscription". */
 export const deliverToSubscription = async (
@@ -303,6 +306,7 @@ export const deliverToSubscription = async (
       JSON.stringify(payload),
       {
         TTL: 60 * 60 * 24, // 24h — notifications older than a day are noise
+        timeout: PUSH_TIMEOUT_MS,
         // Results the user is waiting for should wake an idle phone.
         urgency: RESULT_TYPES.has(payload.type) ? "high" : "normal",
       },
@@ -322,8 +326,13 @@ export const deliverToSubscription = async (
         return { ok: false, expired: true, error: `subscription-${statusCode}` };
       }
 
-      // Throttling and push-service errors clear quickly: try once more.
-      const transient = statusCode === 429 || (statusCode !== undefined && statusCode >= 500);
+      // Throttling, push-service errors and dropped connections clear quickly:
+      // try once more. A duplicate replaces itself because the tag is the same.
+      const code = (error as { code?: unknown } | null)?.code;
+      const transient =
+        statusCode === 429 ||
+        (statusCode !== undefined && statusCode >= 500) ||
+        (typeof code === "string" && NETWORK_ERROR_CODES.has(code));
       if (transient && attempt < PUSH_ATTEMPTS) {
         await new Promise((resolve) => setTimeout(resolve, PUSH_RETRY_DELAY_MS));
         continue;
@@ -528,11 +537,9 @@ export async function notifyUserOfComparisonEvent(params: {
 
     // Prune dead browser endpoints so future sends stay fast (dead APNs tokens were pruned above).
     if (webSummary.expiredEndpoints.length > 0) {
-      for (const endpoint of webSummary.expiredEndpoints) {
-        await db
-          .delete(pushSubscriptions)
-          .where(eq(pushSubscriptions.endpoint, endpoint));
-      }
+      await db
+        .delete(pushSubscriptions)
+        .where(inArray(pushSubscriptions.endpoint, webSummary.expiredEndpoints));
       logger.info("Pruned expired push subscriptions", {
         count: webSummary.expiredEndpoints.length,
       });

@@ -155,4 +155,15 @@ describe("server Sentry scrubbing (M-1)", () => {
     expect(error.cause).toBeUndefined();
     expect(tags).toEqual({ pg_code: "23503", pg_constraint: "fk_users", error_type: "DrizzleQueryError" });
   });
+
+  it("still redacts a valid Key (col)=(val) after an unterminated or overlong Key ( prefix", () => {
+    const overlong = `Key (${"a".repeat(195)} Key (email)=(secret@example.com)`;
+    expect(stripQueryParams(overlong)).toBe(
+      `Key (${"a".repeat(195)} Key (email)=([redacted])`,
+    );
+    const shortNested = "Key (foo Key (email)=(secret@example.com)";
+    expect(stripQueryParams(shortNested)).toBe(
+      "Key (foo Key (email)=([redacted])",
+    );
+  });
 });

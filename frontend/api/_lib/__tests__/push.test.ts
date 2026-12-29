@@ -164,6 +164,28 @@ describe("deliverToSubscription", () => {
     delete process.env.VAPID_PRIVATE_KEY;
   });
 
+  it("retries a dropped connection once, with a time limit on each send", async () => {
+    const { default: webpush } = await import("web-push");
+    const vapidKeys = webpush.generateVAPIDKeys();
+    process.env.VAPID_PUBLIC_KEY = vapidKeys.publicKey;
+    process.env.VAPID_PRIVATE_KEY = vapidKeys.privateKey;
+    vi.resetModules();
+    const pushModule = await import("../push.js");
+    const sendNotification = vi
+      .fn()
+      .mockRejectedValueOnce(Object.assign(new Error("reset"), { code: "ECONNRESET" }))
+      .mockResolvedValue({ statusCode: 201 });
+
+    const result = await pushModule.deliverToSubscription(makeSubscription(), buildTestPayload(), sendNotification);
+
+    expect(result.ok).toBe(true);
+    expect(sendNotification).toHaveBeenCalledTimes(2);
+    expect(sendNotification.mock.calls[0][2]).toMatchObject({ timeout: 10_000 });
+
+    delete process.env.VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+  });
+
   it("asks for urgent delivery of results and retries a push-service error once", async () => {
     const { default: webpush } = await import("web-push");
     const vapidKeys = webpush.generateVAPIDKeys();

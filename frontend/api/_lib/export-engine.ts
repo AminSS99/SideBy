@@ -2,7 +2,7 @@
  * Export engine for SideBy comparisons.
  * Supports Markdown, compact Markdown Table, and JSON exports.
  */
-import { eq } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import { createDbClient } from "../../src/db/index.js";
 import {
   comparisons,
@@ -314,10 +314,13 @@ export async function exportComparison(
       .select()
       .from(comparisonSources)
       .where(eq(comparisonSources.comparisonId, comparisonId)),
-    db
-      .select()
-      .from(comparisonFacts)
-      .where(eq(comparisonFacts.comparisonId, comparisonId)),
+    (() => {
+      const { embedding: _embedding, ...factColumns } = getTableColumns(comparisonFacts);
+      return db
+        .select(factColumns)
+        .from(comparisonFacts)
+        .where(eq(comparisonFacts.comparisonId, comparisonId));
+    })(),
     db
       .select()
       .from(comparisonScores)
@@ -366,7 +369,10 @@ export async function exportComparison(
       entities: entitiesRaw,
       dimensions: dimensionsRaw,
       sources: sourcesRaw,
-      facts: factsRaw.map(({ embedding: _embedding, ...rest }) => rest),
+      facts: factsRaw.map((row) => {
+        const { embedding: _embedding, ...rest } = row as typeof row & { embedding?: unknown };
+        return rest;
+      }),
       scores: scoresRaw,
       verdict: verdictRaw ?? undefined,
       questions,
@@ -380,7 +386,10 @@ export async function exportComparison(
       entities: entitiesRaw,
       dimensions: dimensionsRaw,
       sources: sourcesRaw,
-      facts: factsRaw,
+      facts: factsRaw.map((row) => {
+        const { embedding: _embedding, ...rest } = row as typeof row & { embedding?: unknown };
+        return rest;
+      }),
       scores: scoresRaw,
       verdict: verdictRaw,
     },

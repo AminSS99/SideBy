@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import type { DbClient } from "../../src/db/index.js";
 import { comparisons } from "../../src/db/schema.js";
-import { canAccessComparisonAsMember } from "./db-auth.js";
+import { canAccessWorkspace } from "./db-auth.js";
 import { httpError } from "./route-utils.js";
 import type { InsightResult } from "../../src/lib/insights/index.js";
 
@@ -17,8 +17,14 @@ export type ComparisonRow = {
 };
 
 /** Member-only access (owner or workspace member) — never granted by public visibility. */
-export async function requireMemberComparison(db: DbClient, userId: string, comparisonId: string): Promise<ComparisonRow> {
-  if (!(await canAccessComparisonAsMember(db, userId, comparisonId))) throw httpError(404, "Comparison not found.");
+export async function requireMemberComparison(
+  db: DbClient,
+  userId: string,
+  comparisonId: string,
+  options?: { includeResult?: boolean },
+): Promise<ComparisonRow> {
+  if (!userId) throw httpError(404, "Comparison not found.");
+  const includeResult = options?.includeResult !== false;
   const [row] = await db
     .select({
       id: comparisons.id,
@@ -27,13 +33,20 @@ export async function requireMemberComparison(db: DbClient, userId: string, comp
       clerkUserId: comparisons.clerkUserId,
       workspaceId: comparisons.workspaceId,
       taxonomyCategory: comparisons.taxonomyCategory,
-      result: comparisons.result,
+      ...(includeResult ? { result: comparisons.result } : {}),
     })
     .from(comparisons)
     .where(eq(comparisons.id, comparisonId))
     .limit(1);
   if (!row) throw httpError(404, "Comparison not found.");
-  return { ...row, result: (row.result as InsightResult | null) ?? null };
+  const allowed = row.workspaceId
+    ? await canAccessWorkspace(db, userId, row.workspaceId)
+    : row.clerkUserId === userId;
+  if (!allowed) throw httpError(404, "Comparison not found.");
+  return {
+    ...row,
+    result: includeResult ? ((row as { result?: unknown }).result as InsightResult | null) ?? null : null,
+  };
 }
 
 export const entityName = (row: ComparisonRow, key: "a" | "b") => row.result?.entities?.[key]?.name?.trim() || key.toUpperCase();

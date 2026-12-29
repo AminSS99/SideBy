@@ -5,100 +5,6 @@ import { flushBetterStackLogs, logger } from "./_lib/log.js";
 // Initialize Sentry at module level
 initServerSentry();
 
-// Comparison routes
-import comparisonsIndex from "./_routes/comparisons/index.js";
-import comparisonsBySlug from "./_routes/comparisons/by-slug/[slug].js";
-import comparisonsId from "./_routes/comparisons/[id].js";
-import comparisonsIdActions from "./_routes/comparisons/[id]/actions.js";
-import comparisonsIdDiff from "./_routes/comparisons/[id]/diff.js";
-import comparisonsIdManage from "./_routes/comparisons/[id]/manage.js";
-import comparisonsIdNotes from "./_routes/comparisons/[id]/notes.js";
-import comparisonsIdVersions from "./_routes/comparisons/[id]/versions.js";
-import comparisonsIdVisibility from "./_routes/comparisons/[id]/visibility.js";
-import comparisonsIdTranslate from "./_routes/comparisons/[id]/translate.js";
-import comparisonsIdPublicSnapshot from "./_routes/comparisons/[id]/public-snapshot.js";
-import comparisonsValidate from "./_routes/comparisons/validate.js";
-import comparisonsIdVotes from "./_routes/comparisons/[id]/votes.js";
-import comparisonsIdFactFlags from "./_routes/comparisons/[id]/fact-flags.js";
-import comparisonsIdInsights from "./_routes/comparisons/[id]/insights.js";
-import comparisonsIdBenchmarks from "./_routes/comparisons/[id]/benchmarks.js";
-import comparisonsIdImages from "./_routes/comparisons/[id]/images.js";
-import comparisonsIdRelated from "./_routes/comparisons/[id]/related.js";
-import comparisonsIdActivity from "./_routes/comparisons/[id]/activity.js";
-import comparisonsIdPriceHistory from "./_routes/comparisons/[id]/price-history.js";
-
-// Research workspace routes
-import collectionsHandler from "./_routes/collections.js";
-import publicCollectionsHandler from "./_routes/public-collections.js";
-import priorityProfilesHandler from "./_routes/priority-profiles.js";
-import comparisonTemplatesHandler from "./_routes/comparison-templates.js";
-import priceAlertsHandler from "./_routes/price-alerts.js";
-import notificationsHandler from "./_routes/notifications.js";
-import preferencesHandler from "./_routes/preferences.js";
-import aiLedgerHandler from "./_routes/ai-ledger.js";
-import libraryHandler from "./_routes/library.js";
-
-// V1 routes
-import v1ComparisonsIndex from "./_routes/v1/comparisons/index.js";
-import v1ComparisonsId from "./_routes/v1/comparisons/[id].js";
-import v1ComparisonsIdExport from "./_routes/v1/comparisons/[id]/export.js";
-import v1ComparisonsIdFollowups from "./_routes/v1/comparisons/[id]/followups.js";
-
-// Webhook routes
-import webhooksClerk from "./_routes/webhooks/clerk.js";
-import webhooksSubscriptions from "./_routes/webhooks/subscriptions.js";
-import webhooksSubscriptionsId from "./_routes/webhooks/subscriptions/[id].js";
-
-// Billing routes
-import billingCheckout from "./_routes/billing/checkout.js";
-import billingLifecycle from "./_routes/billing/lifecycle.js";
-import billingPortal from "./_routes/billing/portal.js";
-
-// Other single routes
-import accountHandler from "./_routes/account.js";
-import apiKeysHandler from "./_routes/api-keys.js";
-import apiKeysIdHandler from "./_routes/api-keys/[id].js";
-import chatHandler from "./_routes/chat.js";
-import comparisonContextHandler from "./_routes/comparison-context.js";
-import consentHandler from "./_routes/consent.js";
-import csrfHandler from "./_routes/csrf.js";
-import decisionMatricesHandler from "./_routes/decision-matrices.js";
-import ecosystemSessionHandler from "./_routes/ecosystem-session.js";
-import feedbackHandler from "./_routes/feedback.js";
-import healthHandler from "./_routes/health.js";
-import healthDbHandler from "./_routes/health/db.js";
-import integrationsSlack from "./_routes/integrations/slack.js";
-import jobsDrain from "./_routes/jobs/drain.js";
-import jobsEngagement from "./_routes/jobs/engagement.js";
-import openapiHandler from "./_routes/openapi.js";
-import promptsHandler from "./_routes/prompts.js";
-import pushSubscribe from "./_routes/push/subscribe.js";
-import pushUnsubscribe from "./_routes/push/unsubscribe.js";
-import pushStatus from "./_routes/push/status.js";
-import pushActivity from "./_routes/push/activity.js";
-import pushPreferences from "./_routes/push/preferences.js";
-import pushTestSend from "./_routes/push/test-send.js";
-import pushApnsDevices from "./_routes/push/apns/devices.js";
-import pushApnsLiveActivities from "./_routes/push/apns/live-activities.js";
-import appleAppSiteAssociation from "./_routes/apple-app-site-association.js";
-import assetlinksHandler from "./_routes/assetlinks.js";
-import handoffHandler from "./_routes/handoff.js";
-import syncEventsHandler from "./_routes/sync/events.js";
-import discoveriesCurrent from "./_routes/discoveries/current.js";
-import discoveriesEvent from "./_routes/discoveries/event.js";
-import searchHandler from "./_routes/search.js";
-import webSearchHandler from "./_routes/web-search.js";
-import logosHandler from "./_routes/logos.js";
-import seoSitemap from "./_routes/seo/sitemap.js";
-import seoPage from "./_routes/seo/page.js";
-import settingsHandler from "./_routes/settings.js";
-import sourceFeedbackHandler from "./_routes/source-feedback.js";
-import teamHandler from "./_routes/team.js";
-import usageHandler from "./_routes/usage.js";
-import watchlistsHandler from "./_routes/watchlists.js";
-import watchlistsRunHandler from "./_routes/watchlists-run.js";
-import workspaceHandler from "./_routes/workspace.js";
-
 export const config = {
   runtime: "nodejs",
   // This catch-all owns the lifetime of waitUntil research jobs as well as
@@ -113,11 +19,159 @@ export const config = {
 };
 
 type ApiHandler = (req: VercelRequest, res: VercelResponse) => unknown | Promise<unknown>;
+type RouteLoader = () => Promise<{ default: ApiHandler }>;
 
-async function loadKnowledgeHandler(): Promise<ApiHandler> {
-  const module = await import("./_routes/knowledge.js");
-  return module.default;
+const handlerCache = new Map<RouteLoader, Promise<ApiHandler>>();
+
+function invokeLazy(loader: RouteLoader, request: VercelRequest, response: VercelResponse) {
+  let pending = handlerCache.get(loader);
+  if (!pending) {
+    pending = loader()
+      .then((mod) => mod.default)
+      .catch((error) => {
+        // Evict failed imports so transient errors do not poison a warm instance.
+        handlerCache.delete(loader);
+        throw error;
+      });
+    handlerCache.set(loader, pending);
+  }
+  return pending.then((routeHandler) => routeHandler(request, response));
 }
+
+// Static string literals inside thunks keep @vercel/nft tracing intact inside
+// the single catch-all serverless function while avoiding eager evaluation of
+// all 82 routes on lightweight calls (/api/health, /api/csrf, /api/logos, etc.).
+const routes = {
+  comparisonsIndex: () => import("./_routes/comparisons/index.js"),
+  comparisonsBySlug: () => import("./_routes/comparisons/by-slug/[slug].js"),
+  comparisonsId: () => import("./_routes/comparisons/[id].js"),
+  comparisonsIdActions: () => import("./_routes/comparisons/[id]/actions.js"),
+  comparisonsIdDiff: () => import("./_routes/comparisons/[id]/diff.js"),
+  comparisonsIdManage: () => import("./_routes/comparisons/[id]/manage.js"),
+  comparisonsIdNotes: () => import("./_routes/comparisons/[id]/notes.js"),
+  comparisonsIdVersions: () => import("./_routes/comparisons/[id]/versions.js"),
+  comparisonsIdVisibility: () => import("./_routes/comparisons/[id]/visibility.js"),
+  comparisonsIdTranslate: () => import("./_routes/comparisons/[id]/translate.js"),
+  comparisonsIdPublicSnapshot: () => import("./_routes/comparisons/[id]/public-snapshot.js"),
+  comparisonsValidate: () => import("./_routes/comparisons/validate.js"),
+  comparisonsIdVotes: () => import("./_routes/comparisons/[id]/votes.js"),
+  comparisonsIdFactFlags: () => import("./_routes/comparisons/[id]/fact-flags.js"),
+  comparisonsIdInsights: () => import("./_routes/comparisons/[id]/insights.js"),
+  comparisonsIdBenchmarks: () => import("./_routes/comparisons/[id]/benchmarks.js"),
+  comparisonsIdImages: () => import("./_routes/comparisons/[id]/images.js"),
+  comparisonsIdRelated: () => import("./_routes/comparisons/[id]/related.js"),
+  comparisonsIdActivity: () => import("./_routes/comparisons/[id]/activity.js"),
+  comparisonsIdPriceHistory: () => import("./_routes/comparisons/[id]/price-history.js"),
+
+  collections: () => import("./_routes/collections.js"),
+  publicCollections: () => import("./_routes/public-collections.js"),
+  priorityProfiles: () => import("./_routes/priority-profiles.js"),
+  comparisonTemplates: () => import("./_routes/comparison-templates.js"),
+  priceAlerts: () => import("./_routes/price-alerts.js"),
+  notifications: () => import("./_routes/notifications.js"),
+  preferences: () => import("./_routes/preferences.js"),
+  aiLedger: () => import("./_routes/ai-ledger.js"),
+  library: () => import("./_routes/library.js"),
+
+  v1ComparisonsIndex: () => import("./_routes/v1/comparisons/index.js"),
+  v1ComparisonsId: () => import("./_routes/v1/comparisons/[id].js"),
+  v1ComparisonsIdExport: () => import("./_routes/v1/comparisons/[id]/export.js"),
+  v1ComparisonsIdFollowups: () => import("./_routes/v1/comparisons/[id]/followups.js"),
+
+  webhooksClerk: () => import("./_routes/webhooks/clerk.js"),
+  webhooksSubscriptions: () => import("./_routes/webhooks/subscriptions.js"),
+  webhooksSubscriptionsId: () => import("./_routes/webhooks/subscriptions/[id].js"),
+
+  billingCheckout: () => import("./_routes/billing/checkout.js"),
+  billingLifecycle: () => import("./_routes/billing/lifecycle.js"),
+  billingPortal: () => import("./_routes/billing/portal.js"),
+
+  account: () => import("./_routes/account.js"),
+  apiKeys: () => import("./_routes/api-keys.js"),
+  apiKeysId: () => import("./_routes/api-keys/[id].js"),
+  chat: () => import("./_routes/chat.js"),
+  comparisonContext: () => import("./_routes/comparison-context.js"),
+  consent: () => import("./_routes/consent.js"),
+  csrf: () => import("./_routes/csrf.js"),
+  decisionMatrices: () => import("./_routes/decision-matrices.js"),
+  ecosystemSession: () => import("./_routes/ecosystem-session.js"),
+  feedback: () => import("./_routes/feedback.js"),
+  health: () => import("./_routes/health.js"),
+  healthDb: () => import("./_routes/health/db.js"),
+  integrationsSlack: () => import("./_routes/integrations/slack.js"),
+  jobsDrain: () => import("./_routes/jobs/drain.js"),
+  jobsEngagement: () => import("./_routes/jobs/engagement.js"),
+  knowledge: () => import("./_routes/knowledge.js"),
+  openapi: () => import("./_routes/openapi.js"),
+  prompts: () => import("./_routes/prompts.js"),
+  pushSubscribe: () => import("./_routes/push/subscribe.js"),
+  pushUnsubscribe: () => import("./_routes/push/unsubscribe.js"),
+  pushStatus: () => import("./_routes/push/status.js"),
+  pushActivity: () => import("./_routes/push/activity.js"),
+  pushPreferences: () => import("./_routes/push/preferences.js"),
+  pushTestSend: () => import("./_routes/push/test-send.js"),
+  pushApnsDevices: () => import("./_routes/push/apns/devices.js"),
+  pushApnsLiveActivities: () => import("./_routes/push/apns/live-activities.js"),
+  appleAppSiteAssociation: () => import("./_routes/apple-app-site-association.js"),
+  assetlinks: () => import("./_routes/assetlinks.js"),
+  missingAsset: () => import("./_routes/missing-asset.js"),
+  handoff: () => import("./_routes/handoff.js"),
+  syncEvents: () => import("./_routes/sync/events.js"),
+  discoveriesCurrent: () => import("./_routes/discoveries/current.js"),
+  discoveriesEvent: () => import("./_routes/discoveries/event.js"),
+  search: () => import("./_routes/search.js"),
+  webSearch: () => import("./_routes/web-search.js"),
+  logos: () => import("./_routes/logos.js"),
+  seoSitemap: () => import("./_routes/seo/sitemap.js"),
+  seoPage: () => import("./_routes/seo/page.js"),
+  settings: () => import("./_routes/settings.js"),
+  sourceFeedback: () => import("./_routes/source-feedback.js"),
+  team: () => import("./_routes/team.js"),
+  usage: () => import("./_routes/usage.js"),
+  watchlists: () => import("./_routes/watchlists.js"),
+  watchlistsRun: () => import("./_routes/watchlists-run.js"),
+  workspace: () => import("./_routes/workspace.js"),
+} satisfies Record<string, RouteLoader>;
+
+const resourceHandlers: Record<string, RouteLoader> = {
+  collections: routes.collections,
+  "priority-profiles": routes.priorityProfiles,
+  "comparison-templates": routes.comparisonTemplates,
+  "price-alerts": routes.priceAlerts,
+  notifications: routes.notifications,
+};
+
+const actionSegments: Record<string, Set<string>> = {
+  "price-alerts": new Set(["evaluate"]),
+  notifications: new Set(["read-all"]),
+};
+
+const singleHandlers: Record<string, RouteLoader> = {
+  account: routes.account,
+  chat: routes.chat,
+  "comparison-context": routes.comparisonContext,
+  consent: routes.consent,
+  csrf: routes.csrf,
+  "decision-matrices": routes.decisionMatrices,
+  feedback: routes.feedback,
+  health: routes.health,
+  knowledge: routes.knowledge,
+  openapi: routes.openapi,
+  prompts: routes.prompts,
+  search: routes.search,
+  settings: routes.settings,
+  "source-feedback": routes.sourceFeedback,
+  team: routes.team,
+  usage: routes.usage,
+  watchlists: routes.watchlists,
+  "web-search": routes.webSearch,
+  "watchlists-run": routes.watchlistsRun,
+  workspace: routes.workspace,
+  preferences: routes.preferences,
+  "ai-ledger": routes.aiLedger,
+  library: routes.library,
+  logos: routes.logos,
+};
 
 export default async function handler(
   request: VercelRequest,
@@ -160,56 +214,56 @@ async function routeRequest(
   // Comparisons
   if (segment0 === "comparisons") {
     if (segment1 === "validate") {
-      return comparisonsValidate(request, response);
+      return invokeLazy(routes.comparisonsValidate, request, response);
     }
     if (segment1 === "create") {
-      return comparisonsIndex(request, response);
+      return invokeLazy(routes.comparisonsIndex, request, response);
     }
     if (segment1 === "taxonomy") {
       request.query.action = "taxonomy";
-      return comparisonsIndex(request, response);
+      return invokeLazy(routes.comparisonsIndex, request, response);
     }
     if (segment1 === "by-slug" && segment2) {
       request.query.slug = segment2;
-      return comparisonsBySlug(request, response);
+      return invokeLazy(routes.comparisonsBySlug, request, response);
     }
     if (segment1) {
       request.query.id = segment1;
-      if (segment2 === "actions") return comparisonsIdActions(request, response);
-      if (segment2 === "diff") return comparisonsIdDiff(request, response);
-      if (segment2 === "manage") return comparisonsIdManage(request, response);
-      if (segment2 === "notes") return comparisonsIdNotes(request, response);
-      if (segment2 === "public-snapshot") return comparisonsIdPublicSnapshot(request, response);
-      if (segment2 === "versions") return comparisonsIdVersions(request, response);
-      if (segment2 === "visibility") return comparisonsIdVisibility(request, response);
-      if (segment2 === "translate") return comparisonsIdTranslate(request, response);
+      if (segment2 === "actions") return invokeLazy(routes.comparisonsIdActions, request, response);
+      if (segment2 === "diff") return invokeLazy(routes.comparisonsIdDiff, request, response);
+      if (segment2 === "manage") return invokeLazy(routes.comparisonsIdManage, request, response);
+      if (segment2 === "notes") return invokeLazy(routes.comparisonsIdNotes, request, response);
+      if (segment2 === "public-snapshot") return invokeLazy(routes.comparisonsIdPublicSnapshot, request, response);
+      if (segment2 === "versions") return invokeLazy(routes.comparisonsIdVersions, request, response);
+      if (segment2 === "visibility") return invokeLazy(routes.comparisonsIdVisibility, request, response);
+      if (segment2 === "translate") return invokeLazy(routes.comparisonsIdTranslate, request, response);
       if (segment2 === "votes") {
         if (segment3) request.query.sub = segment3;
-        return comparisonsIdVotes(request, response);
+        return invokeLazy(routes.comparisonsIdVotes, request, response);
       }
-      if (segment2 === "fact-flags") return comparisonsIdFactFlags(request, response);
-      if (segment2 === "insights") return comparisonsIdInsights(request, response);
-      if (segment2 === "benchmarks") return comparisonsIdBenchmarks(request, response);
-      if (segment2 === "images") return comparisonsIdImages(request, response);
-      if (segment2 === "related") return comparisonsIdRelated(request, response);
-      if (segment2 === "activity") return comparisonsIdActivity(request, response);
-      if (segment2 === "price-history") return comparisonsIdPriceHistory(request, response);
-      return comparisonsId(request, response);
+      if (segment2 === "fact-flags") return invokeLazy(routes.comparisonsIdFactFlags, request, response);
+      if (segment2 === "insights") return invokeLazy(routes.comparisonsIdInsights, request, response);
+      if (segment2 === "benchmarks") return invokeLazy(routes.comparisonsIdBenchmarks, request, response);
+      if (segment2 === "images") return invokeLazy(routes.comparisonsIdImages, request, response);
+      if (segment2 === "related") return invokeLazy(routes.comparisonsIdRelated, request, response);
+      if (segment2 === "activity") return invokeLazy(routes.comparisonsIdActivity, request, response);
+      if (segment2 === "price-history") return invokeLazy(routes.comparisonsIdPriceHistory, request, response);
+      return invokeLazy(routes.comparisonsId, request, response);
     }
-    return comparisonsIndex(request, response);
+    return invokeLazy(routes.comparisonsIndex, request, response);
   }
 
   // Workspaces / Projects
   if (segment0 === "workspaces") {
     request.query.resource = "workspaces";
-    return workspaceHandler(request, response);
+    return invokeLazy(routes.workspace, request, response);
   }
   if (segment0 === "projects") {
     request.query.resource = "projects";
-    return workspaceHandler(request, response);
+    return invokeLazy(routes.workspace, request, response);
   }
   if (segment0 === "ecosystem" && segment1 === "session") {
-    return ecosystemSessionHandler(request, response);
+    return invokeLazy(routes.ecosystemSession, request, response);
   }
 
   // Knowledge base sub-routes
@@ -226,33 +280,21 @@ async function routeRequest(
     } else if (segment1 === "search") {
       request.query.action = "search";
     }
-    const knowledgeHandler = await loadKnowledgeHandler();
-    return knowledgeHandler(request, response);
+    return invokeLazy(routes.knowledge, request, response);
   }
 
   // V1 API
   if (segment0 === "v1" && segment1 === "comparisons") {
     if (segment2) {
       request.query.id = segment2;
-      if (segment3 === "export") return v1ComparisonsIdExport(request, response);
-      if (segment3 === "followups") return v1ComparisonsIdFollowups(request, response);
-      return v1ComparisonsId(request, response);
+      if (segment3 === "export") return invokeLazy(routes.v1ComparisonsIdExport, request, response);
+      if (segment3 === "followups") return invokeLazy(routes.v1ComparisonsIdFollowups, request, response);
+      return invokeLazy(routes.v1ComparisonsId, request, response);
     }
-    return v1ComparisonsIndex(request, response);
+    return invokeLazy(routes.v1ComparisonsIndex, request, response);
   }
 
   // Research workspace: id-addressed resources with optional sub-actions.
-  const resourceHandlers: Record<string, ApiHandler> = {
-    collections: collectionsHandler,
-    "priority-profiles": priorityProfilesHandler,
-    "comparison-templates": comparisonTemplatesHandler,
-    "price-alerts": priceAlertsHandler,
-    notifications: notificationsHandler,
-  };
-  const actionSegments: Record<string, Set<string>> = {
-    "price-alerts": new Set(["evaluate"]),
-    notifications: new Set(["read-all"]),
-  };
   if (resourceHandlers[segment0] && path.length <= 3) {
     if (segment1 && actionSegments[segment0]?.has(segment1) && segment2 === undefined) {
       request.query.sub = segment1;
@@ -260,32 +302,32 @@ async function routeRequest(
       request.query.id = segment1;
       if (segment2) request.query.sub = segment2;
     }
-    return resourceHandlers[segment0](request, response);
+    return invokeLazy(resourceHandlers[segment0], request, response);
   }
   if (segment0 === "public" && segment1 === "collections" && segment2 && segment3 === undefined) {
     request.query.slug = segment2;
-    return publicCollectionsHandler(request, response);
+    return invokeLazy(routes.publicCollections, request, response);
   }
 
   // Webhooks
   if (segment0 === "webhooks") {
-    if (segment1 === "clerk") return webhooksClerk(request, response);
+    if (segment1 === "clerk") return invokeLazy(routes.webhooksClerk, request, response);
     if (segment1 === "subscriptions") {
       if (segment2) {
         request.query.id = segment2;
-        return webhooksSubscriptionsId(request, response);
+        return invokeLazy(routes.webhooksSubscriptionsId, request, response);
       }
-      return webhooksSubscriptions(request, response);
+      return invokeLazy(routes.webhooksSubscriptions, request, response);
     }
   }
 
   // Billing
   if (segment0 === "billing") {
-    if (segment1 === "checkout") return billingCheckout(request, response);
-    if (segment1 === "portal") return billingPortal(request, response);
+    if (segment1 === "checkout") return invokeLazy(routes.billingCheckout, request, response);
+    if (segment1 === "portal") return invokeLazy(routes.billingPortal, request, response);
     if (segment1 === "lifecycle" && segment2 && segment3 === undefined) {
       request.query.action = segment2;
-      return billingLifecycle(request, response);
+      return invokeLazy(routes.billingLifecycle, request, response);
     }
   }
 
@@ -293,124 +335,97 @@ async function routeRequest(
   if (segment0 === "api-keys") {
     if (segment1) {
       request.query.id = segment1;
-      return apiKeysIdHandler(request, response);
+      return invokeLazy(routes.apiKeysId, request, response);
     }
-    return apiKeysHandler(request, response);
+    return invokeLazy(routes.apiKeys, request, response);
   }
 
   // Single-segment routes
-  const singleHandlers: Record<string, ApiHandler> = {
-    account: accountHandler,
-    chat: chatHandler,
-    "comparison-context": comparisonContextHandler,
-    consent: consentHandler,
-    csrf: csrfHandler,
-    "decision-matrices": decisionMatricesHandler,
-    feedback: feedbackHandler,
-    health: healthHandler,
-    knowledge: async (req, res) => {
-      const knowledgeHandler = await loadKnowledgeHandler();
-      return knowledgeHandler(req, res);
-    },
-    openapi: openapiHandler,
-    prompts: promptsHandler,
-    search: searchHandler,
-    settings: settingsHandler,
-    "source-feedback": sourceFeedbackHandler,
-    team: teamHandler,
-    usage: usageHandler,
-    watchlists: watchlistsHandler,
-    "web-search": webSearchHandler,
-    "watchlists-run": watchlistsRunHandler,
-    workspace: workspaceHandler,
-    preferences: preferencesHandler,
-    "ai-ledger": aiLedgerHandler,
-    library: libraryHandler,
-    logos: logosHandler,
-  };
-
   if (segment1 === undefined && singleHandlers[segment0]) {
-    return singleHandlers[segment0](request, response);
+    return invokeLazy(singleHandlers[segment0], request, response);
   }
 
   // Multi-segment single routes
   if (segment0 === "health" && segment1 === "db" && segment2 === undefined) {
-    return healthDbHandler(request, response);
+    return invokeLazy(routes.healthDb, request, response);
   }
   if (segment0 === "integrations" && segment1 === "slack") {
-    return integrationsSlack(request, response);
+    return invokeLazy(routes.integrationsSlack, request, response);
   }
   if (segment0 === "apple-app-site-association" && segment1 === undefined) {
-    return appleAppSiteAssociation(request, response);
+    return invokeLazy(routes.appleAppSiteAssociation, request, response);
+  }
+  if (segment0 === "missing-asset" && segment1 === undefined) {
+    return invokeLazy(routes.missingAsset, request, response);
   }
   if (segment0 === "assetlinks" && segment1 === undefined) {
-    return assetlinksHandler(request, response);
+    return invokeLazy(routes.assetlinks, request, response);
   }
   // Desktop <-> iOS Handoff
   if (segment0 === "handoff") {
     if (segment1 === "claim" && segment2 === undefined) {
       request.query.sub = "claim";
-      return handoffHandler(request, response);
+      return invokeLazy(routes.handoff, request, response);
     }
     if (segment1 && segment2 === undefined) {
       request.query.id = segment1;
-      return handoffHandler(request, response);
+      return invokeLazy(routes.handoff, request, response);
     }
     if (segment1 === undefined) {
-      return handoffHandler(request, response);
+      return invokeLazy(routes.handoff, request, response);
     }
   }
   // Cross-device delta sync
   if (segment0 === "sync" && segment1 === "events" && segment2 === undefined) {
-    return syncEventsHandler(request, response);
+    return invokeLazy(routes.syncEvents, request, response);
   }
   // Web Push & Native APNs
   if (segment0 === "push") {
     if (segment1 === "subscribe" && segment2 === undefined) {
-      return pushSubscribe(request, response);
+      return invokeLazy(routes.pushSubscribe, request, response);
     }
     if (segment1 === "unsubscribe" && segment2 === undefined) {
-      return pushUnsubscribe(request, response);
+      return invokeLazy(routes.pushUnsubscribe, request, response);
     }
     if (segment1 === "status" && segment2 === undefined) {
-      return pushStatus(request, response);
+      return invokeLazy(routes.pushStatus, request, response);
     }
     if (segment1 === "test" && segment2 === undefined) {
-      return pushTestSend(request, response);
+      return invokeLazy(routes.pushTestSend, request, response);
     }
     if (segment1 === "activity" && segment2 === undefined) {
-      return pushActivity(request, response);
+      return invokeLazy(routes.pushActivity, request, response);
     }
     if (segment1 === "preferences" && segment2 === undefined) {
-      return pushPreferences(request, response);
+      return invokeLazy(routes.pushPreferences, request, response);
     }
     if (segment1 === "apns" && segment2 === "devices" && segment3 === undefined) {
-      return pushApnsDevices(request, response);
+      return invokeLazy(routes.pushApnsDevices, request, response);
     }
     if (segment1 === "apns" && segment2 === "live-activities" && segment3 === undefined) {
-      return pushApnsLiveActivities(request, response);
+      return invokeLazy(routes.pushApnsLiveActivities, request, response);
     }
   }
   // Proactive discoveries
   if (segment0 === "discoveries") {
     if (segment1 === "current" && segment2 === undefined) {
-      return discoveriesCurrent(request, response);
+      return invokeLazy(routes.discoveriesCurrent, request, response);
     }
     if (segment1 === "event" && segment2 === undefined) {
-      return discoveriesEvent(request, response);
+      return invokeLazy(routes.discoveriesEvent, request, response);
     }
   }
   if (segment0 === "jobs" && segment1 === "drain") {
-    return jobsDrain(request, response);
+    return invokeLazy(routes.jobsDrain, request, response);
   }
   if (segment0 === "jobs" && segment1 === "engagement") {
-    return jobsEngagement(request, response);
+    return invokeLazy(routes.jobsEngagement, request, response);
   }
   if (segment0 === "seo" && segment1 === "sitemap") {
-    return seoSitemap(request, response);
+    return invokeLazy(routes.seoSitemap, request, response);
   }
   if (segment0 === "seo" && segment1 === "page") {
-    return seoPage(request, response);
+    return invokeLazy(routes.seoPage, request, response);
   }
 
   return response.status(404).json({ error: "Not found" });

@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({ counts: new Map<string, number>(), plan: "free
 vi.mock("../redis.js", () => ({
   getRuntimeStoreKind: () => "redis",
   redisGet: async (key: string) => state.counts.get(key) ?? null,
+  redisMget: async (keys: string[]) => keys.map((key) => state.counts.get(key) ?? null),
   redisIncrement: async (key: string, amount = 1) => {
     if (state.throwOnIncr) {
       throw new Error("Redis connection timed out");

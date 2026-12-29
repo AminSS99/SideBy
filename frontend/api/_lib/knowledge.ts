@@ -212,6 +212,7 @@ export async function searchKnowledgeChunks(
     documentIds?: string[];
     query: string;
     topK?: number;
+    queryEmbedding?: number[];
   },
 ): Promise<KnowledgeSearchChunk[]> {
   const query = params.query.trim();
@@ -222,7 +223,10 @@ export async function searchKnowledgeChunks(
   await assertKnowledgeScopeAccess(db, params.userId, params.workspaceId, params.projectId);
 
   const topK = Math.min(Math.max(params.topK ?? 8, 1), 20);
-  const queryEmbedding = await embedText(query);
+  const queryEmbedding =
+    params.queryEmbedding && params.queryEmbedding.length > 0
+      ? params.queryEmbedding
+      : await embedText(query);
   const vectorLiteral = toVectorLiteral(queryEmbedding);
   const filters: SQL[] = [
     sql`kd.workspace_id = ${params.workspaceId}`,

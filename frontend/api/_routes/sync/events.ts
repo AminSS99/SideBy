@@ -10,6 +10,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { requireAuth } from "../../_lib/auth.js";
 import { checkRateLimit } from "../../_lib/rate-limit.js";
 import { listUserSyncEvents, type SyncEvent } from "../../_lib/sync-bus.js";
+import { readInboxSignal } from "../../_lib/inbox-signal.js";
 import { sendJson } from "../../_lib/sideby.js";
 
 export const config = {
@@ -76,9 +77,12 @@ export default async function handler(request: VercelRequest, response: VercelRe
     const wantsStream = streamParam === "1" || streamParam === "true" || acceptHeader.includes("text/event-stream");
 
     if (!wantsStream) {
-      const snapshot = await listUserSyncEvents(auth.userId, cursor);
+      const [snapshot, inbox] = await Promise.all([
+        listUserSyncEvents(auth.userId, cursor),
+        readInboxSignal(auth.userId),
+      ]);
       response.setHeader("Cache-Control", "no-store");
-      return sendJson(response, snapshot);
+      return sendJson(response, { ...snapshot, inbox });
     }
 
     response.setHeader("Content-Type", "text/event-stream; charset=utf-8");

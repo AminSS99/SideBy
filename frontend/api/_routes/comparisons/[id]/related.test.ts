@@ -33,7 +33,7 @@ describe("related comparison suggestions endpoint", () => {
   it("returns actionable suggestions even without saved matches, without database writes", async () => {
     const res = response();
     await handler(request(), res as unknown as VercelResponse);
-    expect(deps.getJob).toHaveBeenCalledWith(ID, "user_a");
+    expect(deps.getJob).toHaveBeenCalledWith(ID, "user_a", null, { includeActivity: false });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ mine: [], public: [], suggestions: expect.arrayContaining([expect.objectContaining({ relationType: "scope_refinement", focus: "transport" })]) }));
   });

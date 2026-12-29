@@ -304,9 +304,24 @@ export default async function handler(request: VercelRequest, response: VercelRe
     try {
       const db = createDbClient();
       const publicRows = await db
-        .select()
+        .select({
+          id: comparisons.id,
+          slug: comparisons.slug,
+          query: comparisons.query,
+          result: comparisons.result,
+          inputScope: comparisons.inputScope,
+          createdAt: comparisons.createdAt,
+          updatedAt: comparisons.updatedAt,
+        })
         .from(comparisons)
-        .where(and(eq(comparisons.slug, slug), eq(comparisons.visibility, "public")))
+        .where(
+          and(
+            eq(comparisons.slug, slug),
+            eq(comparisons.visibility, "public"),
+            eq(comparisons.status, "completed"),
+            sql`${comparisons.inputScope} = 'public'`,
+          ),
+        )
         .orderBy(desc(comparisons.updatedAt))
         .limit(1);
 
@@ -318,7 +333,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       const rawResult = row.result as Record<string, unknown>;
       const eligibility = assessPublishEligibility(
         rawResult,
-        await loadPublishEvidence(db, row.id),
+        await loadPublishEvidence(db, row.id, row.inputScope),
       );
       if (!eligibility.eligible) {
         return sendUnlisted(response, cleanPath, "Comparison Not Found | SideBy");

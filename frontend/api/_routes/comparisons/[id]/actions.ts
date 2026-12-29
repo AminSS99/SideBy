@@ -104,7 +104,7 @@ export default async function handler(
       }
 
       return sendJson(response, result);
-    });
+    }, { resolvedPlan: subscription.plan });
   } catch (error) {
     const status =
       error instanceof z.ZodError

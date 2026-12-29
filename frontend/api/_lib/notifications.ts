@@ -10,6 +10,7 @@ import type { DbClient } from "../../src/db/index.js";
 import { notifications } from "../../src/db/schema.js";
 import { notifyUserOfComparisonEvent, type PushNotificationType } from "./push.js";
 import { logger } from "./log.js";
+import { bumpInboxSignal } from "./inbox-signal.js";
 import { canAccessComparisonAsMember } from "./db-auth.js";
 
 export type NotificationKind = "price_alert" | "team_vote" | "fact_flag" | "collection_shared" | "system";
@@ -51,6 +52,7 @@ export async function createNotification(db: DbClient, input: NewNotification): 
     .onConflictDoNothing()
     .returning({ id: notifications.id });
   const created = inserted.length > 0;
+  if (created) await bumpInboxSignal(input.userId);
   if (created && input.push) {
     try {
       await notifyUserOfComparisonEvent({

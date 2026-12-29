@@ -5,9 +5,12 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { needsWorkspaceData } from "@/lib/app-routes";
+import { useLocation } from "react-router-dom";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { apiFetch } from "@/lib/api";
 import { buildApiUrl } from "@/config/env";
@@ -64,6 +67,9 @@ function storeProjectId(id: string | null) {
 export const ProjectsProvider = ({ children }: { children: React.ReactNode }) => {
   const { session, isLoading: authLoading } = useAuth();
   const { activeWorkspace } = useWorkspace();
+  const onAppRoute = needsWorkspaceData(useLocation().pathname);
+  // What the list was last loaded for, so returning to the app does not reload it.
+  const loadedForRef = useRef<string | null>(null);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [activeProjectId, setActiveProjectIdState] = useState<string | null>(readStoredProjectId);
   const [isLoading, setIsLoading] = useState(true);
@@ -74,8 +80,12 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
     storeProjectId(projectId);
   }, []);
 
+  const activeWorkspaceId = activeWorkspace?.id ?? null;
+  const refreshAbortRef = useRef<AbortController | null>(null);
+
   const refresh = useCallback(async () => {
-    if (!session || !activeWorkspace) {
+    refreshAbortRef.current?.abort();
+    if (!session || !activeWorkspaceId) {
       setProjects([]);
       setActiveProjectIdState(null);
       storeProjectId(null);
@@ -84,14 +94,20 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
       return;
     }
 
+    const controller = new AbortController();
+    refreshAbortRef.current = controller;
+
     try {
       setIsLoading(true);
       setError(null);
 
       const res = await apiFetch(
-        buildApiUrl(`/api/projects?workspaceId=${encodeURIComponent(activeWorkspace.id)}`),
+        buildApiUrl(`/api/projects?workspaceId=${encodeURIComponent(activeWorkspaceId)}`),
+        { signal: controller.signal },
       );
+      if (controller.signal.aborted) return;
       const data = (await res.json()) as { projects: ProjectRecord[] };
+      if (controller.signal.aborted) return;
       setProjects(data.projects);
 
       // Validate stored active project ID against fetched projects
@@ -108,14 +124,19 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
         storeProjectId(null);
       }
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) return;
+      // A failed load is not a load: returning to the app must ask again.
+      loadedForRef.current = null;
       setError(err instanceof Error ? err.message : "Failed to load projects.");
       setProjects([]);
       setActiveProjectIdState(null);
       storeProjectId(null);
     } finally {
-      setIsLoading(false);
+      if (refreshAbortRef.current === controller) {
+        setIsLoading(false);
+      }
     }
-  }, [activeWorkspace, session]);
+  }, [activeWorkspaceId, session]);
 
   const createProject = useCallback(async ({ name, description }: CreateProjectValues) => {
     if (!activeWorkspace) {
@@ -146,11 +167,18 @@ export const ProjectsProvider = ({ children }: { children: React.ReactNode }) =>
       return;
     }
 
-    void refresh();
-  }, [activeWorkspace?.id, authLoading, refresh, session]);
+    const loadKey = session ? `${session.userId}:${activeWorkspace?.id ?? ""}` : null;
+    // Public pages never read projects. Signing out still clears them.
+    if (loadKey && (!onAppRoute || loadedForRef.current === loadKey)) return;
+    loadedForRef.current = activeWorkspace ? loadKey : null;
 
-  const activeProject =
-    projects.find((project) => project.id === activeProjectId) ?? null;
+    void refresh();
+  }, [activeWorkspace, authLoading, onAppRoute, refresh, session]);
+
+  const activeProject = useMemo(
+    () => projects.find((project) => project.id === activeProjectId) ?? null,
+    [projects, activeProjectId],
+  );
 
   const value = useMemo<ProjectsContextValue>(
     () => ({

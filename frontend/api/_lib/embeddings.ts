@@ -95,6 +95,7 @@ async function requestEmbeddingBatch(
 
     const response = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(15_000),
       headers: {
         "Content-Type": "application/json",
         "api-key": apiKey,
@@ -112,14 +113,17 @@ async function requestEmbeddingBatch(
     }
 
     const data = (await response.json()) as {
-      data?: Array<{ embedding: number[] }>;
+      data?: Array<{ index?: number; embedding: number[] }>;
     };
-    return (data.data ?? []).map((d) => d.embedding);
+    return [...(data.data ?? [])]
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((d) => d.embedding);
   }
 
   const openaiKey = process.env.OPENAI_API_KEY!.trim();
   const response = await fetch(OPENAI_EMBEDDING_URL, {
     method: "POST",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${openaiKey}`,
@@ -136,9 +140,11 @@ async function requestEmbeddingBatch(
   }
 
   const data = (await response.json()) as {
-    data?: Array<{ embedding: number[] }>;
+    data?: Array<{ index?: number; embedding: number[] }>;
   };
-  return (data.data ?? []).map((d) => d.embedding);
+  return [...(data.data ?? [])]
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((d) => d.embedding);
 }
 
 async function requestWithFailover(inputs: string[]): Promise<number[][]> {
@@ -175,6 +181,7 @@ export async function embedText(text: string): Promise<number[]> {
 }
 
 export async function embedTexts(texts: string[]): Promise<number[][]> {
+  if (texts.length === 0) return [];
   if (getOrderedEmbeddingBackends().length === 0) {
     throw new Error(
       "Embedding provider is missing or not configured. Set OPENAI_API_KEY or AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT for fact embeddings.",

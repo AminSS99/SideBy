@@ -52,33 +52,103 @@ const escapeXml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
 
-const lastModified = async (relativePath: string) => {
+const uniqueStaticSources = [...new Set(staticPages.map((page) => page.source))];
+
+let dirtyPathsPromise: Promise<Set<string>> | null = null;
+const loadDirtyPaths = async (): Promise<Set<string>> => {
+  if (process.env.SITEMAP_IGNORE_WORKTREE === "1") return new Set();
+  const dirty = new Set<string>();
   try {
-    if (process.env.SITEMAP_IGNORE_WORKTREE !== "1") {
-      const isDirty = execFileSync(
-        "git",
-        ["status", "--porcelain", "--", relativePath],
-        { cwd: projectRoot, encoding: "utf8" },
-      ).trim();
-      if (isDirty) {
-        return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+    const raw = execFileSync(
+      "git",
+      ["status", "--porcelain", "-z", "--", ...uniqueStaticSources],
+      { cwd: projectRoot, encoding: "utf8" },
+    );
+    const entries = raw.split("\0");
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (!entry || entry.length < 4) continue;
+      const status = entry.slice(0, 2);
+      const filePath = entry.slice(3);
+      if (filePath) dirty.add(filePath);
+      if (status.includes("R") || status.includes("C")) {
+        const origPath = entries[i + 1];
+        if (origPath) dirty.add(origPath);
+        i += 1;
       }
     }
-
-    const value = execFileSync(
-      "git",
-      ["log", "-1", "--format=%cI", "--", relativePath],
-      { cwd: projectRoot, encoding: "utf8" },
-    ).trim();
-    if (value) return new Date(value).toISOString();
   } catch {
     // Git metadata may be unavailable in an exported deployment source.
   }
-
-  return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+  return dirty;
 };
 
-const comparisonUrls = async () => {
+const lastModifiedCache = new Map<string, Promise<string>>();
+const lastModified = (relativePath: string): Promise<string> => {
+  const cached = lastModifiedCache.get(relativePath);
+  if (cached) return cached;
+  const pending = (async () => {
+    try {
+      if (!dirtyPathsPromise) dirtyPathsPromise = loadDirtyPaths();
+      const dirtyPaths = await dirtyPathsPromise;
+      const repoRel = path.posix.join("frontend", relativePath);
+      if (dirtyPaths.has(relativePath) || dirtyPaths.has(repoRel)) {
+        return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+      }
+
+      const value = execFileSync(
+        "git",
+        ["log", "-1", "--format=%cI", "--", relativePath],
+        { cwd: projectRoot, encoding: "utf8" },
+      ).trim();
+      if (value) return new Date(value).toISOString();
+    } catch {
+      // Git metadata may be unavailable in an exported deployment source.
+    }
+
+    return (await stat(path.join(projectRoot, relativePath))).mtime.toISOString();
+  })();
+  lastModifiedCache.set(relativePath, pending);
+  return pending;
+};
+
+type SitemapUrl = { loc: string; lastmod: string };
+
+/**
+ * The comparison and collection entries of the sitemap that is live right now.
+ * Used when the database cannot answer during a build: search engines keep the
+ * pages they know, and the release still goes out.
+ */
+const lastPublishedUrls = async (): Promise<SitemapUrl[]> => {
+  try {
+    const response = await fetch(`${baseUrl}/sitemap.xml`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const seen = new Set<string>();
+    return [...(await response.text()).matchAll(/<url>([\s\S]*?)<\/url>/g)].flatMap(([, entry]) => {
+      const loc = entry.match(/<loc>([^<]+)<\/loc>/)?.[1];
+      const lastmod = entry.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1];
+      if (!loc || !lastmod || Number.isNaN(Date.parse(lastmod)) || seen.has(loc)) return [];
+      if (!/^\/(?:compare|collections)\/[A-Za-z0-9%._~-]+$/.test(loc.startsWith(baseUrl) ? loc.slice(baseUrl.length) : "")) return [];
+      seen.add(loc);
+      return [{ loc, lastmod }];
+    });
+  } catch (error) {
+    console.warn(`Could not read the published sitemap: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+};
+
+const comparisonUrls = async (): Promise<SitemapUrl[]> => {
+  // Preview deployments can be configured with the production database, and
+  // their sitemap is never indexed. Do not query it from a preview build.
+  if (process.env.VERCEL_ENV === "preview") return lastPublishedUrls();
+
+  const isHostedBuild = process.env.VERCEL === "1" || process.env.CI === "true" || process.env.CI === "1";
+  if (process.env.SITEMAP_SKIP_DB === "1" && !isHostedBuild) {
+    console.warn("SITEMAP_SKIP_DB=1 set; generating the static-page sitemap only.");
+    return [] as { loc: string; lastmod: string }[];
+  }
+
   const hasDatabaseUrl = Boolean(
     process.env.DATABASE_URL_UNPOOLED ||
     process.env.DATABASE_URL ||
@@ -140,15 +210,15 @@ const comparisonUrls = async () => {
         })),
     ];
   } catch (error) {
-    if (process.env.VERCEL === "1" || process.env.CI === "true") {
-      throw error;
-    }
+    // Never fail a release over the sitemap: an unreachable database would
+    // otherwise also block the release that fixes it.
+    const published = await lastPublishedUrls();
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : error;
     console.warn(
-      `Could not load public comparisons; generated static URLs only: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
+      `WARNING: the database did not answer (${String(cause).slice(0, 200)}). ` +
+        `Kept ${published.length} entries from the published sitemap.`,
     );
-    return [] as { loc: string; lastmod: string }[];
+    return published;
   }
 };
 

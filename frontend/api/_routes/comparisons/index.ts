@@ -72,7 +72,11 @@ export default async function handler(
           .select({
             slug: comparisons.slug,
             query: comparisons.query,
-            result: comparisons.result,
+            entityAName: sql<string | null>`${comparisons.result} #>> '{entities,a,name}'`,
+            entityBName: sql<string | null>`${comparisons.result} #>> '{entities,b,name}'`,
+            taxonomyCategory: sql<string | null>`${comparisons.result} #>> '{taxonomy,category}'`,
+            bestOverall: sql<string | null>`${comparisons.result} #>> '{verdict,bestOverall}'`,
+            sourceCountRaw: sql<string | null>`CASE WHEN jsonb_typeof(${comparisons.result}->'sourceCount') = 'number' THEN ${comparisons.result}->>'sourceCount' ELSE NULL END`,
             updatedAt: comparisons.updatedAt,
           })
           .from(comparisons)
@@ -90,21 +94,19 @@ export default async function handler(
         const publicComparisons = rows
           .filter((row): row is typeof row & { slug: string } => Boolean(row.slug))
           .map((row) => {
-            const resObj = (row.result && typeof row.result === "object" ? row.result : {}) as {
-              entities?: { a?: { name?: string }; b?: { name?: string } };
-              taxonomy?: { category?: string; label?: string };
-              verdict?: { bestOverall?: string };
-              sourceCount?: number;
-            };
             const analyzed = analyzeComparisonQuery(row.query);
             return {
               slug: row.slug,
               query: row.query,
-              entityA: resObj.entities?.a?.name ?? analyzed.entityA ?? "",
-              entityB: resObj.entities?.b?.name ?? analyzed.entityB ?? "",
-              category: resObj.taxonomy?.category ?? analyzed.category,
-              bestOverall: resObj.verdict?.bestOverall ?? null,
-              sourceCount: typeof resObj.sourceCount === "number" ? resObj.sourceCount : 0,
+              entityA: row.entityAName ?? analyzed.entityA ?? "",
+              entityB: row.entityBName ?? analyzed.entityB ?? "",
+              category: row.taxonomyCategory ?? analyzed.category,
+              bestOverall: row.bestOverall ?? null,
+              sourceCount: (() => {
+                if (row.sourceCountRaw === null) return 0;
+                const parsed = Number(row.sourceCountRaw);
+                return Number.isFinite(parsed) ? parsed : 0;
+              })(),
               updatedAt: row.updatedAt instanceof Date ? row.updatedAt.toISOString() : undefined,
             };
           });

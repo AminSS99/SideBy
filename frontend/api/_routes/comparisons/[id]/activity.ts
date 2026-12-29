@@ -34,7 +34,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     const auth = await requireAuth(request);
     const id = requireUuidParam(request, "id", "Comparison");
     const db = createDbClient();
-    await requireMemberComparison(db, auth.userId, id);
+    await requireMemberComparison(db, auth.userId, id, { includeResult: false });
 
     const [notes, votes, flags, versions] = await Promise.all([
       db

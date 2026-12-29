@@ -593,11 +593,13 @@ export async function seedTestAuth(page: Page, workspaceId = TEST_WORKSPACE_ID, 
   await seedEssentialConsent(page);
   await page.goto("/");
   await page.evaluate(
-    ({ workspaceId }) => {
+    ({ workspaceId, userId }) => {
       localStorage.setItem("sideby.test.auth", "true");
       localStorage.setItem("sideby.activeWorkspaceId", workspaceId);
+      // A returning user: the first-visit plan chooser would cover every screen.
+      localStorage.setItem(`sideby.plan-chooser.seen:${userId}`, "1");
     },
-    { workspaceId },
+    { workspaceId, userId: TEST_USER_ID },
   );
 }
 

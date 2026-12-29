@@ -34,13 +34,16 @@ import {
 export const loadPublishEvidence = async (
   db: ReturnType<typeof createDbClient>,
   comparisonId: string,
+  knownInputScope?: string | null,
 ): Promise<ServerEvidence> => {
   const [comparisonRow, runs, facts, sources] = await Promise.all([
-    db
-      .select({ inputScope: comparisons.inputScope })
-      .from(comparisons)
-      .where(eq(comparisons.id, comparisonId))
-      .limit(1),
+    knownInputScope !== undefined
+      ? Promise.resolve([{ inputScope: knownInputScope }])
+      : db
+          .select({ inputScope: comparisons.inputScope })
+          .from(comparisons)
+          .where(eq(comparisons.id, comparisonId))
+          .limit(1),
     db
       .select({ status: aiRuns.status })
       .from(aiRuns)
@@ -459,6 +462,31 @@ const findReusableComparison = async (
   input: CreateComparisonInput,
   normalized: ReturnType<typeof normalizeQuery>,
 ): Promise<ReusableComparisonRow | undefined> => {
+  const userWorkspaceMatch = and(
+    eq(comparisons.clerkUserId, input.userId),
+    input.workspaceId
+      ? eq(comparisons.workspaceId, input.workspaceId)
+      : isNull(comparisons.workspaceId),
+    input.projectId
+      ? eq(comparisons.projectId, input.projectId)
+      : isNull(comparisons.projectId),
+  );
+  const teamWorkspaceMatch = input.orgId
+    ? and(
+        eq(comparisons.clerkOrgId, input.orgId),
+        eq(comparisons.visibility, "team"),
+        input.workspaceId
+          ? eq(comparisons.workspaceId, input.workspaceId)
+          : isNull(comparisons.workspaceId),
+      )
+    : sql`false`;
+  const priorityScore = sql<number>`CASE
+    WHEN ${userWorkspaceMatch} THEN 3
+    WHEN ${teamWorkspaceMatch} THEN 2
+    WHEN ${eq(comparisons.visibility, "public")} THEN 1
+    ELSE 0
+  END`;
+
   const rows = await db
     .select({
       id: comparisons.id,
@@ -478,46 +506,13 @@ const findReusableComparison = async (
         eq(comparisons.status, "completed"),
         eq(queryAnalytics.canonicalSlug, normalized.canonicalSlug),
         sql`${comparisons.result} IS NOT NULL`,
-        or(
-          and(
-            eq(comparisons.clerkUserId, input.userId),
-            input.workspaceId
-              ? eq(comparisons.workspaceId, input.workspaceId)
-              : isNull(comparisons.workspaceId),
-            input.projectId
-              ? eq(comparisons.projectId, input.projectId)
-              : isNull(comparisons.projectId),
-          ),
-          input.orgId
-            ? and(
-                eq(comparisons.clerkOrgId, input.orgId),
-                eq(comparisons.visibility, "team"),
-                input.workspaceId
-                  ? eq(comparisons.workspaceId, input.workspaceId)
-                  : isNull(comparisons.workspaceId),
-              )
-            : sql`false`,
-          eq(comparisons.visibility, "public"),
-        ),
+        or(userWorkspaceMatch, teamWorkspaceMatch, eq(comparisons.visibility, "public")),
       ),
     )
-    .orderBy(desc(comparisons.updatedAt))
-    .limit(25);
+    .orderBy(desc(priorityScore), desc(comparisons.updatedAt))
+    .limit(1);
 
-  return rows
-    .map((row) => ({
-      ...row,
-      score:
-        row.clerkUserId === input.userId
-          ? 3
-          : input.orgId && row.clerkOrgId === input.orgId && row.visibility === "team"
-            ? 2
-            : row.visibility === "public"
-              ? 1
-              : 0,
-    }))
-    .filter((row) => row.score > 0)
-    .sort((a, b) => b.score - a.score || b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  return rows[0];
 };
 
 const findActiveInFlightComparison = async (
@@ -1243,10 +1238,30 @@ export const getComparisonJob = async (
   id: string,
   clerkUserId: string | null = null,
   requiredWorkspaceId: string | null = null,
+  options?: { includeActivity?: boolean },
 ): Promise<ComparisonJob> => {
+  const includeActivity = options?.includeActivity !== false;
   const db = createDbClient();
   const rows = await db
-    .select()
+    .select({
+      id: comparisons.id,
+      status: comparisons.status,
+      progress: comparisons.progress,
+      activeStep: comparisons.activeStep,
+      query: comparisons.query,
+      slug: comparisons.slug,
+      result: comparisons.result,
+      visibility: comparisons.visibility,
+      clerkUserId: comparisons.clerkUserId,
+      workspaceId: comparisons.workspaceId,
+      errorMessage: comparisons.errorMessage,
+      createdAt: comparisons.createdAt,
+      updatedAt: comparisons.updatedAt,
+      mode: comparisons.mode,
+      sourceCount: comparisons.sourceCount,
+      factsCount: comparisons.factsCount,
+      dimensionsCount: comparisons.dimensionsCount,
+    })
     .from(comparisons)
     .where(eq(comparisons.id, id))
     .limit(1);
@@ -1257,51 +1272,50 @@ export const getComparisonJob = async (
   if (requiredWorkspaceId && d.workspaceId !== requiredWorkspaceId) {
     throw Object.assign(new Error("Comparison not found."), { statusCode: 404 });
   }
-  const hasAccess = await canAccessComparisonRecord(db, clerkUserId, id);
+
+  // Evaluate access and membership in a single workspace check using the
+  // already-fetched row (no duplicate `comparisons` SELECT or workspace check).
+  const isWorkspaceMember = Boolean(
+    clerkUserId && d.workspaceId && (await canAccessWorkspace(db, clerkUserId, d.workspaceId)),
+  );
+  const isMember = Boolean(
+    clerkUserId && (d.workspaceId ? isWorkspaceMember : d.clerkUserId === clerkUserId),
+  );
+  const hasAccess = d.visibility === "public" || isMember;
   if (!hasAccess) {
     throw Object.assign(new Error("Comparison not found."), { statusCode: 404 });
   }
 
-  const isMember = Boolean(
-    clerkUserId &&
-    (d.clerkUserId === clerkUserId ||
-      (d.workspaceId && await canAccessWorkspace(db, clerkUserId, d.workspaceId))),
-  );
-
   const isRunning = d.status === "running" || d.status === "queued";
 
-  // Fetch latest failed step for failed jobs (members only — never leak internal
-  // error traces on public comparisons to unrelated tenants).
+  // Fetch latest failed step, activity telemetry, and live sources in parallel
+  // (members only — never leak internal pipeline state on public comparisons).
+  const [failedSteps, activity, liveSources] = await Promise.all([
+    isMember && d.status === "failed"
+      ? db
+          .select({ stepName: aiRunSteps.stepName, errorTrace: aiRunSteps.errorTrace })
+          .from(aiRunSteps)
+          .innerJoin(aiRuns, eq(aiRunSteps.aiRunId, aiRuns.id))
+          .where(and(eq(aiRuns.comparisonId, id), eq(aiRunSteps.status, "failed")))
+          .orderBy(desc(aiRunSteps.createdAt))
+          .limit(1)
+      : Promise.resolve([]),
+    isMember && includeActivity ? getComparisonActivity(db, id) : Promise.resolve([]),
+    isMember && includeActivity && isRunning ? listLiveSources(db, id) : Promise.resolve([]),
+  ]);
+
   let failedStep: string | null = null;
   let safeErrorMessage: string | null = isMember ? sanitizeErrorMessage(d.errorMessage) : null;
-  if (isMember && d.status === "failed") {
-    const failedSteps = await db
-      .select({ stepName: aiRunSteps.stepName, errorTrace: aiRunSteps.errorTrace })
-      .from(aiRunSteps)
-      .innerJoin(aiRuns, eq(aiRunSteps.aiRunId, aiRuns.id))
-      .where(
-        and(
-          eq(aiRuns.comparisonId, id),
-          eq(aiRunSteps.status, "failed"),
-        ),
-      )
-      .orderBy(desc(aiRunSteps.createdAt))
-      .limit(1);
-
-    if (failedSteps.length > 0) {
-      failedStep = failedSteps[0].stepName;
-      if (!safeErrorMessage && failedSteps[0].errorTrace) {
-        safeErrorMessage = sanitizeErrorMessage(failedSteps[0].errorTrace);
-      }
+  if (failedSteps.length > 0) {
+    failedStep = failedSteps[0].stepName;
+    if (!safeErrorMessage && failedSteps[0].errorTrace) {
+      safeErrorMessage = sanitizeErrorMessage(failedSteps[0].errorTrace);
     }
   }
 
   const status = isRunning || d.status === "queued" || d.status === "running"
     ? "running"
     : d.status as "completed" | "failed";
-  // Internal pipeline telemetry (models, costs, snapshots, error traces) is
-  // visible only to the owner or workspace members.
-  const activity = isMember ? await getComparisonActivity(db, id) : [];
 
   const result = d.result
     ? (normalizeComparisonResultData({
@@ -1329,7 +1343,7 @@ export const getComparisonJob = async (
     depth: toResearchDepth(d.mode),
     stopped: d.errorMessage === RESEARCH_STOPPED_MESSAGE,
     canStop: isMember && isRunning && !d.result,
-    liveSources: isMember && isRunning ? await listLiveSources(db, id) : [],
+    liveSources,
     sourcesFound: d.sourceCount,
     factsExtracted: d.factsCount,
     dimensionsScored: d.dimensionsCount,

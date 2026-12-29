@@ -288,7 +288,7 @@ const ComparisonDetailPage = () => {
     navigate(`/app/ecosystem?welcome=1&comparison=${encodeURIComponent(id)}`, { replace: true });
   }, [id, navigate, showCompletionBridge, user?.id]);
   const versionsQuery = useQuery({
-    queryKey: ["comparison-latest-change", id],
+    queryKey: ["comparison-versions", id],
     queryFn: async () => {
       const res = await apiFetch(buildApiUrl(`/api/comparisons/${id}/versions`));
       if (!res.ok) throw new Error("Unable to load comparison history.");
